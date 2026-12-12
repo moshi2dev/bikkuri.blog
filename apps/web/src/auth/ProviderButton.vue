@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import blossom from "./assets/openai-blossom.svg";
-import osu from "./assets/osu.png";
+import { ArrowRight } from "@lucide/vue";
+import { providers, type Provider } from "./providers";
 
-defineProps<{ provider: "chatgpt" | "osu" }>();
-const brands = {
-  chatgpt: { name: "ChatGPT", logo: blossom },
-  osu: { name: "osu!", logo: osu },
-};
+defineProps<{ provider: Provider }>();
 </script>
 
 <template>
   <button type="button" class="provider" lang="en">
-    <img :src="brands[provider].logo" alt="" width="26" height="26" />
-    <span>Sign in with {{ brands[provider].name }}</span>
+    <img :src="providers[provider].logo" alt="" width="24" height="24" />
+    <span>Sign in with {{ providers[provider].name }}</span>
+    <ArrowRight :size="17" :stroke-width="1.75" />
   </button>
 </template>
 
@@ -22,9 +19,15 @@ const brands = {
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 3.25rem;
+  min-height: 3rem;
   text-align: start;
   font-weight: 650;
+}
+
+.provider svg {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
 }
 
 img {

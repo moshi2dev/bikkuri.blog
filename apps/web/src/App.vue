@@ -80,7 +80,7 @@ button:not(:disabled) {
 }
 
 button:not(:disabled):hover {
-  border-color: var(--accent);
+  background: var(--surface-muted);
 }
 
 button:disabled {
@@ -97,25 +97,34 @@ a {
   text-underline-offset: 0.17em;
 }
 
-.primary:hover {
+.primary:not(:disabled):hover {
   border-color: #353f54;
   background: #353f54;
   color: white;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+:focus {
+  outline: none;
 }
 
-:is(button, select, input, textarea):focus-visible {
-  outline: none;
+:is(input, select, textarea):focus-visible {
   border-color: var(--focus-line);
 }
 
+:is(button, summary):focus-visible {
+  background: var(--surface-active);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  background: var(--surface-active);
+  text-decoration-thickness: 2px;
+}
+
 .primary:focus-visible {
-  border-color: currentColor;
-  box-shadow: inset 0 0 0 1px currentColor;
+  border-color: #443a49;
+  background: #443a49;
 }
 
 [role="alert"] {

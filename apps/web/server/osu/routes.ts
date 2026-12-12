@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { matchesOrigin, randomToken } from "../auth/security";
 import { matchesTailnet } from "../auth/tailnet";
 import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
+import { getOsuAvatar } from "./avatar";
 import { authPath, authorizationUrl, getOsuProfile, type OsuConfig } from "./oauth";
 import { cookieValue, osuSessions, sessionAge, sessionCookie } from "./sessions";
 
@@ -74,6 +75,11 @@ export function createOsuRoutes(
 
     if (operation === "/session" && method === "GET") {
       return json(200, { profile: await sessions.read(sessionId), available: true });
+    }
+    if (operation === "/avatar" && method === "GET") {
+      const profile = await sessions.read(sessionId);
+      if (!profile) return json(401, { error: "osu_required" });
+      return json(200, { url: await getOsuAvatar(config, profile.id, request) });
     }
     if (operation === "/sign-out" && method === "POST") {
       await sessions.revoke(sessionId);

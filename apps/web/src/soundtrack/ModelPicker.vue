@@ -191,11 +191,6 @@ watch(options, () => {
   background: var(--surface-active);
 }
 
-.model-trigger:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .model-trigger svg {
   flex: none;
 }
@@ -234,10 +229,6 @@ watch(options, () => {
   border: 0;
   border-radius: 0;
   color: var(--ink);
-}
-
-.model-search:focus {
-  outline: 0;
 }
 
 ul {

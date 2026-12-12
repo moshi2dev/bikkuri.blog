@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, UserRound } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
+import AccountRow from "../auth/AccountRow.vue";
 import { isLocalBrowser } from "../auth/local-browser";
 import OsuSignIn from "../auth/OsuSignIn.vue";
 import ProviderButton from "../auth/ProviderButton.vue";
@@ -116,8 +117,13 @@ async function signOut() {
               :disabled="pending"
               @click="signIn"
             />
-            <div v-else class="controls">
-              <span>{{ session.email ?? "ChatGPTに接続済み" }}</span>
+            <template v-else>
+              <AccountRow
+                provider="chatgpt"
+                :identity="session.email ?? 'ChatGPT'"
+                :pending="pending"
+                @sign-out="signOut"
+              />
               <button
                 v-if="!session.canRunPrompts"
                 type="button"
@@ -126,8 +132,7 @@ async function signOut() {
               >
                 プラン利用を許可して再接続
               </button>
-              <button type="button" :disabled="pending" @click="signOut">サインアウト</button>
-            </div>
+            </template>
             <p v-if="status" role="status">{{ status }}</p>
           </section>
           <OsuSignIn v-if="session?.canRunPrompts" @session="osuConnected = $event" />
@@ -201,11 +206,20 @@ async function signOut() {
   z-index: 2;
   inset: calc(100% + 0.65rem) 0 auto auto;
   width: min(22rem, calc(100vw - 2rem));
-  padding: 1rem;
+  gap: 0;
+  padding: 0.4rem 0.85rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--surface);
   box-shadow: var(--elevation-popover);
+}
+
+.account-menu--ready .accounts > section {
+  padding-block: 0.2rem;
+}
+
+.account-menu--ready .accounts > section + section {
+  border-top: 1px solid var(--line);
 }
 
 .workspace {

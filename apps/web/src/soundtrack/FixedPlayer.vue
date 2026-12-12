@@ -102,12 +102,12 @@ function time(seconds: number) {
     0 17px 38px #23202744;
 }
 
-.player-dock :focus-visible {
-  outline-color: #ffd3ea;
+.player-dock :is(button, a):focus-visible {
+  background: #4b3d50;
 }
 
-.player-dock :is(button, input):focus-visible {
-  border-color: #ffd3ea;
+.player-dock input:focus-visible {
+  border-color: #d99fc0;
 }
 
 .dock-content,
@@ -165,6 +165,13 @@ function time(seconds: number) {
 .transport .toggle {
   border-radius: 50%;
   background: #fff;
+  color: #211e24;
+}
+.player-dock .transport button:not(:disabled):hover {
+  background: #4b3d50;
+}
+.player-dock .transport .toggle:not(:disabled):is(:hover, :focus-visible) {
+  background: #ebdfed;
   color: #211e24;
 }
 .spinner {

@@ -2,7 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Plugin } from "vite";
 import { loadEnv } from "vite-plus";
-import { deleteCredential, readCredential, revokeCredential } from "./credentials";
+import { getChatGptAvatar } from "./avatar";
+import {
+  deleteCredential,
+  getUsableCredential,
+  readCredential,
+  revokeCredential,
+} from "./credentials";
 import { readJson, respondError, respondJson } from "./http";
 import { createAuthorizationUrl, handleCallback } from "./oauth";
 import { listModels, runPrompt } from "./responses";
@@ -42,6 +48,12 @@ function createMiddleware(getPort: () => number) {
           canRunPrompts: Boolean(credential?.scopes.includes("chatgpt.tokens.use.direct")),
         });
         return;
+      }
+      if (url.pathname === "/api/chatgpt/avatar" && request.method === "GET") {
+        const credential = await readCredential();
+        if (!credential) return respondError(response, 401, "ChatGPT sign-in required.");
+        const active = credential.expiresAt > Date.now() ? credential : await getUsableCredential();
+        return respondJson(response, 200, { url: await getChatGptAvatar(active) });
       }
       if (url.pathname === "/api/chatgpt/sign-in" && request.method === "POST") {
         respondJson(response, 200, {
