@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 import { matchesOrigin, randomToken } from "../auth/security";
 import { configDirectory } from "../auth/storage";
+import { matchesTailnet } from "../auth/tailnet";
 import { authPath, authorizationUrl, getOsuProfile, type OsuConfig } from "./oauth";
 import { createOsuSessions, sessionAge } from "./sessions";
 
@@ -73,12 +74,17 @@ export function createOsuRoutes(
       return operation === "/session" && method === "GET"
         ? json(200, { profile: null })
         : json(503, { error: "not_configured" });
-    if (!matchesOrigin(headers, method, config.redirectUri)) {
+    const allowed =
+      config.redirectUri.protocol === "https:"
+        ? matchesTailnet(headers, method, config.redirectUri)
+        : headers["x-forwarded-proto"] === undefined &&
+          matchesOrigin(headers, method, config.redirectUri);
+    if (!allowed) {
       return json(403, { error: "invalid_origin" });
     }
 
     if (operation === "/session" && method === "GET") {
-      return json(200, { profile: await sessions.read(sessionId) });
+      return json(200, { profile: await sessions.read(sessionId), available: true });
     }
     if (operation === "/sign-out" && method === "POST") {
       await sessions.revoke(sessionId);

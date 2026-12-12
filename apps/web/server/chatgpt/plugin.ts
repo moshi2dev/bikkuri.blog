@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Plugin } from "vite";
+import { loadEnv } from "vite-plus";
 import { deleteCredential, readCredential, revokeCredential } from "./credentials";
 import { readJson, respondError, respondJson } from "./http";
 import { createAuthorizationUrl, handleCallback } from "./oauth";
@@ -82,8 +83,12 @@ function createMiddleware(getPort: () => number) {
 }
 
 export function chatgptLocalApi(): Plugin {
+  let tailnetPreview = false;
   return {
     name: "bikkuri-chatgpt-local-api",
+    configResolved({ envDir, mode }) {
+      tailnetPreview = Boolean(loadEnv(mode, envDir, "BIKKURI_").BIKKURI_TAILNET_ORIGIN);
+    },
     configureServer(server) {
       server.middlewares.use(
         createMiddleware(() =>
@@ -92,6 +97,14 @@ export function chatgptLocalApi(): Plugin {
       );
     },
     configurePreviewServer(server) {
+      if (tailnetPreview) {
+        server.middlewares.use((request, response, next) => {
+          const { pathname } = new URL(request.url ?? "/", "http://localhost");
+          if (!pathname.startsWith("/api/chatgpt/") && pathname !== "/auth/callback") return next();
+          respondError(response, 403, "ChatGPT is only available on the local development server.");
+        });
+        return;
+      }
       server.middlewares.use(
         createMiddleware(() =>
           getBoundPort(server.httpServer.address(), server.config.preview.port ?? 4173),

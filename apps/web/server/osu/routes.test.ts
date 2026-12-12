@@ -55,10 +55,12 @@ test("uses PKCE to create a session that survives a route restart and can be rev
 
   const restarted = createOsuRoutes(config, request, path);
   expect(await (await restarted("GET", url("/session"), sessionHeaders)).json()).toEqual({
+    available: true,
     profile: { id: 8, username: "Player" },
   });
   expect((await restarted("POST", url("/sign-out"), sessionHeaders)).status).toBe(200);
   expect(await (await route("GET", url("/session"), sessionHeaders)).json()).toEqual({
+    available: true,
     profile: null,
   });
 });
