@@ -86,7 +86,7 @@ async function sendTip() {
     message.value = transaction.value
       ? "送金の状態を確認してください。"
       : isWalletRejection(error)
-        ? "ウォレットでリクエストがキャンセルされました。"
+        ? "ウォレットからリクエストの拒否応答が返りました。ウォレットの状態を確認してください。"
         : error instanceof Error
           ? error.message
           : "送金に失敗しました。";
