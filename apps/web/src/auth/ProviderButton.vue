@@ -24,6 +24,8 @@ const brands = {
   width: 100%;
   min-height: 3.25rem;
   text-align: start;
+  font-weight: 650;
+  box-shadow: var(--shadow);
 }
 
 img {

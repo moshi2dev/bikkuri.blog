@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { isLocalBrowser } from "./local-browser";
 import { isOsuProfile, type OsuProfile } from "./osu-profile";
 import ProviderButton from "./ProviderButton.vue";
 
 const profile = ref<OsuProfile | null>(null);
+const available = ref(isLocalBrowser());
 const pending = ref(true);
 const error = ref("");
 const endpoint = "/api/auth/osu";
@@ -19,9 +21,11 @@ onMounted(async () => {
   }
   try {
     const response = await fetch(`${endpoint}/session`);
+    if (response.status === 403 && !available.value) return;
     if (!response.ok) throw new Error();
     const data: unknown = await response.json();
     if (typeof data !== "object" || data === null || !("profile" in data)) throw new Error();
+    if ("available" in data && data.available === true) available.value = true;
     if (isOsuProfile(data.profile)) profile.value = data.profile;
   } catch {
     error.value = "osu!のログイン状態を取得できませんでした。";
@@ -73,7 +77,7 @@ async function signOut() {
 </script>
 
 <template>
-  <section aria-label="osu!アカウント">
+  <section v-if="available" aria-label="osu!アカウント">
     <div v-if="profile" class="controls">
       <a :href="`https://osu.ppy.sh/users/${profile.id}`">{{ profile.username }}</a>
       <button type="button" :disabled="pending" @click="signOut">osu!からサインアウト</button>

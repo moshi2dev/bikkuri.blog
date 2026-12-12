@@ -5,11 +5,12 @@
 <style>
 :root {
   color-scheme: light;
-  --paper: #f6f3ed;
-  --surface: #fffdf9;
-  --ink: #241d32;
-  --accent: #593885;
-  --line: #d5cddd;
+  --paper: #f7f8fa;
+  --surface: #fff;
+  --ink: #14171e;
+  --accent: #274ba1;
+  --line: #dfe3eb;
+  --shadow: 0 1px 2px #161e3010, 0 10px 28px #22345310, 0 24px 64px #2234530b;
 }
 
 * {
@@ -18,7 +19,9 @@
 
 body {
   margin: 0;
-  background: var(--paper);
+  background:
+    radial-gradient(ellipse at 50% 44%, #eff3fb, transparent 64%) fixed,
+    var(--paper);
   color: var(--ink);
   font:
     1rem/1.6 system-ui,
@@ -29,18 +32,31 @@ body {
 .page {
   width: min(100%, 58rem);
   margin-inline: auto;
-  padding: clamp(1rem, 4vw, 2.75rem);
+  padding: max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-top))
+    max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-left));
 }
 
-.page-heading {
+.masthead {
+  display: flex;
   justify-content: space-between;
-  margin-bottom: 1.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.page-heading h1 {
-  margin: 0;
-  font-size: clamp(1.75rem, 5vw, 2.75rem);
+.wordmark {
+  font-size: clamp(1.1rem, 3.5vw, 1.375rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 3rem);
+  font-weight: 720;
   line-height: 1.15;
+  letter-spacing: -0.045em;
 }
 
 .controls {
@@ -53,9 +69,10 @@ body {
 .panel {
   margin-block: 1rem;
   padding: clamp(0.875rem, 3vw, 1.5rem);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  border: 1px solid #e9ecf3;
+  border-radius: 1.5rem;
   background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .panel > h2:first-child {
@@ -64,15 +81,31 @@ body {
 
 button,
 select,
-textarea {
+textarea,
+.pill {
   max-width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--line);
-  border-radius: 0.625rem;
+  border-radius: 999px;
   background: var(--surface);
   color: inherit;
   font: inherit;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
 }
 
 button:not(:disabled) {
@@ -89,12 +122,19 @@ button:disabled {
 
 textarea {
   width: 100%;
+  border-radius: 1.25rem;
   resize: vertical;
 }
 
 a {
   color: var(--accent);
   text-underline-offset: 0.17em;
+}
+
+.primary:hover {
+  border-color: #353f54;
+  background: #353f54;
+  color: white;
 }
 
 :focus-visible {

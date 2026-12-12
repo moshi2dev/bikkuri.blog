@@ -52,7 +52,7 @@ async function select() {
 <template>
   <section class="panel" aria-labelledby="soundtrack-heading">
     <h2 id="soundtrack-heading">この記事の曲</h2>
-    <button v-if="!track" type="button" :disabled="pending" @click="select">
+    <button v-if="!track" class="primary" type="button" :disabled="pending" @click="select">
       {{ pending ? "選曲中…" : usesPp ? "目標ppで選曲" : "ChatGPTで選曲" }}
     </button>
     <template v-else>
