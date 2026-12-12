@@ -6,9 +6,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:app": "tauri build --bundles app",
     "build:sidecar": "vpx scripts/build-sidecar.mjs",
-    "install:app": "vp -C . run build:app && vpx scripts/install-macos.ts",
+    "install:app": "vp -C . exec tauri build --bundles app && vpx scripts/install-macos.ts",
     "frontend:dev": "vp dev --host 127.0.0.1 --port 5174 --bypass-lock",
     "frontend:build": "vp build"
   },

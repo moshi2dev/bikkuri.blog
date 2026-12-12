@@ -1,10 +1,16 @@
-use tauri::State;
+#[cfg(any(not(debug_assertions), test))]
+use std::str;
 #[cfg(not(debug_assertions))]
 use std::{fs, io, sync::Mutex, thread, time::Duration};
 #[cfg(not(debug_assertions))]
-use tauri_plugin_shell::{process::{CommandChild, CommandEvent}, ShellExt};
-#[cfg(not(debug_assertions))]
 use tauri::Manager;
+#[cfg(not(debug_assertions))]
+use tauri::State;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_shell::{
+    process::{CommandChild, CommandEvent},
+    ShellExt,
+};
 
 #[cfg(not(debug_assertions))]
 struct LocalApi {
@@ -16,6 +22,16 @@ struct LocalApi {
 #[tauri::command]
 fn api_port(api: State<'_, LocalApi>) -> u16 {
     api.port
+}
+
+#[cfg(any(not(debug_assertions), test))]
+fn parse_api_port(line: &[u8]) -> Option<u16> {
+    str::from_utf8(line)
+        .ok()?
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
 }
 
 #[cfg(not(debug_assertions))]
@@ -31,9 +47,7 @@ fn start_local_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error
     // sidecar が選んだ一時ポートを標準出力から受け取り、画面へ渡す
     let port = (0..200).find_map(|_| {
         match events.try_recv() {
-            Ok(CommandEvent::Stdout(line)) => String::from_utf8(line)
-                .ok()
-                .and_then(|line| line.trim().parse::<u16>().ok()),
+            Ok(CommandEvent::Stdout(line)) => parse_api_port(&line),
             Ok(_) | Err(_) => None,
         }
         .or_else(|| {
@@ -52,6 +66,19 @@ fn start_local_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error
         _child: Mutex::new(child),
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_api_port;
+
+    #[test]
+    fn sidecar_port_output_is_parsed() {
+        assert_eq!(parse_api_port(b"43123\n"), Some(43123));
+        assert_eq!(parse_api_port(b""), None);
+        assert_eq!(parse_api_port(b"port unavailable\n"), None);
+        assert_eq!(parse_api_port(b"0\n"), None);
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
