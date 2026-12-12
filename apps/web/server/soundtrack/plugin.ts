@@ -7,10 +7,11 @@ import { listModels } from "../chatgpt/responses";
 import { authPath, readOsuConfig } from "../osu/oauth";
 import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
+import { articleEvents } from "./article-events";
 import { audioResponse } from "./audio";
 import { askChatGpt, generateArticle, InvalidArticleError } from "./generate";
 import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
-import { NoPpTrackError, selectTrack } from "./select";
+import { NoTracksError, selectPlaylist } from "./select";
 
 const apiPath = `${authPath}/soundtrack`;
 
@@ -29,6 +30,10 @@ export function soundtrackDemo(): Plugin {
         throw error;
       });
     audio.set(id, pending);
+    if (audio.size > 4) {
+      const oldest = audio.keys().next();
+      if (!oldest.done) audio.delete(oldest.value);
+    }
     return pending;
   }
 
@@ -38,6 +43,7 @@ export function soundtrackDemo(): Plugin {
     headers,
     port,
     request,
+    signal,
   ) => {
     const json = (data: unknown, status = 200) =>
       Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -59,9 +65,9 @@ export function soundtrackDemo(): Plugin {
       const owner = `${credential.subject}\0${profile.id}`;
 
       const route = url.pathname.slice(apiPath.length + 1);
-      const match = /^articles\/([0-9a-f-]{36})(?:\/(select|audio))?$/.exec(route);
+      const match = /^articles\/([0-9a-f-]{36})(?:\/(select|audio)(?:\/([1-9]\d*))?)?$/.exec(route);
       if (!match) return json({ error: "not_found" }, 404);
-      const [, id, action] = match;
+      const [, id, action, trackId] = match;
 
       if (method === "POST" && action === undefined) {
         const entry = jobFor(id, owner, true);
@@ -83,27 +89,39 @@ export function soundtrackDemo(): Plugin {
             entry.selected.resolve(null);
             return json({ error: "invalid_model" }, 400);
           }
-          const article = await generateArticle(topic, askChatGpt(model));
-          entry.generated = { article, model };
-          return json({ article }, 201);
+          return articleEvents(async (send) => {
+            try {
+              const result = await generateArticle(topic, askChatGpt(model, signal), send);
+              entry.generated = { ...result, model };
+              send({ type: "complete" });
+            } catch (error) {
+              entry.selected.resolve(null);
+              send({
+                type: "error",
+                code:
+                  error instanceof InvalidArticleError ? "invalid_article" : "generation_failed",
+              });
+            }
+          });
         } catch (error) {
           entry.selected.resolve(null);
           throw error;
         }
       }
-      if (method === "POST" && action === "select") {
+      if (method === "POST" && action === "select" && trackId === undefined) {
         const entry = jobFor(id, owner, false);
         if (!entry?.generated) return json({ error: "article_not_found" }, 404);
         if (entry.selecting) return json({ error: "selection_in_progress" }, 409);
         entry.selecting = true;
         try {
-          const track = await selectTrack(
+          const tracks = await selectPlaylist(
             entry.generated.article,
+            entry.generated.queries,
             config,
-            askChatGpt(entry.generated.model),
+            askChatGpt(entry.generated.model, signal),
           );
-          entry.selected.resolve(track);
-          return json(track);
+          entry.selected.resolve(tracks);
+          return json({ tracks });
         } catch (error) {
           entry.selected.resolve(null);
           throw error;
@@ -111,17 +129,24 @@ export function soundtrackDemo(): Plugin {
       }
       if (method === "GET" && action === "audio") {
         const entry = jobFor(id, owner, true);
-        const selection =
-          entry && (await waitForSelection(entry.selected.promise, AbortSignal.timeout(240_000)));
-        if (!selection) return json({ error: "not_selected" }, 404);
-        return audioResponse(await load(selection.id), headers.range);
+        const tracks =
+          entry &&
+          (await waitForSelection(
+            entry.selected.promise,
+            AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
+          ));
+        const selected =
+          trackId === undefined
+            ? tracks?.[0]
+            : tracks?.find((track) => String(track.id) === trackId);
+        if (!selected) return json({ error: "not_selected" }, 404);
+        return audioResponse(await load(selected.id), headers.range);
       }
       return json({ error: "not_found" }, 404);
     } catch (error) {
       if (error instanceof ChatGptPromptAccessError)
         return json({ error: "chatgpt_required" }, 401);
-      if (error instanceof NoPpTrackError) return json({ error: "no_pp_track" }, 422);
-      if (error instanceof InvalidArticleError) return json({ error: "invalid_article" }, 502);
+      if (error instanceof NoTracksError) return json({ error: "no_related_tracks" }, 422);
       return json({ error: "soundtrack_failed" }, 502);
     }
   };

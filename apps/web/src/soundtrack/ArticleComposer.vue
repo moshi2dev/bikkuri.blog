@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, useTemplateRef } from "vue";
 import { loadChatGptModels, type ChatGptModel } from "../auth/chatgpt-models";
-import { articleEndpoint, isArticle, type Article } from "./article";
+import { articleEndpoint, type Article } from "./article";
+import { readArticleEvents } from "./article-events";
 import ArticlePlayer from "./ArticlePlayer.vue";
 
 const topic = ref("");
@@ -11,6 +12,7 @@ const loadingModels = ref(false);
 const modelError = ref("");
 const result = ref<Article>();
 const pending = ref(false);
+const selecting = ref(false);
 const error = ref("");
 const signIn = ref("");
 const player = useTemplateRef("player");
@@ -34,6 +36,7 @@ onMounted(refreshModels);
 async function generate() {
   if (pending.value || !model.value || !topic.value.trim()) return;
   pending.value = true;
+  selecting.value = false;
   result.value = undefined;
   error.value = "";
   signIn.value = "";
@@ -45,35 +48,29 @@ async function generate() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic: topic.value, model: model.value }),
     });
-    const data: unknown = await response.json();
-    const code = typeof data === "object" && data !== null && "error" in data ? data.error : null;
-    if (response.status === 401) {
-      signIn.value = code === "osu_required" ? "osu!にログイン" : "ChatGPTにログイン";
-      return;
+    if (!response.ok) {
+      const data: unknown = await response.json();
+      const code = typeof data === "object" && data !== null && "error" in data ? data.error : null;
+      if (response.status === 401) {
+        signIn.value = code === "osu_required" ? "osu!にログイン" : "ChatGPTにログイン";
+        return;
+      }
+      if (code === "invalid_model") {
+        error.value = "選んだモデルを利用できません。モデル一覧を更新してください。";
+        return;
+      }
+      throw new Error("記事を生成できませんでした。");
     }
-    if (code === "invalid_article") {
-      error.value = "ChatGPTの返答が記事データの形式ではありませんでした。";
-      return;
-    }
-    if (code === "invalid_model") {
-      error.value = "選んだモデルを利用できません。モデル一覧を更新してください。";
-      return;
-    }
-    if (
-      !response.ok ||
-      typeof data !== "object" ||
-      data === null ||
-      !("article" in data) ||
-      !isArticle(data.article)
-    )
-      throw new Error();
-    result.value = data.article;
+    await readArticleEvents(response, (article) => {
+      result.value = article;
+    });
+    selecting.value = true;
     await nextTick();
     await player.value?.select();
-  } catch {
-    error.value = "記事を生成できませんでした。";
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : "記事を生成できませんでした。";
   } finally {
-    if (!result.value) player.value?.stop();
+    if (!selecting.value) player.value?.stop();
     pending.value = false;
   }
 }
@@ -95,7 +92,7 @@ async function generate() {
       <label for="topic">テーマ</label>
       <input id="topic" v-model="topic" required />
       <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
-        {{ pending ? (result ? "選曲中…" : "生成中…") : "ChatGPTで生成" }}
+        {{ pending ? (selecting ? "選曲中…" : "生成中…") : "ChatGPTで生成" }}
       </button>
     </form>
     <p v-if="modelError" role="alert">{{ modelError }}</p>
@@ -113,7 +110,7 @@ async function generate() {
         </template>
       </article>
     </template>
-    <ArticlePlayer v-show="result" ref="player" />
+    <ArticlePlayer v-show="selecting" ref="player" />
   </div>
 </template>
 

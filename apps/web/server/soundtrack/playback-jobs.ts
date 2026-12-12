@@ -1,12 +1,12 @@
 import type { Article } from "../../src/soundtrack/article";
-import type { selectTrack } from "./select";
+import type { selectPlaylist } from "./select";
 
-type Selection = Awaited<ReturnType<typeof selectTrack>>;
+type Selection = Awaited<ReturnType<typeof selectPlaylist>>;
 
 function createJob(owner: string) {
   return {
     owner,
-    generated: undefined as { article: Article; model: string } | undefined,
+    generated: undefined as { article: Article; model: string; queries: string[] } | undefined,
     started: false,
     selecting: false,
     selected: Promise.withResolvers<Selection | null>(),

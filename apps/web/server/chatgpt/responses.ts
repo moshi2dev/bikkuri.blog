@@ -26,7 +26,10 @@ export async function listModels() {
   });
 }
 
-export async function readResponseStream(stream: ReadableStream<Uint8Array>) {
+export async function readResponseStream(
+  stream: ReadableStream<Uint8Array>,
+  onDelta?: (text: string) => void,
+) {
   const state = { buffer: "", result: "", completed: false };
   const decoder = new TextDecoder();
   const reader = stream.getReader();
@@ -48,6 +51,7 @@ export async function readResponseStream(stream: ReadableStream<Uint8Array>) {
     if (!event) return;
     if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
       state.result += event.delta;
+      onDelta?.(event.delta);
     }
     if (event.type === "response.completed") state.completed = true;
     if (
@@ -75,8 +79,14 @@ export async function readResponseStream(stream: ReadableStream<Uint8Array>) {
   return state.result;
 }
 
-export async function runPrompt(model: string, messages: ChatMessage[]) {
+export async function runPrompt(
+  model: string,
+  messages: ChatMessage[],
+  onDelta?: (text: string) => void,
+  signal?: AbortSignal,
+) {
   const credential = await getUsableCredential();
+  const timeout = AbortSignal.timeout(120_000);
   const response = await fetch(`${resource}/responses`, {
     method: "POST",
     headers: {
@@ -89,12 +99,12 @@ export async function runPrompt(model: string, messages: ChatMessage[]) {
       store: false,
       stream: true,
     }),
-    signal: AbortSignal.timeout(120_000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok || !response.body) {
     const detail = (await response.text()).slice(0, 500);
     throw new Error(`ChatGPT request failed (${response.status})${detail ? `: ${detail}` : ""}`);
   }
 
-  return readResponseStream(response.body);
+  return readResponseStream(response.body, onDelta);
 }

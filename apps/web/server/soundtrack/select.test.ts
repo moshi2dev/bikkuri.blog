@@ -1,69 +1,75 @@
 import { expect, test, vi } from "vite-plus/test";
 import { generateArticle } from "./generate";
-import { NoPpTrackError, selectTrack } from "./select";
+import { NoTracksError, selectPlaylist } from "./select";
 
 const config = {
   clientId: "42",
   clientSecret: "test-secret",
   redirectUri: new URL("http://localhost:5174/api/auth/osu/callback"),
 };
-const article = {
-  title: "osu!で80ppを目指す",
-  blocks: [],
-};
+const article = { title: "osu!で80ppを目指す", blocks: [] };
+const queries = ["first song", "second song"];
 
 const upstream: typeof fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = new URL(req.url);
   if (url.pathname.endsWith("/pp/sets")) {
-    expect(url.searchParams.get("mode")).toBe("0");
     expect(url.searchParams.get("mods")).toBe("NM");
     return Response.json({
       results: {
-        "6848": { max_pp: 133.03 },
-        "64083": { max_pp: 89.33 },
-        "2523137": { max_pp: null },
+        "1": { max_pp: 133.03 },
+        "2": { max_pp: 89.33 },
+        "3": { max_pp: null },
       },
     });
   }
   if (url.pathname === "/oauth/token") return Response.json({ access_token: "test-token" });
   expect(req.headers.get("Authorization")).toBe("Bearer test-token");
-  const id = Number(url.pathname.split("/").at(-1));
-  return Response.json({ id, title: `Song ${id}`, artist: "Test artist" });
+  expect(url.pathname).toBe("/api/v2/beatmapsets/search");
+  const q = url.searchParams.get("q");
+  expect(queries).toContain(q);
+  const ids = q === "first song" ? [1, 3] : [2];
+  return Response.json({
+    beatmapsets: ids.map((id) => ({ id, title: `Song ${id}`, artist: "Artist" })),
+  });
 };
 
-test("plays the LLM's choice between verified pp candidates, not the highest pp track", async () => {
-  const ask = vi.fn(async () => "64083");
-  await expect(selectTrack(article, config, ask, upstream)).resolves.toEqual({
-    id: 64083,
-    maxPp: 89.33,
-  });
-  expect(ask).toHaveBeenCalledTimes(1);
+test("uses the LLM playlist order from real search results rather than sorting by pp", async () => {
+  const tracks = await selectPlaylist(article, queries, config, async () => "[2,1]", upstream);
+  expect(tracks.map(({ id, maxPp }) => ({ id, maxPp }))).toEqual([
+    { id: 2, maxPp: 89.33 },
+    { id: 1, maxPp: 133.03 },
+  ]);
 });
 
-test("does not substitute another track if the LLM selects an ineligible ID", async () => {
-  await expect(selectTrack(article, config, async () => "2523137", upstream)).rejects.toThrow();
-});
-
-test("does not make up pp candidates when no licensed set reaches the target", async () => {
-  const ask = vi.fn(async () => "6848");
+test("rejects an unverified track without substituting another", async () => {
   await expect(
-    selectTrack({ ...article, title: "osu!で１４０ＰＰを目指す" }, config, ask, upstream),
-  ).rejects.toBeInstanceOf(NoPpTrackError);
+    selectPlaylist(article, queries, config, async () => "[2,3]", upstream),
+  ).rejects.toThrow();
+});
+
+test("does not choose tracks when fewer than two meet the target", async () => {
+  const ask = vi.fn(async () => "[1,2]");
+  await expect(
+    selectPlaylist({ ...article, title: "osu!で130ppを目指す" }, queries, config, ask, upstream),
+  ).rejects.toBeInstanceOf(NoTracksError);
   expect(ask).not.toHaveBeenCalled();
 });
 
-test("uses generated article blocks and rejects outputs outside the Vue block schema", async () => {
-  const generated = {
-    title: "osu!の練習",
-    blocks: [
-      { kind: "list", items: Array.from({ length: 10 }, (_, index) => `練習 ${index + 1}`) },
-    ],
-  };
-  await expect(
-    generateArticle("osu!の練習", async () => JSON.stringify(generated)),
-  ).resolves.toEqual(generated);
-  await expect(
-    generateArticle("osu!の練習", async () => '{"title":"Test","blocks":[{"kind":"html"}]}'),
-  ).rejects.toThrow();
+test("publishes the title and blocks before the LLM finishes", async () => {
+  const publish = vi.fn();
+  const article = await generateArticle(
+    "osu!の練習",
+    async (_prompt, delta) => {
+      delta?.('{"title":"osu!の練習"}\n{"kind":"par');
+      expect(publish).toHaveBeenCalledTimes(1);
+      delta?.('agraph","text":"譜面を選ぶ"}\n');
+      expect(publish).toHaveBeenCalledTimes(2);
+      delta?.('{"musicQueries":["first song","second song"]}');
+      return "";
+    },
+    publish,
+  );
+  expect(article.queries).toEqual(queries);
+  expect(article.article.blocks).toEqual([{ kind: "paragraph", text: "譜面を選ぶ" }]);
 });

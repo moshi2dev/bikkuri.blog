@@ -1,4 +1,6 @@
-type Block = { kind: "heading" | "paragraph"; text: string } | { kind: "list"; items: string[] };
+export type Block =
+  | { kind: "heading" | "paragraph"; text: string }
+  | { kind: "list"; items: string[] };
 
 export interface Article {
   title: string;
@@ -13,7 +15,7 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function isBlock(value: unknown): value is Block {
+export function isBlock(value: unknown): value is Block {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   if (value.kind === "heading" || value.kind === "paragraph") {
     return "text" in value && isText(value.text);
@@ -24,19 +26,6 @@ function isBlock(value: unknown): value is Block {
     Array.isArray(value.items) &&
     value.items.length > 0 &&
     value.items.every(isText)
-  );
-}
-
-export function isArticle(value: unknown): value is Article {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "title" in value &&
-    isText(value.title) &&
-    "blocks" in value &&
-    Array.isArray(value.blocks) &&
-    value.blocks.length > 0 &&
-    value.blocks.every(isBlock)
   );
 }
 

@@ -41,19 +41,22 @@ export function extractAudio(archive: Uint8Array) {
     },
   });
 
+  const referenced = new Set<string>();
   for (const [name, map] of Object.entries(maps)) {
     const audio = audioFilename(new TextDecoder().decode(map));
-    if (!audio) continue;
-    const path = name.slice(0, name.lastIndexOf("/") + 1) + audio;
-    const contentType = audioType(path);
-    if (!contentType || !audioPaths.has(path)) continue;
-    const bytes = unzipSync(archive, {
-      filter: (entry) =>
-        entry.name === path && Math.max(entry.size, entry.originalSize) <= maxAudioBytes,
-    })[path];
-    if (bytes.length > 0) return { bytes, contentType };
+    if (!audio) throw new Error("No AudioFilename in beatmap");
+    referenced.add(name.slice(0, name.lastIndexOf("/") + 1) + audio);
   }
-  throw new Error("No supported AudioFilename in beatmap archive");
+  if (referenced.size !== 1) throw new Error("Beatmapset does not identify a single audio file");
+  const [path] = referenced;
+  const contentType = audioType(path);
+  if (!contentType || !audioPaths.has(path)) throw new Error("Unsupported beatmap audio file");
+  const bytes = unzipSync(archive, {
+    filter: (entry) =>
+      entry.name === path && Math.max(entry.size, entry.originalSize) <= maxAudioBytes,
+  })[path];
+  if (!bytes.length) throw new Error("Beatmap audio is empty");
+  return { bytes, contentType };
 }
 
 export async function downloadAudio(id: number) {

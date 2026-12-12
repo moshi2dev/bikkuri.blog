@@ -8,15 +8,16 @@ test("holds the audio request for the same owner until the LLM returns a selecti
   const waiting = waitForSelection(job.selected.promise, new AbortController().signal);
   expect(jobFor("demo", "other owner", true)).toBeUndefined();
   expect(jobFor("demo", "owner", true)).toBe(job);
-  job.selected.resolve({ id: 6848, maxPp: 133.03 });
-  await expect(waiting).resolves.toEqual({ id: 6848, maxPp: 133.03 });
+  const track = { id: 6848, title: "Rocket", artist: "Artist", cover: null, maxPp: 133.03 };
+  job.selected.resolve([track]);
+  await expect(waiting).resolves.toEqual([track]);
 });
 
 test("does not substitute audio after an aborted request", async () => {
-  const selection = Promise.withResolvers<{ id: number; maxPp: number | null }>();
+  const selection = Promise.withResolvers<never[]>();
   const controller = new AbortController();
   const waiting = waitForSelection(selection.promise, controller.signal);
   controller.abort();
-  selection.resolve({ id: 6848, maxPp: 133.03 });
+  selection.resolve([]);
   await expect(waiting).resolves.toBeNull();
 });
