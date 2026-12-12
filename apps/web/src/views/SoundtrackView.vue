@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { isArticle, type Article } from "../soundtrack/article";
+import { nextTick, ref, useTemplateRef } from "vue";
+import { articleEndpoint, isArticle, type Article } from "../soundtrack/article";
 import ArticlePlayer from "../soundtrack/ArticlePlayer.vue";
 
 const topic = ref("");
-const result = ref<{ id: string; article: Article }>();
+const result = ref<Article>();
 const pending = ref(false);
 const error = ref("");
 const signIn = ref("");
+const player = useTemplateRef("player");
 
 async function generate() {
   if (pending.value || !topic.value.trim()) return;
@@ -15,8 +16,10 @@ async function generate() {
   result.value = undefined;
   error.value = "";
   signIn.value = "";
+  const id = crypto.randomUUID();
+  player.value?.prepare(id);
   try {
-    const response = await fetch("/api/auth/osu/soundtrack/articles", {
+    const response = await fetch(articleEndpoint(id), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic: topic.value }),
@@ -36,16 +39,17 @@ async function generate() {
       !response.ok ||
       typeof data !== "object" ||
       data === null ||
-      !("id" in data) ||
-      typeof data.id !== "string" ||
       !("article" in data) ||
       !isArticle(data.article)
     )
       throw new Error();
-    result.value = { id: data.id, article: data.article };
+    result.value = data.article;
+    await nextTick();
+    await player.value?.select();
   } catch {
     error.value = "記事を生成できませんでした。";
   } finally {
+    if (!result.value) player.value?.stop();
     pending.value = false;
   }
 }
@@ -70,8 +74,8 @@ async function generate() {
       <p v-if="error" role="alert">{{ error }}</p>
       <template v-if="result">
         <article class="panel">
-          <h2>{{ result.article.title }}</h2>
-          <template v-for="(block, index) in result.article.blocks" :key="index">
+          <h2>{{ result.title }}</h2>
+          <template v-for="(block, index) in result.blocks" :key="index">
             <h3 v-if="block.kind === 'heading'">{{ block.text }}</h3>
             <p v-else-if="block.kind === 'paragraph'">{{ block.text }}</p>
             <ul v-else>
@@ -79,8 +83,8 @@ async function generate() {
             </ul>
           </template>
         </article>
-        <ArticlePlayer :key="result.id" :article-id="result.id" />
       </template>
+      <ArticlePlayer v-show="result" ref="player" />
     </div>
   </main>
 </template>

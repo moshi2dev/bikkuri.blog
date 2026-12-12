@@ -5,6 +5,10 @@ export interface Article {
   blocks: Block[];
 }
 
+export function articleEndpoint(id: string) {
+  return `/api/auth/osu/soundtrack/articles/${id}`;
+}
+
 function shortText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max;
 }
@@ -46,6 +50,6 @@ export function performanceTopic(article: Article) {
     .join("\n")
     .normalize("NFKC");
   if (!/(?:^|[^a-z])pp(?![a-z])|performance points?/i.test(text)) return null;
-  const target = text.match(/(\d{1,4})\s*pp(?![a-z])/i);
+  const target = article.title.normalize("NFKC").match(/(\d{1,4})\s*pp(?![a-z])/i);
   return { target: target ? Number(target[1]) : null };
 }

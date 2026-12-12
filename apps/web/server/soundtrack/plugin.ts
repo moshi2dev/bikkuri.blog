@@ -1,7 +1,6 @@
 import { loadEnv, type Plugin } from "vite-plus";
-import type { Article } from "../../src/soundtrack/article";
 import { registerLocalApi } from "../auth/local-api";
-import { localOrigin, matchesOrigin, randomToken } from "../auth/security";
+import { localOrigin, matchesOrigin } from "../auth/security";
 import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
 import { readJson } from "../chatgpt/http";
 import { authPath, readOsuConfig } from "../osu/oauth";
@@ -9,22 +8,16 @@ import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
 import { audioResponse } from "./audio";
 import { askChatGpt, generateArticle } from "./generate";
+import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
 import { NoPpTrackError, selectTrack } from "./select";
 
 const apiPath = `${authPath}/soundtrack`;
-
-interface Entry {
-  owner: string;
-  article: Article;
-  selecting: boolean;
-  selection?: Awaited<ReturnType<typeof selectTrack>>;
-}
 
 export function soundtrackDemo(): Plugin {
   let config: ReturnType<typeof readOsuConfig>;
   let sessions: ReturnType<typeof osuSessions> | undefined;
   let tailnetPreview = false;
-  const articles = new Map<string, Entry>();
+  const jobFor = createPlaybackJobs();
   const audio = new Map<number, ReturnType<typeof downloadAudio>>();
 
   function load(id: number) {
@@ -65,37 +58,48 @@ export function soundtrackDemo(): Plugin {
       const owner = `${credential.subject}\0${profile.id}`;
 
       const route = url.pathname.slice(apiPath.length + 1);
-      if (method === "POST" && route === "articles") {
-        const input = await readJson(request).catch(() => null);
-        const topic = typeof input?.topic === "string" ? input.topic.trim() : "";
-        if (!topic || topic.length > 500) return json({ error: "invalid_topic" }, 400);
-        const article = await generateArticle(topic, askChatGpt);
-        const id = randomToken();
-        if (articles.size >= 256) {
-          const oldest = articles.keys().next();
-          if (!oldest.done) articles.delete(oldest.value);
-        }
-        articles.set(id, { owner, article, selecting: false });
-        return json({ id, article }, 201);
-      }
+      const match = /^articles\/([0-9a-f-]{36})(?:\/(select|audio))?$/.exec(route);
+      if (!match) return json({ error: "not_found" }, 404);
+      const [, id, action] = match;
 
-      const match = /^articles\/([A-Za-z0-9_-]{43})\/(select|audio)$/.exec(route);
-      const entry = match && articles.get(match[1]);
-      if (!entry || entry.owner !== owner) return json({ error: "article_not_found" }, 404);
-      if (method === "POST" && match[2] === "select") {
+      if (method === "POST" && action === undefined) {
+        const entry = jobFor(id, owner, true);
+        if (!entry || entry.started) return json({ error: "generation_in_progress" }, 409);
+        entry.started = true;
+        try {
+          const input = await readJson(request).catch(() => null);
+          const topic = typeof input?.topic === "string" ? input.topic.trim() : "";
+          if (!topic || topic.length > 500) {
+            entry.selected.resolve(null);
+            return json({ error: "invalid_topic" }, 400);
+          }
+          entry.article = await generateArticle(topic, askChatGpt);
+          return json({ article: entry.article }, 201);
+        } catch (error) {
+          entry.selected.resolve(null);
+          throw error;
+        }
+      }
+      if (method === "POST" && action === "select") {
+        const entry = jobFor(id, owner, false);
+        if (!entry?.article) return json({ error: "article_not_found" }, 404);
         if (entry.selecting) return json({ error: "selection_in_progress" }, 409);
         entry.selecting = true;
-        entry.selection = undefined;
         try {
-          entry.selection = await selectTrack(entry.article, config, askChatGpt);
-          return json(entry.selection);
-        } finally {
-          entry.selecting = false;
+          const track = await selectTrack(entry.article, config, askChatGpt);
+          entry.selected.resolve(track);
+          return json(track);
+        } catch (error) {
+          entry.selected.resolve(null);
+          throw error;
         }
       }
-      if (method === "GET" && match[2] === "audio") {
-        if (!entry.selection) return json({ error: "not_selected" }, 404);
-        return audioResponse(await load(entry.selection.id), headers.range);
+      if (method === "GET" && action === "audio") {
+        const entry = jobFor(id, owner, true);
+        const selection =
+          entry && (await waitForSelection(entry.selected.promise, AbortSignal.timeout(240_000)));
+        if (!selection) return json({ error: "not_selected" }, 404);
+        return audioResponse(await load(selection.id), headers.range);
       }
       return json({ error: "not_found" }, 404);
     } catch (error) {

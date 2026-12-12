@@ -1,24 +1,57 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import { articleEndpoint } from "./article";
 import { catalog, licenseUrl } from "./catalog";
 
-const { articleId } = defineProps<{ articleId: string }>();
-const endpoint = `/api/auth/osu/soundtrack/articles/${articleId}`;
+const articleId = ref("");
 const chosen = ref<{ id: number; maxPp?: number }>();
 const track = computed(() => catalog.find(({ id }) => id === chosen.value?.id));
 const pending = ref(false);
 const error = ref("");
 const needsSignIn = ref(false);
 const player = useTemplateRef<HTMLAudioElement>("player");
+const autoplayBlocked = ref(false);
+const audioFailed = ref(false);
 
-onBeforeUnmount(() => player.value?.pause());
+function stop() {
+  articleId.value = "";
+  player.value?.pause();
+  player.value?.removeAttribute("src");
+  player.value?.load();
+}
+
+function prepare(id: string) {
+  stop();
+  articleId.value = id;
+  chosen.value = undefined;
+  error.value = "";
+  needsSignIn.value = false;
+  autoplayBlocked.value = false;
+  audioFailed.value = false;
+  const audio = player.value;
+  if (!audio) return;
+  audio.src = `${articleEndpoint(id)}/audio`;
+  void audio.play().catch((cause: unknown) => {
+    if (
+      id === articleId.value &&
+      cause instanceof DOMException &&
+      cause.name === "NotAllowedError"
+    ) {
+      autoplayBlocked.value = true;
+    }
+  });
+}
+
+onBeforeUnmount(stop);
 
 async function select() {
   pending.value = true;
   error.value = "";
   needsSignIn.value = false;
   try {
-    const response = await fetch(`${endpoint}/select`, { method: "POST" });
+    const response = await fetch(`${articleEndpoint(articleId.value)}/select`, {
+      method: "POST",
+    });
     if (response.status === 401) {
       needsSignIn.value = true;
       return;
@@ -44,18 +77,19 @@ async function select() {
   } catch {
     error.value = "選曲できませんでした。";
   } finally {
+    if (!chosen.value) stop();
     pending.value = false;
   }
 }
+
+defineExpose({ prepare, select, stop });
 </script>
 
 <template>
   <section class="panel" aria-labelledby="soundtrack-heading">
     <h2 id="soundtrack-heading">この記事の曲</h2>
-    <button v-if="!track" class="primary" type="button" :disabled="pending" @click="select">
-      {{ pending ? "選曲中…" : "ChatGPTで選曲" }}
-    </button>
-    <template v-else>
+    <p v-if="pending" role="status">ChatGPTで選曲中…</p>
+    <template v-if="track">
       <p>
         <a :href="`https://osu.ppy.sh/beatmapsets/${track.id}`">{{ track.title }}</a>
         —
@@ -63,15 +97,19 @@ async function select() {
         · <a :href="licenseUrl">CC BY 4.0</a>
       </p>
       <p v-if="chosen?.maxPp">最大 {{ chosen.maxPp }} pp（osu!standard・MODなしの計算値）</p>
-      <audio
-        ref="player"
-        :src="`${endpoint}/audio`"
-        controls
-        preload="none"
-        :aria-label="`${track.title}の再生`"
-        @error="error = '音源を再生できませんでした。'"
-      />
     </template>
+    <audio
+      v-show="track"
+      ref="player"
+      controls
+      preload="none"
+      :aria-label="track ? `${track.title}の再生` : 'この記事の曲'"
+      @error="Boolean(articleId) && (audioFailed = true)"
+    />
+    <p v-if="track && audioFailed" role="alert">音源を再生できませんでした。</p>
+    <p v-if="track && autoplayBlocked" role="status">
+      ブラウザーが自動再生を止めました。再生ボタンを押してください。
+    </p>
     <p v-if="needsSignIn" role="alert">
       <RouterLink to="/">ChatGPTとosu!にログイン</RouterLink>
     </p>
