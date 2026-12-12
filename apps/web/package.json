@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@napi-rs/keyring": "catalog:",
+    "fflate": "catalog:",
     "jose": "^6.1.0",
     "vue": "catalog:",
     "vue-router": "catalog:"
