@@ -51,7 +51,7 @@ func run() error {
 
 func newRelay(db *badger.BadgerBackend) *khatru.Relay {
 	relay := khatru.NewRelay()
-	// Khatru reads tag[1] when checking for deletion by address.
+	// Khatru は削除済みかどうかの確認時に tag[1] を参照するため、値のない d タグを先に拒否する。
 	relay.RejectEvent = append(relay.RejectEvent, func(_ context.Context, event *nostr.Event) (bool, string) {
 		for _, tag := range event.Tags {
 			if len(tag) == 1 && tag[0] == "d" {
