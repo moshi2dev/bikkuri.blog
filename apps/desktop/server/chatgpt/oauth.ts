@@ -1,8 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readRegistration, writeCredential, writeRegistration, getHostId } from "./credentials.ts";
+import {
+  readRegistration,
+  writeCredential,
+  writeRegistration,
+  getHostId,
+} from "@bikkuri/chatgpt/credentials";
 import { redirectHome } from "./http.ts";
-import { exchangeToken, issuer, resource, scopes, verifyIdentityToken } from "./token.ts";
+import {
+  exchangeToken,
+  issuer,
+  resource,
+  scopes,
+  verifyIdentityToken,
+} from "@bikkuri/chatgpt/token";
 
 type PendingAuthorization = {
   clientId: string;
@@ -123,10 +134,10 @@ export async function handleCallback(
     }
     const grantedScopes =
       typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : [];
-    await writeRegistration({ clientId, subject: payload.sub as string });
+    await writeRegistration({ clientId, subject: payload.sub });
     await writeCredential({
       clientId,
-      subject: payload.sub as string,
+      subject: payload.sub,
       email: typeof payload.email === "string" ? payload.email : null,
       accessToken: token.access_token,
       refreshToken: token.refresh_token,

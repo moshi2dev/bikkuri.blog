@@ -5,7 +5,6 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { AsyncEntry } from "@napi-rs/keyring";
 import { createSingleFlight } from "./single-flight.ts";
 import { exchangeToken, resource } from "./token.ts";
-import { ERROR_CODES } from "../../src/lib/errors.ts";
 
 export type Credential = {
   clientId: string;
@@ -36,7 +35,30 @@ function getCredentialEntry() {
 
 export async function readCredential(): Promise<Credential | null> {
   const value = await getCredentialEntry().getPassword();
-  return value ? (JSON.parse(value) as Credential) : null;
+  if (!value) return null;
+  const data: unknown = JSON.parse(value);
+  if (
+    !isRegistration(data) ||
+    !("email" in data && (typeof data.email === "string" || data.email === null)) ||
+    !("accessToken" in data && typeof data.accessToken === "string") ||
+    !("refreshToken" in data && typeof data.refreshToken === "string") ||
+    !("expiresAt" in data && typeof data.expiresAt === "number") ||
+    !(
+      "scopes" in data &&
+      Array.isArray(data.scopes) &&
+      data.scopes.every((scope: unknown) => typeof scope === "string")
+    )
+  )
+    throw new Error("Invalid ChatGPT credential");
+  return {
+    clientId: data.clientId,
+    subject: data.subject,
+    email: data.email,
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    expiresAt: data.expiresAt,
+    scopes: data.scopes,
+  };
 }
 
 export async function writeCredential(credential: Credential) {
@@ -47,9 +69,22 @@ export async function deleteCredential() {
   await getCredentialEntry().deletePassword();
 }
 
+function isRegistration(value: unknown): value is Registration {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "clientId" in value &&
+    typeof value.clientId === "string" &&
+    "subject" in value &&
+    typeof value.subject === "string"
+  );
+}
+
 export async function readRegistration(): Promise<Registration | null> {
   try {
-    return JSON.parse(await readFile(registrationPath, "utf8")) as Registration;
+    const data: unknown = JSON.parse(await readFile(registrationPath, "utf8"));
+    if (!isRegistration(data)) throw new Error("Invalid ChatGPT registration");
+    return data;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -92,12 +127,19 @@ export async function revokeCredential(credential: Credential): Promise<boolean>
       signal: AbortSignal.timeout(10_000),
     });
     if (!discoveryResponse.ok) return false;
-    const discovery = (await discoveryResponse.json()) as { revocation_endpoint?: unknown };
-    if (typeof discovery.revocation_endpoint !== "string") return false;
+    const discovery: unknown = await discoveryResponse.json();
+    if (typeof discovery !== "object" || !discovery || !("revocation_endpoint" in discovery))
+      return false;
+    if (
+      typeof discovery.revocation_endpoint !== "string" ||
+      new URL(discovery.revocation_endpoint).origin !== issuer
+    )
+      return false;
     for (const [attempt, delay] of [250, 500, 750].entries()) {
       try {
         const response = await fetch(discovery.revocation_endpoint, {
           method: "POST",
+          redirect: "error",
           headers: { "content-type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({
             token: credential.refreshToken,
@@ -119,9 +161,11 @@ export async function revokeCredential(credential: Credential): Promise<boolean>
   return false;
 }
 
+export class ChatGptPromptAccessError extends Error {}
+
 function ensurePromptAccess(credential: Credential | null): asserts credential is Credential {
   if (!credential || !credential.scopes.includes("chatgpt.tokens.use.direct")) {
-    throw new Error(ERROR_CODES.PROMPT_ACCESS_REQUIRED);
+    throw new ChatGptPromptAccessError("PROMPT_ACCESS_REQUIRED");
   }
 }
 
@@ -146,9 +190,11 @@ export async function getUsableCredential(): Promise<Credential> {
     if (
       typeof token.access_token !== "string" ||
       typeof token.refresh_token !== "string" ||
-      typeof token.expires_in !== "number"
+      typeof token.expires_in !== "number" ||
+      !Number.isFinite(token.expires_in) ||
+      token.expires_in <= 0
     ) {
-      throw new Error(ERROR_CODES.CREDENTIAL_REFRESH_FAILED);
+      throw new Error("CREDENTIAL_REFRESH_FAILED");
     }
     const refreshed: Credential = {
       ...latest,
@@ -158,6 +204,11 @@ export async function getUsableCredential(): Promise<Credential> {
       scopes:
         typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : latest.scopes,
     };
+    ensurePromptAccess(refreshed);
+    const current = await readCredential();
+    if (current?.refreshToken !== latest.refreshToken) {
+      throw new ChatGptPromptAccessError("PROMPT_ACCESS_REQUIRED");
+    }
     await writeCredential(refreshed);
     return refreshed;
   });

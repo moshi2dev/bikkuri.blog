@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({ getUsableCredential: vi.fn() }));
 
-vi.mock("./credentials.ts", () => ({ getUsableCredential: mocks.getUsableCredential }));
+vi.mock("@bikkuri/chatgpt/credentials", () => ({ getUsableCredential: mocks.getUsableCredential }));
 
 import { ERROR_CODES } from "../../src/lib/errors.ts";
 import { listModels, runPrompt } from "./responses.ts";

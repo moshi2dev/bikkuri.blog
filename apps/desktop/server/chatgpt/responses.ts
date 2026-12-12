@@ -6,8 +6,8 @@ import {
   type Citation,
 } from "@bikkuri/chatgpt/responses";
 import { ERROR_CODES } from "../../src/lib/errors.ts";
-import { getUsableCredential } from "./credentials.ts";
-import { resource } from "./token.ts";
+import { getUsableCredential } from "@bikkuri/chatgpt/credentials";
+import { resource } from "@bikkuri/chatgpt/token";
 import type { ChatMessage } from "./validation.ts";
 
 export type ResponseCitation = Citation;

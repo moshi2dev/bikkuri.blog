@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { chatgptLocalApi, createChatgptRequestHandler } from "./plugin.ts";
 import { redirectHome } from "./http.ts";
 import { createResponsePayload, readResponseStream } from "./responses.ts";
-import { createSingleFlight } from "./single-flight.ts";
+import { createSingleFlight } from "@bikkuri/chatgpt/single-flight";
 import { isAllowedOrigin, validateChatMessages } from "./validation.ts";
 import { ERROR_CODES } from "../../src/lib/errors.ts";
 

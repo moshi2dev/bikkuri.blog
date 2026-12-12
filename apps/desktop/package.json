@@ -18,7 +18,6 @@
     "@tauri-apps/plugin-deep-link": "^2.4.0",
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@tauri-apps/plugin-shell": "catalog:",
-    "jose": "^6.1.0",
     "vue": "catalog:",
     "vue-router": "catalog:"
   },

@@ -129,3 +129,22 @@ test("token refresh の応答が不完全なら資格情報更新エラーを返
 
   await expect(getUsableCredential()).rejects.toThrow("CREDENTIAL_REFRESH_FAILED");
 });
+
+test("更新中にサインアウトした場合は資格情報を復元しない", async () => {
+  mocks.state.password = JSON.stringify({
+    clientId: "client",
+    subject: "subject",
+    email: null,
+    accessToken: "old",
+    refreshToken: "old",
+    expiresAt: 0,
+    scopes: ["chatgpt.tokens.use.direct"],
+  } satisfies Credential);
+  mocks.exchangeToken.mockImplementationOnce(async () => {
+    await deleteCredential();
+    return { access_token: "new", refresh_token: "new", expires_in: 3600 };
+  });
+  await expect(getUsableCredential()).rejects.toThrow();
+  expect(mocks.setPassword).not.toHaveBeenCalled();
+  expect(await readCredential()).toBeNull();
+});

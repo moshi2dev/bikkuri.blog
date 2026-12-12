@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Plugin } from "vite";
-import { deleteCredential, readCredential, revokeCredential } from "./credentials.ts";
+import { deleteCredential, readCredential, revokeCredential } from "@bikkuri/chatgpt/credentials";
 import { readJson, RequestError, respondError, respondJson } from "./http.ts";
 import { createAuthorizationUrl, handleCallback } from "./oauth.ts";
 import { listModels, runPrompt } from "./responses.ts";

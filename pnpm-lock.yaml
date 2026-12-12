@@ -272,9 +272,6 @@ importers:
       '@tauri-apps/plugin-shell':
         specifier: 'catalog:'
         version: 2.6.0
-      jose:
-        specifier: ^6.1.0
-        version: 6.3.1
       vue:
         specifier: 'catalog:'
         version: 3.5.47(typescript@7.0.2)
@@ -320,7 +317,14 @@ importers:
         specifier: ^2.1.2
         version: 2.1.2
 
-  packages/chatgpt: {}
+  packages/chatgpt:
+    dependencies:
+      '@napi-rs/keyring':
+        specifier: 'catalog:'
+        version: 2.1.2
+      jose:
+        specifier: ^6.1.0
+        version: 6.3.1
 
   packages/utils:
     devDependencies:

@@ -11,13 +11,13 @@ const mocks = vi.hoisted(() => ({
   verifyIdentityToken: vi.fn(),
 }));
 
-vi.mock("./credentials.ts", () => ({
+vi.mock("@bikkuri/chatgpt/credentials", () => ({
   getHostId: mocks.getHostId,
   readRegistration: mocks.readRegistration,
   writeCredential: mocks.writeCredential,
   writeRegistration: mocks.writeRegistration,
 }));
-vi.mock("./token.ts", () => ({
+vi.mock("@bikkuri/chatgpt/token", () => ({
   exchangeToken: mocks.exchangeToken,
   issuer: "https://auth.openai.com",
   resource: "https://api.openai.com/v1",
