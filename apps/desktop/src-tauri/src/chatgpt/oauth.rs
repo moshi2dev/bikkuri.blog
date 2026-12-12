@@ -392,11 +392,15 @@ pub(super) fn revoke_refresh_token(client_id: &str, refresh_token: &str) -> Resu
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
     let endpoint = RevocationUrl::new(metadata.additional_metadata().revocation_endpoint.clone())
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
-    let client = oauth2::basic::BasicClient::new(oauth2::ClientId::new(client_id.to_owned()))
-        .set_auth_type(oauth2::AuthType::RequestBody)
-        .set_revocation_url(endpoint);
+    let client = CoreClient::from_provider_metadata(
+        metadata,
+        ClientId::new(client_id.to_owned()),
+        None,
+    )
+    .set_auth_type(AuthType::RequestBody)
+    .set_revocation_url(endpoint);
     client
-        .revoke_token(oauth2::RefreshToken::new(refresh_token.to_owned()).into())
+        .revoke_token(RefreshToken::new(refresh_token.to_owned()).into())
         .map_err(|_| "REQUEST_FAILED".to_owned())?
         .request(&http_client)
         .map_err(|_| "REQUEST_FAILED".to_owned())
