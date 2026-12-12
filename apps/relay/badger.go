@@ -58,19 +58,11 @@ func (s *badgerStore) Save(ctx context.Context, e nostr.Event) error {
 	return s.db.Update(func(tx *badger.Txn) error {
 		now := nostr.Now()
 		err := scan(ctx, tx, func(key []byte, old nostr.Event) error {
-			switch {
-			case expired(old, now):
-				return tx.Delete(key)
-			case old.ID == e.ID:
-				return errDuplicate
-			case deletes(old, e):
-				return errDeleted
-			case deletes(e, old):
-				return tx.Delete(key)
-			case sameAddress(old, e):
-				if !nostr.IsOlder(old, e) {
-					return errDuplicate
-				}
+			removeOld, err := reconcileEvents(old, e, now)
+			if err != nil {
+				return err
+			}
+			if removeOld {
 				return tx.Delete(key)
 			}
 			return nil

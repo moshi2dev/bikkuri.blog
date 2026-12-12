@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/nip70"
 )
 
 type session struct {
@@ -99,19 +98,8 @@ func (r *relay) subscribe(ctx context.Context, sub subscription, filters []nostr
 }
 
 func (r *relay) publish(ctx context.Context, e nostr.Event) (bool, string) {
-	if !e.CheckID() || !e.VerifySignature() {
-		return false, "invalid: id or signature"
-	}
-	if nip70.IsProtected(e) || nip70.HasEmbeddedProtected(e) {
-		return false, "blocked: protected event"
-	}
-	if expired(e, nostr.Now()) {
-		return false, "invalid: expired event"
-	}
-	for _, tag := range e.Tags {
-		if len(tag) == 1 && tag[0] == "d" {
-			return false, "invalid: missing d tag value"
-		}
+	if err := validateEvent(e, nostr.Now()); err != nil {
+		return false, err.Error()
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
