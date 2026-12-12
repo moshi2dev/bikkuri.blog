@@ -14,7 +14,7 @@ export function osuText(value: unknown, key: "title" | "artist") {
 
 export async function planMusicQueries(article: Article, ask: Ask) {
   const output = await ask(
-    "Suggest opus, song-title, artist, or genre searches for finding music related to this existing article. Do not rewrite the article. For pp topics prioritize actual song names stated in the article rather than pp alone. Return a JSON array of 1 to 8 distinct short search strings, with no other text.\n" +
+    "Suggest song-title, artist, or genre searches for a soundtrack to this existing article. Do not rewrite the article or assume it is about osu!. If it does not discuss songs, choose searchable musical genres or styles that fit its mood. For pp topics prioritize actual song names stated in the article rather than pp alone. Return a JSON array of 1 to 8 distinct short search strings, with no other text.\n" +
       JSON.stringify({ article }),
   );
   const terms: unknown = JSON.parse(output);

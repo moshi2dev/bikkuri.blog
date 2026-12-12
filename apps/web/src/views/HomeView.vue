@@ -94,8 +94,8 @@ async function signOut() {
 <template>
   <main class="page home">
     <header class="masthead"><span class="wordmark">bikkuri.blog</span></header>
-    <div class="workspace" :class="{ 'workspace--ready': session?.canRunPrompts }">
-      <h1>{{ session?.canRunPrompts ? "記事を生成" : "アカウント" }}</h1>
+    <div class="workspace" :class="{ 'workspace--ready': session?.canRunPrompts && osuConnected }">
+      <h1>{{ session?.canRunPrompts && osuConnected ? "記事を生成" : "アカウント" }}</h1>
       <section v-if="local" class="accounts" aria-label="アカウント">
         <section aria-label="ChatGPTアカウント">
           <ProviderButton
@@ -116,7 +116,7 @@ async function signOut() {
         <OsuSignIn v-if="session?.canRunPrompts" @session="osuConnected = $event" />
       </section>
       <p v-if="error" role="alert">{{ error }}</p>
-      <ArticleComposer v-if="session?.canRunPrompts" :osu-connected="osuConnected" />
+      <ArticleComposer v-if="session?.canRunPrompts && osuConnected" />
     </div>
   </main>
 </template>
