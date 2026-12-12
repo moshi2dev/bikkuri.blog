@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { messageSegments, type Citation } from "../lib/citations";
+import { recentConversation, type Message } from "../lib/conversation";
 
 type Session = {
   connected: boolean;
@@ -14,12 +15,6 @@ type Session = {
 type Model = {
   slug: string;
   displayName: string;
-};
-
-type Message = {
-  role: "user" | "assistant";
-  content: string;
-  citations?: Citation[];
 };
 
 const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
@@ -91,6 +86,17 @@ async function signIn() {
   }
 }
 
+function showCallbackFailure(status: string) {
+  if (status === "plan_usage_disabled")
+    statusMessage.value = "プラン利用を許可して再接続してください。";
+  if (status === "permission_not_granted")
+    statusMessage.value = "プラン利用が許可されませんでした。";
+  if (status === "expired_sign_in") statusMessage.value = "認証期限切れ。再接続してください。";
+  if (status === "sign_in_failed" || status === "invalid_callback") {
+    errorMessage.value = "認証に失敗しました。再試行してください。";
+  }
+}
+
 async function handleDesktopCallback(urls: string[]) {
   const callbackStatus = urls
     .map((value) => new URL(value))
@@ -120,15 +126,7 @@ async function handleDesktopCallback(urls: string[]) {
       : "認証状態を確認できませんでした。もう一度お試しください。";
     return;
   }
-  if (callbackStatus === "plan_usage_disabled")
-    statusMessage.value = "プラン利用を許可して再接続してください。";
-  if (callbackStatus === "permission_not_granted")
-    statusMessage.value = "プラン利用が許可されませんでした。";
-  if (callbackStatus === "expired_sign_in")
-    statusMessage.value = "認証期限切れ。再接続してください。";
-  if (callbackStatus === "sign_in_failed" || callbackStatus === "invalid_callback") {
-    errorMessage.value = "認証に失敗しました。再試行してください。";
-  }
+  showCallbackFailure(callbackStatus);
 }
 
 async function signOut() {
@@ -154,27 +152,6 @@ async function signOut() {
   }
 }
 
-function recentConversation(nextMessage: Message): Message[] {
-  const recentTurns = messages.value.reduceRight(
-    (state, assistantMessage, index, history) => {
-      if (index % 2 === 0 || state.stopped) return state;
-      const userMessage = history[index - 1];
-      const turnCharacters = userMessage.content.length + assistantMessage.content.length;
-      if (state.turns.length >= 38 || state.totalCharacters + turnCharacters > 48_000) {
-        return { ...state, stopped: true };
-      }
-      return {
-        turns: [userMessage, assistantMessage, ...state.turns],
-        totalCharacters: state.totalCharacters + turnCharacters,
-        stopped: false,
-      };
-    },
-    { turns: [] as Message[], totalCharacters: nextMessage.content.length, stopped: false },
-  );
-
-  return [...recentTurns.turns, nextMessage];
-}
-
 async function sendMessage() {
   const content = messageInput.value.trim();
   if (!content || !selectedModel.value || running.value) return;
@@ -189,7 +166,7 @@ async function sendMessage() {
         body: JSON.stringify({
           model: selectedModel.value,
           webSearch: webSearch.value,
-          messages: recentConversation({ role: "user", content }),
+          messages: recentConversation(messages.value, { role: "user", content }),
         }),
       },
     );
@@ -227,15 +204,7 @@ onMounted(async () => {
   }
 
   const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
-  if (callbackStatus === "plan_usage_disabled")
-    statusMessage.value = "プラン利用を許可して再接続してください。";
-  if (callbackStatus === "permission_not_granted")
-    statusMessage.value = "プラン利用が許可されませんでした。";
-  if (callbackStatus === "expired_sign_in")
-    statusMessage.value = "認証期限切れ。再接続してください。";
-  if (callbackStatus === "sign_in_failed" || callbackStatus === "invalid_callback") {
-    errorMessage.value = "認証に失敗しました。再試行してください。";
-  }
+  if (callbackStatus) showCallbackFailure(callbackStatus);
   if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
 
   try {

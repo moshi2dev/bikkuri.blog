@@ -29,7 +29,7 @@ export function validateChatMessages(
   value: unknown,
 ): { ok: true; messages: ChatMessage[] } | { ok: false; error: string } {
   if (!Array.isArray(value) || value.length === 0 || value.length > 40) {
-    return { ok: false, error: "Send between 1 and 40 messages." };
+    return { ok: false, error: "メッセージは 1 件以上 40 件以下で送信してください。" };
   }
 
   const messages = value.map((item): ChatMessage | null => {
@@ -46,14 +46,14 @@ export function validateChatMessages(
     return { role: item.role, content: item.content };
   });
   if (messages.some((message) => message === null)) {
-    return { ok: false, error: "Each message must have a role and valid text length." };
+    return { ok: false, error: "各メッセージの role と本文の長さを確認してください。" };
   }
   const validMessages = messages.filter((message): message is ChatMessage => message !== null);
   if (validMessages.reduce((total, message) => total + message.content.length, 0) > 48_000) {
-    return { ok: false, error: "The conversation is too long. Start a new conversation." };
+    return { ok: false, error: "会話が長すぎます。新しい会話を始めてください。" };
   }
   if (validMessages.at(-1)?.role !== "user") {
-    return { ok: false, error: "The latest message must be from the user." };
+    return { ok: false, error: "最後のメッセージは user から送信してください。" };
   }
   return { ok: true, messages: validMessages };
 }

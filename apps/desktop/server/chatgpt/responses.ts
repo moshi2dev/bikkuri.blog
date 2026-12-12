@@ -19,7 +19,7 @@ export async function listModels() {
   });
   const data = (await response.json().catch(() => null)) as { models?: unknown[] } | null;
   if (!response.ok || !Array.isArray(data?.models)) {
-    throw new Error(`Could not load ChatGPT models (${response.status}).`);
+    throw new Error(`ChatGPT のモデルを取得できませんでした（${response.status}）。`);
   }
   return data.models.flatMap((item) => {
     if (typeof item !== "object" || item === null) return [];
@@ -51,6 +51,7 @@ export async function readResponseStream(
   };
   const decoder = new TextDecoder();
   const reader = stream.getReader();
+  // ネットワーク chunk の境界で UTF-8 文字が分割されても、次の読み込みまでバイトを保持する。
   const consumeLine = (line: string) => {
     if (!line.startsWith("data: ")) return;
     const rawEvent = line.slice(6).trim();
@@ -101,7 +102,7 @@ export async function readResponseStream(
       event.type === "response.incomplete" ||
       event.type === "error"
     ) {
-      throw new Error(event.response?.error?.message ?? "ChatGPT could not complete the response.");
+      throw new Error(event.response?.error?.message ?? "ChatGPT が応答を完了できませんでした。");
     }
   };
   try {
@@ -117,7 +118,7 @@ export async function readResponseStream(
   } finally {
     reader.releaseLock();
   }
-  if (!state.completed) throw new Error("The ChatGPT response ended before completion.");
+  if (!state.completed) throw new Error("ChatGPT の応答が完了する前に終了しました。");
   return { text: state.result, citations: state.citations };
 }
 
@@ -144,7 +145,9 @@ export async function runPrompt(model: string, messages: ChatMessage[], webSearc
   });
   if (!response.ok || !response.body) {
     const detail = (await response.text()).slice(0, 500);
-    throw new Error(`ChatGPT request failed (${response.status})${detail ? `: ${detail}` : ""}`);
+    throw new Error(
+      `ChatGPT のリクエストに失敗しました（${response.status}）${detail ? `: ${detail}` : ""}`,
+    );
   }
 
   return readResponseStream(response.body);

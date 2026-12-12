@@ -19,6 +19,7 @@ const server = createServer((request, response) => {
     });
 });
 
+// API は同じ端末のデスクトップ画面からだけ使えるよう loopback に限定する。
 server.listen(0, "127.0.0.1", () => {
   const address = server.address() as AddressInfo;
   process.stdout.write(`${address.port}\n`);

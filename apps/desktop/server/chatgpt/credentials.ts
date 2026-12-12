@@ -27,6 +27,7 @@ const hostIdPath = join(configDirectory, "host-id");
 const refreshSingleFlight = createSingleFlight<Credential>();
 
 function getCredentialEntry() {
+  // access token と refresh token は OS の資格情報ストアに保存し、平文ファイルには置かない。
   return new AsyncEntry("bikkuri.blog", "chatgpt", {
     linux: { store: "secret-service" },
   });
@@ -58,6 +59,7 @@ export async function writeRegistration(registration: Registration) {
   await mkdir(configDirectory, { recursive: true, mode: 0o700 });
   await chmod(configDirectory, 0o700);
   const temporaryPath = `${registrationPath}.${randomUUID()}.tmp`;
+  // 登録情報はトークンを含まないが、他ユーザーに読まれないよう限定権限で置き換える。
   await writeFile(temporaryPath, JSON.stringify(registration), { mode: 0o600, flag: "wx" });
   await rename(temporaryPath, registrationPath);
 }
@@ -71,6 +73,7 @@ export async function getHostId(): Promise<string> {
 
   await mkdir(configDirectory, { recursive: true, mode: 0o700 });
   await chmod(configDirectory, 0o700);
+  // 同時に初回起動しても、作成に成功した一つの ID を全プロセスで共有する。
   const hostId = `urn:uuid:${randomUUID()}`;
   try {
     await writeFile(hostIdPath, hostId, { mode: 0o600, flag: "wx" });
@@ -117,7 +120,9 @@ export async function revokeCredential(credential: Credential): Promise<boolean>
 
 function ensurePromptAccess(credential: Credential | null): asserts credential is Credential {
   if (!credential || !credential.scopes.includes("chatgpt.tokens.use.direct")) {
-    throw new Error("ChatGPT plan usage is not enabled. Connect ChatGPT and grant plan usage.");
+    throw new Error(
+      "ChatGPT のプラン利用が許可されていません。接続し直してプラン利用を許可してください。",
+    );
   }
 }
 
@@ -144,7 +149,9 @@ export async function getUsableCredential(): Promise<Credential> {
       typeof token.refresh_token !== "string" ||
       typeof token.expires_in !== "number"
     ) {
-      throw new Error("Could not refresh ChatGPT credentials. Reconnect your account.");
+      throw new Error(
+        "ChatGPT の資格情報を更新できませんでした。アカウントを接続し直してください。",
+      );
     }
     const refreshed: Credential = {
       ...latest,

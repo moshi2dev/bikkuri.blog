@@ -1,5 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+export class RequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export function respondJson(response: ServerResponse, status: number, data: unknown) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -14,16 +23,23 @@ export function respondError(response: ServerResponse, status: number, message: 
 
 export async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    if (chunks.reduce((size, part) => size + part.length, buffer.length) > 256_000) {
-      throw new Error("Request body is too large.");
-    }
+    // chunk ごとの合計サイズを増分で追跡し、細切れの body でも再計算を繰り返さない。
+    totalBytes += buffer.length;
+    if (totalBytes > 256_000) throw new RequestError("リクエスト body が大きすぎます。", 413);
     chunks.push(buffer);
   }
-  const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const value: unknown = (() => {
+    try {
+      return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    } catch {
+      throw new RequestError("リクエスト body が正しい JSON ではありません。", 400);
+    }
+  })();
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("Invalid request body.");
+    throw new RequestError("リクエスト body の形式が正しくありません。", 400);
   }
   return value as Record<string, unknown>;
 }

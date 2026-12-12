@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 import { expect, test } from "vite-plus/test";
-import { chatgptLocalApi } from "./plugin.ts";
+import { chatgptLocalApi, createChatgptRequestHandler } from "./plugin.ts";
 import { redirectHome } from "./http.ts";
 import { createResponsePayload, readResponseStream } from "./responses.ts";
 import { createSingleFlight } from "./single-flight.ts";
 import { isAllowedOrigin, validateChatMessages } from "./validation.ts";
 
-test("allows requests only from the bound loopback origin", () => {
+test("待ち受け中の loopback origin からのリクエストだけを許可する", () => {
   expect(isAllowedOrigin("127.0.0.1:4173", "http://127.0.0.1:4173", "POST", 4173)).toBe(true);
   expect(isAllowedOrigin("localhost:4173", "http://localhost:4173", "POST", 4173)).toBe(false);
   expect(isAllowedOrigin("127.0.0.1:4173", "http://evil.example", "POST", 4173)).toBe(false);
@@ -14,7 +15,7 @@ test("allows requests only from the bound loopback origin", () => {
   expect(isAllowedOrigin("127.0.0.1:4173", undefined, "POST", 4173)).toBe(false);
 });
 
-test("returns desktop sign-in callbacks to the app deep link", () => {
+test("デスクトップのサインイン完了後にアプリの deep link へ戻す", () => {
   const captured: { headers?: Record<string, string> } = {};
   const response = {
     writeHead: (_status: number, headers: Record<string, string>) => {
@@ -29,7 +30,7 @@ test("returns desktop sign-in callbacks to the app deep link", () => {
   expect(captured.headers?.["cache-control"]).toBe("no-store");
 });
 
-test("accepts bounded user and assistant conversation history", () => {
+test("上限内の user と assistant の会話履歴を受け付ける", () => {
   const result = validateChatMessages([
     { role: "user", content: "こんにちは" },
     { role: "assistant", content: "こんにちは。" },
@@ -46,12 +47,12 @@ test("accepts bounded user and assistant conversation history", () => {
   });
 });
 
-test("rejects invalid, oversized, and non-user-final conversation payloads", () => {
+test("不正な会話、上限超過、user で終わらない履歴を拒否する", () => {
   expect(validateChatMessages(null).ok).toBe(false);
   expect(validateChatMessages([]).ok).toBe(false);
-  expect(validateChatMessages([{ role: "system", content: "hidden instruction" }]).ok).toBe(false);
+  expect(validateChatMessages([{ role: "system", content: "隠し指示" }]).ok).toBe(false);
   expect(validateChatMessages([{ role: "user", content: " " }]).ok).toBe(false);
-  expect(validateChatMessages([{ role: "assistant", content: "answer" }]).ok).toBe(false);
+  expect(validateChatMessages([{ role: "assistant", content: "回答" }]).ok).toBe(false);
   expect(validateChatMessages([{ role: "user", content: "x".repeat(12_001) }]).ok).toBe(false);
   expect(
     validateChatMessages([
@@ -64,7 +65,7 @@ test("rejects invalid, oversized, and non-user-final conversation payloads", () 
   ).toBe(false);
 });
 
-test("shares one in-flight token refresh and permits a later refresh", async () => {
+test("実行中の token refresh を共有し、完了後の再実行を許可する", async () => {
   const runSingleFlight = createSingleFlight<string>();
   const deferred: { resolve?: (value: string) => void } = {};
   const operation = () =>
@@ -81,12 +82,12 @@ test("shares one in-flight token refresh and permits a later refresh", async () 
   const first = run();
   const second = run();
   expect(state.calls).toBe(1);
-  deferred.resolve?.("refreshed");
-  expect(await Promise.all([first, second])).toEqual(["refreshed", "refreshed"]);
-  expect(await runSingleFlight(async () => "next refresh")).toBe("next refresh");
+  deferred.resolve?.("更新済み");
+  expect(await Promise.all([first, second])).toEqual(["更新済み", "更新済み"]);
+  expect(await runSingleFlight(async () => "次の更新")).toBe("次の更新");
 });
 
-test("registers the local API middleware with the preview server", async () => {
+test("preview server に local API middleware を登録する", async () => {
   type Middleware = (
     request: IncomingMessage,
     response: ServerResponse,
@@ -119,20 +120,80 @@ test("registers the local API middleware with the preview server", async () => {
     end: (body?: string) => {
       captured.body = body;
     },
-  } as ServerResponse;
+  } as unknown as ServerResponse;
   await middleware[0](request, response, () => {
-    throw new Error("The API middleware should handle this request.");
+    throw new Error("API middleware がこのリクエストを処理する必要があります。");
   });
 
   expect(captured.status).toBe(404);
-  expect(captured.body).toBe(JSON.stringify({ error: "Unknown ChatGPT operation." }));
+  expect(captured.body).toBe(JSON.stringify({ error: "ChatGPT の操作が見つかりません。" }));
 });
 
-test("parses split UTF-8 response events and requires completion", async () => {
+test("不正な JSON body を 400 で返す", async () => {
+  const captured: { status?: number; body?: string } = {};
+  const request = Object.assign(Readable.from(["{"]), {
+    url: "/api/chatgpt/sign-in",
+    method: "POST",
+    headers: { host: "127.0.0.1:4173", origin: "http://127.0.0.1:4173" },
+  }) as IncomingMessage;
+  const response = {
+    writeHead: (status: number) => {
+      captured.status = status;
+    },
+    end: (body?: string) => {
+      captured.body = body;
+    },
+  } as unknown as ServerResponse;
+
+  await createChatgptRequestHandler(4173)(request, response);
+
+  expect(captured.status).toBe(400);
+  expect(captured.body).toContain("正しい JSON ではありません。");
+});
+
+test("大きすぎる request body を 413 で返す", async () => {
+  const captured: { status?: number } = {};
+  const request = Object.assign(Readable.from(["x".repeat(256_001)]), {
+    url: "/api/chatgpt/sign-in",
+    method: "POST",
+    headers: { host: "127.0.0.1:4173", origin: "http://127.0.0.1:4173" },
+  }) as IncomingMessage;
+  const response = {
+    writeHead: (status: number) => {
+      captured.status = status;
+    },
+    end: () => undefined,
+  } as unknown as ServerResponse;
+
+  await createChatgptRequestHandler(4173)(request, response);
+
+  expect(captured.status).toBe(413);
+});
+
+test("許可されていない origin の API request を拒否する", async () => {
+  const captured: { status?: number } = {};
+  const request = Object.assign(Readable.from([]), {
+    url: "/api/chatgpt/session",
+    method: "GET",
+    headers: { host: "127.0.0.1:4173", origin: "https://example.com" },
+  }) as IncomingMessage;
+  const response = {
+    writeHead: (status: number) => {
+      captured.status = status;
+    },
+    end: () => undefined,
+  } as unknown as ServerResponse;
+
+  await createChatgptRequestHandler(4173)(request, response);
+
+  expect(captured.status).toBe(403);
+});
+
+test("分割された UTF-8 response event を解析し、完了 event を要求する", async () => {
   const encoder = new TextEncoder();
   const response = [
     'data: {"type":"response.output_text.delta","delta":"びっくり 🌏"}\n',
-    'data: {"type":"response.output_text.annotation.added","annotation":{"type":"url_citation","start_index":0,"end_index":3,"url":"https://example.com","title":"Example"}}\n',
+    'data: {"type":"response.output_text.annotation.added","annotation":{"type":"url_citation","start_index":0,"end_index":3,"url":"https://example.com","title":"例"}}\n',
     'data: {"type":"response.completed"}\n',
   ].join("");
   const bytes = encoder.encode(response);
@@ -156,7 +217,7 @@ test("parses split UTF-8 response events and requires completion", async () => {
         startIndex: 0,
         endIndex: 3,
         url: "https://example.com",
-        title: "Example",
+        title: "例",
       },
     ],
   });
@@ -164,16 +225,16 @@ test("parses split UTF-8 response events and requires completion", async () => {
     start(controller) {
       controller.enqueue(
         encoder.encode(
-          'data: {"type":"response.failed","response":{"error":{"message":"failed"}}}\n',
+          'data: {"type":"response.failed","response":{"error":{"message":"応答に失敗しました"}}}\n',
         ),
       );
       controller.close();
     },
   });
-  await expect(readResponseStream(failedStream)).rejects.toThrow("failed");
+  await expect(readResponseStream(failedStream)).rejects.toThrow("応答に失敗しました");
 });
 
-test("enables optional web search in Responses API requests", () => {
+test("Responses API のリクエストで web search を任意に有効化する", () => {
   const messages = [{ role: "user" as const, content: "mimifuwacc について教えて" }];
 
   expect(createResponsePayload("example-model", messages, true)).toEqual({
