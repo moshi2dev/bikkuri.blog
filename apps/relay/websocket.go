@@ -42,7 +42,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		json.NewEncoder(w).Encode(map[string]any{
 			"name":           "びっくりブログ",
-			"supported_nips": []int{1, 9, 11, 23},
+			"supported_nips": []int{1, 9, 11, 23, 40},
 			"limitation":     map[string]int{"max_message_length": maxMessageSize, "max_limit": maxResults},
 		})
 		return
