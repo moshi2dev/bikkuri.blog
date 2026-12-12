@@ -1,14 +1,19 @@
 {
-  "name": "website",
+  "name": "web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "tsc && vp build",
+    "build": "vp build",
     "preview": "vp preview"
   },
+  "dependencies": {
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
   "devDependencies": {
+    "@vizejs/vite-plugin": "catalog:",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"
