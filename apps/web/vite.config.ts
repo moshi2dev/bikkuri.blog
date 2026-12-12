@@ -1,5 +1,5 @@
 import { defineConfig } from "@vizejs/vite-plugin/vite-plus";
-import { chatgptLocalApi } from "./vite/chatgpt-local-api.js";
+import { chatgptLocalApi } from "./vite/chatgpt-local-api";
 
 export default defineConfig(
   {
