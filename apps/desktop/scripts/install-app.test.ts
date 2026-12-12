@@ -18,7 +18,7 @@ test("resolves the app bundle relative to the installer script", () => {
   });
 });
 
-test("app bundle を新規配置し、既存 bundle と置き換える", async () => {
+test("installs a new app bundle and replaces an existing bundle", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const source = join(directory, "source.app");
   const destination = join(directory, "Applications", "bikkuri.blog.app");
@@ -41,7 +41,7 @@ test("app bundle を新規配置し、既存 bundle と置き換える", async (
   }
 });
 
-test("置き換えに失敗したら既存 app bundle を戻す", async () => {
+test("restores the existing app bundle when replacement fails", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const source = join(directory, "source.app");
   const destination = join(directory, "Applications", "bikkuri.blog.app");
@@ -68,7 +68,7 @@ test("置き換えに失敗したら既存 app bundle を戻す", async () => {
   }
 });
 
-test("source bundle がない場合は既存 app bundle を変更しない", async () => {
+test("leaves the installed app bundle unchanged when the source is missing", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const destination = join(directory, "Applications", "bikkuri.blog.app");
   await createBundle(destination, "old bundle");

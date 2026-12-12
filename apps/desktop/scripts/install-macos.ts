@@ -25,7 +25,7 @@ try {
   throw new Error("Cannot write to /Applications. Copy the app bundle there manually.");
 }
 
-// macOS に deep link を登録するため、ビルドした app bundle を /Applications に配置する。
+// macOS に deep link を登録するため、ビルドした app bundle を /Applications に配置する
 await installAppBundle(source, destination, {
   copyBundle: (bundleSource, bundleDestination) => {
     execFileSync("ditto", ["--rsrc", "--extattr", "--acl", bundleSource, bundleDestination], {

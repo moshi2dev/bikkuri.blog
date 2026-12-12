@@ -28,7 +28,7 @@ use super::credentials::{
 
 const ISSUER: &str = "https://auth.openai.com";
 const RESOURCE: &str = "https://api.openai.com/v1";
-// 以前の TypeScript 実装と同じスコープを一度ずつ要求する。
+// 以前の TypeScript 実装と同じスコープを一度ずつ要求する
 const SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const DYNAMIC_CLIENT_ID: &str = "dynamic_agent_client";

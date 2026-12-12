@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { messageSegments } from "./citations";
 
-test("引用範囲をリンクにし、前後の文章を保持する", () => {
+test("converts citation ranges to links and preserves surrounding text", () => {
   expect(
     messageSegments("結果はこちら。参考情報です。", [
       {
@@ -17,7 +17,7 @@ test("引用範囲をリンクにし、前後の文章を保持する", () => {
   ]);
 });
 
-test("空の引用範囲を無視し、重複範囲を分割する", () => {
+test("ignores empty ranges and splits overlapping citations", () => {
   expect(
     messageSegments("あいうえお", [
       { startIndex: 1, endIndex: 1, url: "https://empty.example", title: "空" },
