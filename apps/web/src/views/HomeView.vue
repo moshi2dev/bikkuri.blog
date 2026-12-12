@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, UserRound } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
+import ArticleComposer from "../soundtrack/ArticleComposer.vue";
 import AccountRow from "../auth/AccountRow.vue";
 import { useChatGptSession } from "../auth/use-chatgpt-session";
 import OsuSignIn from "../auth/OsuSignIn.vue";
@@ -60,6 +61,7 @@ watch(session, () => {
     </header>
     <main class="workspace">
       <p v-if="error" role="alert">{{ error }}</p>
+      <ArticleComposer v-if="ready" />
     </main>
   </div>
 </template>
