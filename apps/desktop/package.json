@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "install:app": "vp -C . exec tauri build --bundles app && vpx scripts/install-macos.ts",
+    "build:app": "tauri build --bundles app",
+    "install:macos": "vp -C . run build:app && vpx scripts/install-macos.ts",
     "frontend:dev": "vp dev --host 127.0.0.1 --port 5174 --bypass-lock",
     "frontend:build": "vp build"
   },

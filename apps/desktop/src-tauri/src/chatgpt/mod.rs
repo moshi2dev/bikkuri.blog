@@ -77,9 +77,7 @@ async fn sign_out() -> Result<SignOutResult, String> {
 
 #[tauri::command]
 async fn list_models() -> Result<Vec<responses::Model>, String> {
-    tauri::async_runtime::spawn_blocking(responses::list_models)
-        .await
-        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?
+    responses::list_models().await
 }
 
 #[tauri::command]
