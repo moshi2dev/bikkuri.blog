@@ -30,11 +30,12 @@ vp run dev
 
 ## リレーのローカル起動
 
-Gleam と Erlang/OTP をインストールしてから、リポジトリのルートで実行します。
+リポジトリのルートで `mise install` を実行すると、`mise.toml` に指定した Gleam、Erlang/OTP、rebar3 が入ります。
 
 ```bash
+mise install
 cd apps/relay
-gleam run
+mise exec -- gleam run
 ```
 
 WebSocket クライアントで `ws://127.0.0.1:8080/` に接続できます。
