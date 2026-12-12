@@ -9,6 +9,7 @@
     "preview": "vp preview"
   },
   "dependencies": {
+    "@bikkuri/chatgpt": "workspace:*",
     "@lucide/vue": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "fflate": "catalog:",

@@ -6,7 +6,7 @@ export default defineConfig(
     plugins: [chatgptLocalApi()],
     pack: {
       deps: {
-        alwaysBundle: ["jose"],
+        alwaysBundle: ["@bikkuri/chatgpt/responses", "jose"],
         neverBundle: ["@napi-rs/keyring"],
       },
     },
