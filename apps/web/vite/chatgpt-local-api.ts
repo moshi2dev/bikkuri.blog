@@ -15,9 +15,14 @@ const resource = "https://api.openai.com/v1";
 const configDirectory = join(homedir(), ".config", "bikkuri.blog");
 const registrationPath = join(configDirectory, "chatgpt-registration.json");
 const hostIdPath = join(configDirectory, "host-id");
-const credentialEntry = new AsyncEntry("bikkuri.blog", "chatgpt", {
-  linux: { store: "secret-service" },
-});
+let credentialEntry: AsyncEntry | undefined;
+
+function getCredentialEntry() {
+  credentialEntry ??= new AsyncEntry("bikkuri.blog", "chatgpt", {
+    linux: { store: "secret-service" },
+  });
+  return credentialEntry;
+}
 
 type Credential = {
   clientId: string;
@@ -74,7 +79,7 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 }
 
 async function readCredential(): Promise<Credential | null> {
-  const value = await credentialEntry.getPassword();
+  const value = await getCredentialEntry().getPassword();
   return value ? (JSON.parse(value) as Credential) : null;
 }
 
@@ -88,11 +93,11 @@ async function readRegistration(): Promise<Registration | null> {
 }
 
 async function writeCredential(credential: Credential) {
-  await credentialEntry.setPassword(JSON.stringify(credential));
+  await getCredentialEntry().setPassword(JSON.stringify(credential));
 }
 
 async function deleteCredential() {
-  await credentialEntry.deletePassword();
+  await getCredentialEntry().deletePassword();
 }
 
 async function revokeCredential(credential: Credential): Promise<boolean> {
