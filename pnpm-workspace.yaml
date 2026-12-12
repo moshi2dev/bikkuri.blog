@@ -8,6 +8,7 @@ catalogMode: prefer
 catalog:
   "@napi-rs/keyring": ^2.1.2
   "@playwright/mcp": 0.0.87
+  "@playwright/test": 1.66.0
   "@types/node": ^24
   "@vizejs/vite-plugin": ^0.878.0
   fflate: 0.8.4

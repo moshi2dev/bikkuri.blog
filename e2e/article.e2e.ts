@@ -1,0 +1,123 @@
+import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
+
+const models = [
+  { slug: "astra", displayName: "GPT-6.3-Astra" },
+  { slug: "mini", displayName: "GPT-5.4 mini" },
+  { slug: "standard", displayName: "GPT-5.4" },
+  { slug: "fast", displayName: "GPT-5.4 Fast" },
+];
+
+async function screenshot(page: Page, file: string) {
+  const directory = process.env.PLAYWRIGHT_SCREENSHOT_DIR;
+  if (directory) await page.screenshot({ path: join(directory, file), animations: "disabled" });
+}
+
+async function openComposer(page: Page) {
+  await Promise.all([
+    page.route("**/api/chatgpt/session", (route) =>
+      route.fulfill({ json: { connected: true, email: null, canRunPrompts: true } }),
+    ),
+    page.route("**/api/chatgpt/models", (route) => route.fulfill({ json: { models } })),
+    page.route("**/api/auth/osu/session", (route) =>
+      route.fulfill({ json: { profile: { id: 1, username: "テスト利用者" }, available: true } }),
+    ),
+  ]);
+  await page.goto("/");
+  await page.getByRole("heading", { name: "記事を生成" }).waitFor();
+}
+
+async function chooseMini(page: Page) {
+  await page.getByRole("button", { name: "モデルを選択" }).click();
+  const search = page.getByRole("combobox", { name: "モデルを検索" });
+  await search.fill("mini");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await search.press("Enter");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  const trigger = page.getByRole("button", { name: "GPT-5.4 mini" });
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+}
+
+function sampleAudio() {
+  const rate = 8000;
+  const audio = Buffer.alloc(44 + rate * 4, 128);
+  audio.write("RIFF", 0);
+  audio.writeUInt32LE(audio.length - 8, 4);
+  audio.write("WAVEfmt ", 8);
+  audio.writeUInt32LE(16, 16);
+  audio.writeUInt16LE(1, 20);
+  audio.writeUInt16LE(1, 22);
+  audio.writeUInt32LE(rate, 24);
+  audio.writeUInt32LE(rate, 28);
+  audio.writeUInt16LE(1, 32);
+  audio.writeUInt16LE(8, 34);
+  audio.write("data", 36);
+  audio.writeUInt32LE(audio.length - 44, 40);
+  return audio;
+}
+
+test("generates an article with the chosen model and starts its playlist", async ({ page }) => {
+  await openComposer(page);
+  await chooseMini(page);
+  const tracks = [
+    { id: 10, title: "春", artist: "演奏者", maxPp: null, cover: null },
+    { id: 11, title: "夏", artist: "演奏者", maxPp: null, cover: null },
+  ];
+  await page.route(/\/api\/auth\/osu\/soundtrack\/articles\//, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/select")) return route.fulfill({ json: { tracks } });
+    if (pathname.endsWith("/audio")) {
+      return route.fulfill({ contentType: "audio/wav", body: sampleAudio() });
+    }
+    if (pathname.endsWith("/timeline/10")) return route.fulfill({ json: { timelines: [] } });
+    expect(route.request().postDataJSON()).toEqual({ topic: "季節の音楽", model: "mini" });
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: [
+        { type: "sources", sources: [{ title: "音楽の資料", url: "https://example.org/" }] },
+        { type: "title", title: "季節の音楽" },
+        { type: "block", block: { kind: "paragraph", text: "季節に合う音楽を紹介します。" } },
+        { type: "complete" },
+      ]
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+        .join(""),
+    });
+  });
+  await page.getByRole("textbox", { name: "テーマ" }).fill("季節の音楽");
+  await screenshot(page, "composer-desktop.png");
+  await page.getByRole("button", { name: "記事を生成" }).click();
+  await expect(page.getByRole("heading", { name: "季節の音楽" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "プレイリスト" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "再生プレーヤー" }).getByRole("button", { name: "一時停止" }),
+  ).toBeVisible();
+});
+
+test("the narrow composer has no double ring and the model palette supports tab, arrows and Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await openComposer(page);
+  const topic = page.getByRole("textbox", { name: "テーマ" });
+  await topic.click();
+  await expect(topic).toBeFocused();
+  await expect(topic).toHaveCSS("outline-style", "none");
+  await expect(topic).toHaveCSS("border-top-width", "0px");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const search = page.getByRole("combobox", { name: "モデルを検索" });
+  await expect(search).toBeFocused();
+  await screenshot(page, "model-picker-mobile.png");
+  await search.press("ArrowDown");
+  const active = await search.getAttribute("aria-activedescendant");
+  expect(active).toBeTruthy();
+  await expect(page.getByRole("option", { name: "GPT-5.4 mini" })).toHaveAttribute(
+    "id",
+    active ?? "",
+  );
+  await search.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
+});

@@ -6,10 +6,12 @@
   "scripts": {
     "ready": "vp run -r check && vp run -r test && vp run -r build",
     "dev": "vp run web#dev",
+    "test:e2e": "playwright test",
     "prepare": "vp config"
   },
   "devDependencies": {
     "@playwright/mcp": "catalog:",
+    "@playwright/test": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {

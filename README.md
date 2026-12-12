@@ -16,6 +16,8 @@ vp run ready
 vp run -r test
 ```
 
+ブラウザーの E2E テストは `vp exec playwright install chromium` の後に `vp run test:e2e` で実行します。
+
 - Build the monorepo:
 
 ```bash
