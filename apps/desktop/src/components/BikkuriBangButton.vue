@@ -11,7 +11,7 @@ import {
   zeroAddress,
 } from "viem";
 import { polygon } from "viem/chains";
-import { hasTipTransfer, isWalletRejection } from "../lib/tip";
+import { hasTipTransfer, tipRequestError } from "../lib/tip";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 const recipient = import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
@@ -97,13 +97,22 @@ async function sendTip() {
     const value = parseUnits(amount, decimals);
     if (value <= 0n) throw new Error("金額は 0 より大きくしてください。");
     message.value = "ウォレットで送金を承認してください。";
-    const hash = await wallet.writeContract({
-      account,
-      address: token,
-      abi: erc20Abi,
-      functionName: "transfer",
-      args: [recipient, value],
-    });
+    let hash;
+    try {
+      hash = await wallet.writeContract({
+        account,
+        address: token,
+        abi: erc20Abi,
+        functionName: "transfer",
+        args: [recipient, value],
+      });
+    } catch (error) {
+      message.value = await tipRequestError(error, () => {
+        message.value = "送金依頼が拒否されました。手数料用の POL 残高を確認しています。";
+        return client.getBalance({ address: account });
+      });
+      return;
+    }
     transaction.value = hash;
     message.value = "送金の確定を待っています。";
     const receipt = await client.waitForTransactionReceipt({ hash });
@@ -118,11 +127,9 @@ async function sendTip() {
   } catch (error) {
     message.value = transaction.value
       ? "送金の状態を確認してください。"
-      : isWalletRejection(error)
-        ? "ウォレットから拒否応答が返りました。再試行する前に、ウォレットの取引履歴で送金状況を確認してください。"
-        : error instanceof Error
-          ? error.message
-          : "送金に失敗しました。";
+      : error instanceof Error
+        ? error.message
+        : "送金に失敗しました。";
   } finally {
     pending.value = false;
   }

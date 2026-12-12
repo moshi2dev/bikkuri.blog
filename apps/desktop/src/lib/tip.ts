@@ -17,16 +17,26 @@ export function hasTipTransfer(
   );
 }
 
-export function isWalletRejection(error: unknown): boolean {
+function walletRejectionCode(error: unknown) {
   const seen = new Set<object>();
   let current = error;
   while (typeof current === "object" && current !== null && !seen.has(current)) {
     seen.add(current);
     const value = current as { code?: unknown; name?: unknown; cause?: unknown };
-    if (value.code === 4001 || value.code === 5000 || value.name === "UserRejectedRequestError") {
-      return true;
-    }
+    if (value.code === 4001 || value.code === 5000) return value.code;
+    if (value.name === "UserRejectedRequestError") return 4001;
     current = value.cause;
   }
-  return false;
+}
+
+export async function tipRequestError(error: unknown, getPolBalance: () => Promise<bigint>) {
+  const code = walletRejectionCode(error);
+  if (!code) return error instanceof Error ? error.message : "送金に失敗しました。";
+
+  const balance = await getPolBalance().catch(() => undefined);
+  const hint =
+    balance === 0n
+      ? "送金元の Polygon 残高は 0 POL です。ウォレットの手数料サポートが適用されない場合は POL が必要です。"
+      : "";
+  return `ウォレットが送金依頼を拒否しました（${code}）。${hint}再試行する前に、ウォレットの取引履歴で送金状況を確認してください。`;
 }
