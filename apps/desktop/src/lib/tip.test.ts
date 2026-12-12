@@ -28,12 +28,26 @@ test("validates tip addresses and decimal amounts", () => {
     expect(v.safeParse(tipSettings, { ...settings, token: invalid }).success).toBe(false);
     expect(v.safeParse(tipSettings, { ...settings, recipient: invalid }).success).toBe(false);
   }
-  expect(tipAmount("10.25", 2)).toBe(true);
-  expect(tipAmount("10.25", 1)).toBe(false);
+  expect(v.safeParse(tipAmount(2), "10.25").success).toBe(true);
+  expect(v.safeParse(tipAmount(1), "10.25").success).toBe(false);
   expect(v.safeParse(positiveTipValue, 0n).success).toBe(false);
   expect(v.safeParse(positiveTipValue, 1n).success).toBe(true);
   expect(v.safeParse(walletConnectProjectId, "").success).toBe(false);
   expect(v.safeParse(walletConnectProjectId, "project-id").success).toBe(true);
+});
+
+test("returns Japanese validation messages", () => {
+  expect(() => v.parse(tipSettings, { token, recipient: to, amount: "invalid" })).toThrow(
+    "投げ銭の設定を確認してください。",
+  );
+  expect(() => v.parse(tipSettings, { token: undefined, recipient: to, amount: "1" })).toThrow(
+    "投げ銭の設定を確認してください。",
+  );
+  expect(() => v.parse(tipAmount(1), "10.25")).toThrow("金額の小数桁数が多すぎます。");
+  expect(() => v.parse(positiveTipValue, 0n)).toThrow("金額は 0 より大きくしてください。");
+  expect(() => v.parse(walletConnectProjectId, undefined)).toThrow(
+    "WalletConnect の Project ID を確認してください。",
+  );
 });
 
 test("verifies the confirmed token transfer and its details", () => {

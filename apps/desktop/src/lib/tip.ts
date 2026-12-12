@@ -18,27 +18,36 @@ const integerPart = v.pipe(
   v.check((value) => value.length === 1 || !value.startsWith("0")),
 );
 
-export const tipSettings = v.object({
-  recipient: tipAddress,
-  token: tipAddress,
-  amount: v.pipe(
-    v.string(),
-    v.decimal(),
-    v.check((value) => v.safeParse(integerPart, value.split(".")[0]).success),
-  ),
-});
+export const tipSettings = v.message(
+  v.object({
+    recipient: tipAddress,
+    token: tipAddress,
+    amount: v.pipe(
+      v.string(),
+      v.decimal(),
+      v.check((value) => v.safeParse(integerPart, value.split(".")[0]).success),
+    ),
+  }),
+  "投げ銭の設定を確認してください。",
+);
 
-export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
-export const positiveTipValue = v.pipe(v.bigint(), v.minValue(1n));
+export const walletConnectProjectId = v.message(
+  v.pipe(v.string(), v.minLength(1)),
+  "WalletConnect の Project ID を確認してください。",
+);
+export const positiveTipValue = v.message(
+  v.pipe(v.bigint(), v.minValue(1n)),
+  "金額は 0 より大きくしてください。",
+);
 
-export function tipAmount(amount: string, decimals: number) {
-  return v.safeParse(
+export function tipAmount(decimals: number) {
+  return v.message(
     v.pipe(
       v.string(),
       v.check((value) => (value.split(".")[1]?.length ?? 0) <= decimals),
     ),
-    amount,
-  ).success;
+    "金額の小数桁数が多すぎます。",
+  );
 }
 
 export function hasTipTransfer(

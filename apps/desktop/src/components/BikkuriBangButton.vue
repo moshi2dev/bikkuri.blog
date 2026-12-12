@@ -47,7 +47,7 @@ async function connectWallet() {
     }
     const parsedProjectId = v.safeParse(walletConnectProjectId, projectId);
     if (!parsedProjectId.success) {
-      message.value = "WalletConnect の Project ID を確認してください。";
+      message.value = parsedProjectId.issues[0].message;
       return;
     }
     const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
@@ -87,11 +87,11 @@ async function sendTip() {
   message.value = "";
   transaction.value = "";
   try {
-    const settings = v.safeParse(tipSettings, { recipient, token, amount });
-    if (!settings.success) {
-      throw new Error("投げ銭の設定を確認してください。");
-    }
-    const { recipient: recipientAddress, token: tokenAddress } = settings.output;
+    const { recipient: recipientAddress, token: tokenAddress } = v.parse(
+      tipSettings,
+      { recipient, token, amount },
+      { abortEarly: true },
+    );
     const client = createPublicClient({ chain, transport: http() });
     const [account] = await wallet.getAddresses();
     if (!account) throw new Error("ウォレットのアカウントを選択してください。");
@@ -102,10 +102,9 @@ async function sendTip() {
       abi: erc20Abi,
       functionName: "decimals",
     });
-    if (!tipAmount(amount, decimals)) throw new Error("金額の小数桁数が多すぎます。");
+    v.parse(tipAmount(decimals), amount);
     const value = parseUnits(amount, decimals);
-    if (!v.safeParse(positiveTipValue, value).success)
-      throw new Error("金額は 0 より大きくしてください。");
+    v.parse(positiveTipValue, value);
     message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
     let hash;
     try {
