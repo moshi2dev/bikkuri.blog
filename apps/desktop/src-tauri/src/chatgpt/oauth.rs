@@ -8,14 +8,14 @@ use std::{
 
 use openidconnect::{
     core::{
-        CoreAuthDisplay, CoreAuthenticationFlow, CoreClaimName, CoreClaimType, CoreClient,
-        CoreClientAuthMethod, CoreGrantType, CoreJsonWebKey, CoreJweContentEncryptionAlgorithm,
+        CoreAuthDisplay, CoreClaimName, CoreClaimType, CoreClient, CoreClientAuthMethod,
+        CoreGrantType, CoreJsonWebKey, CoreJweContentEncryptionAlgorithm,
         CoreJweKeyManagementAlgorithm, CoreProviderMetadata, CoreResponseMode, CoreResponseType,
         CoreSubjectIdentifierType,
     },
     AccessTokenHash, AdditionalProviderMetadata, AuthType, AuthorizationCode, ClientId, CsrfToken,
     IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, ProviderMetadata,
-    RedirectUrl, RefreshToken, RevocationUrl, Scope, TokenResponse,
+    RedirectUrl, RefreshToken, RevocationUrl, TokenResponse,
 };
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -28,6 +28,7 @@ use super::credentials::{
 
 const ISSUER: &str = "https://auth.openai.com";
 const RESOURCE: &str = "https://api.openai.com/v1";
+// openidconnect が openid を自動追加するため、ここには追加のスコープだけを書く。
 const SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const DYNAMIC_CLIENT_ID: &str = "dynamic_agent_client";
@@ -81,37 +82,17 @@ pub fn start_sign_in(app: AppHandle, state: OAuthState) -> Result<String, String
     let client_id = registration
         .map(|value| value.client_id)
         .unwrap_or_else(|| DYNAMIC_CLIENT_ID.to_owned());
-    let http_client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| "REQUEST_FAILED".to_owned())?;
-    let metadata = discover_provider(&http_client)?;
-    let client =
-        CoreClient::from_provider_metadata(metadata, ClientId::new(client_id.clone()), None)
-            .set_auth_type(AuthType::RequestBody)
-            .set_redirect_uri(
-                RedirectUrl::new(redirect_uri.clone()).map_err(|_| "REQUEST_FAILED".to_owned())?,
-            );
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let mut authorization = client
-        .authorize_url(
-            CoreAuthenticationFlow::AuthorizationCode,
-            CsrfToken::new_random,
-            Nonce::new_random,
-        )
-        .add_scopes(
-            SCOPES
-                .split_whitespace()
-                .map(|scope| Scope::new(scope.to_owned())),
-        )
-        .add_extra_param("ext_agent_host_id", get_host_id(&app)?)
-        .add_extra_param("resource", RESOURCE)
-        .set_pkce_challenge(challenge);
-    if client_id == DYNAMIC_CLIENT_ID {
-        authorization = authorization.add_extra_param("agent_name_hint", "bikkuri.blog");
-    }
-    let (authorization_url, csrf_token, nonce) = authorization.url();
+    let csrf_token = CsrfToken::new_random();
+    let nonce = Nonce::new_random();
+    let authorization_url = build_authorization_url(
+        &client_id,
+        &redirect_uri,
+        &get_host_id(&app)?,
+        csrf_token.secret(),
+        nonce.secret(),
+        challenge.as_str(),
+    )?;
     let state_value = csrf_token.secret().clone();
 
     {
@@ -139,6 +120,35 @@ pub fn start_sign_in(app: AppHandle, state: OAuthState) -> Result<String, String
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
 
     Ok(authorization_url.into())
+}
+
+fn build_authorization_url(
+    client_id: &str,
+    redirect_uri: &str,
+    host_id: &str,
+    state: &str,
+    nonce: &str,
+    code_challenge: &str,
+) -> Result<Url, String> {
+    let mut url = Url::parse(&format!("{ISSUER}/api/accounts/authorize"))
+        .map_err(|_| "REQUEST_FAILED".to_owned())?;
+    let mut query = url.query_pairs_mut();
+    query
+        .append_pair("client_id", client_id)
+        .append_pair("ext_agent_host_id", host_id)
+        .append_pair("response_type", "code")
+        .append_pair("redirect_uri", redirect_uri)
+        .append_pair("scope", SCOPES)
+        .append_pair("resource", RESOURCE)
+        .append_pair("state", state)
+        .append_pair("nonce", nonce)
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("code_challenge", code_challenge);
+    if client_id == DYNAMIC_CLIENT_ID {
+        query.append_pair("agent_name_hint", "bikkuri.blog");
+    }
+    drop(query);
+    Ok(url)
 }
 
 fn discover_provider(
@@ -394,8 +404,59 @@ pub(super) fn revoke_refresh_token(client_id: &str, refresh_token: &str) -> Resu
 
 #[cfg(test)]
 mod tests {
-    use super::callback_url;
+    use super::{build_authorization_url, callback_url, DYNAMIC_CLIENT_ID, RESOURCE, SCOPES};
     use tiny_http::Method;
+
+    #[test]
+    fn builds_the_initial_authorization_url_with_the_supported_parameters() {
+        let url = build_authorization_url(
+            DYNAMIC_CLIENT_ID,
+            "http://127.0.0.1:43210/auth/callback",
+            "urn:uuid:host-id",
+            "state-value",
+            "nonce-value",
+            "pkce-challenge",
+        )
+        .unwrap();
+        let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+
+        assert_eq!(
+            url.as_str().split('?').next(),
+            Some("https://auth.openai.com/api/accounts/authorize")
+        );
+        assert_eq!(params["client_id"], DYNAMIC_CLIENT_ID);
+        assert_eq!(params["ext_agent_host_id"], "urn:uuid:host-id");
+        assert_eq!(params["response_type"], "code");
+        assert_eq!(
+            params["redirect_uri"],
+            "http://127.0.0.1:43210/auth/callback"
+        );
+        assert_eq!(params["scope"], SCOPES);
+        assert_eq!(params["resource"], RESOURCE);
+        assert_eq!(params["state"], "state-value");
+        assert_eq!(params["nonce"], "nonce-value");
+        assert_eq!(params["code_challenge_method"], "S256");
+        assert_eq!(params["code_challenge"], "pkce-challenge");
+        assert_eq!(params["agent_name_hint"], "bikkuri.blog");
+        assert_eq!(params.len(), 11);
+    }
+
+    #[test]
+    fn omits_the_agent_name_hint_for_an_existing_registration() {
+        let url = build_authorization_url(
+            "oaiapp_existing",
+            "http://127.0.0.1:43210/auth/callback",
+            "urn:uuid:host-id",
+            "state-value",
+            "nonce-value",
+            "pkce-challenge",
+        )
+        .unwrap();
+        let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+
+        assert!(!params.contains_key("agent_name_hint"));
+        assert_eq!(params.len(), 10);
+    }
 
     #[test]
     fn accepts_callback_from_the_expected_loopback_host() {
