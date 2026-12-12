@@ -23,7 +23,7 @@ export async function createAuthorizationUrl(port: number, returnToDesktop = fal
   const redirectUri = `http://127.0.0.1:${port}/auth/callback`;
   const registration = await readRegistration();
   const clientId = registration?.clientId ?? "dynamic_agent_client";
-  // state と PKCE verifier は callback までメモリに保持し、再起動後に再利用できないようにする。
+  // state と PKCE verifier は callback までメモリに保持し、再起動後に再利用できないようにする
   pendingAuthorizations.set(state, {
     clientId,
     nonce,
@@ -32,7 +32,7 @@ export async function createAuthorizationUrl(port: number, returnToDesktop = fal
     createdAt: Date.now(),
     returnToDesktop,
   });
-  // 放置されたサインイン試行がメモリに残り続けないよう期限切れを掃除する。
+  // 放置されたサインイン試行がメモリに残り続けないよう期限切れを掃除する
   for (const [key, value] of pendingAuthorizations) {
     if (Date.now() - value.createdAt > 10 * 60_000) pendingAuthorizations.delete(key);
   }
@@ -73,7 +73,7 @@ export async function handleCallback(
     redirectHome(response, "expired_sign_in");
     return;
   }
-  // callback を処理する前に state を消費し、同じ認可コードの再送を拒否する。
+  // callback を処理する前に state を消費し、同じ認可コードの再送を拒否する
   pendingAuthorizations.delete(state);
   if (url.searchParams.get("error")) {
     redirectHome(response, "permission_not_granted", pending.returnToDesktop);

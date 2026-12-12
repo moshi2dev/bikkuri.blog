@@ -114,3 +114,18 @@ test("プラン利用 scope のない資格情報では prompt を実行でき�
   await expect(getUsableCredential()).rejects.toThrow("PROMPT_ACCESS_REQUIRED");
   expect(mocks.exchangeToken).not.toHaveBeenCalled();
 });
+
+test("token refresh の応答が不完全なら資格情報更新エラーを返す", async () => {
+  mocks.state.password = JSON.stringify({
+    clientId: "client-123",
+    subject: "account-123",
+    email: null,
+    accessToken: "old-access-token",
+    refreshToken: "old-refresh-token",
+    expiresAt: 0,
+    scopes: ["chatgpt.tokens.use.direct"],
+  } satisfies Credential);
+  mocks.exchangeToken.mockResolvedValue({ access_token: "new-access-token" });
+
+  await expect(getUsableCredential()).rejects.toThrow("CREDENTIAL_REFRESH_FAILED");
+});

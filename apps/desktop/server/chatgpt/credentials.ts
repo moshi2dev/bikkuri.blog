@@ -28,7 +28,7 @@ const hostIdPath = join(configDirectory, "host-id");
 const refreshSingleFlight = createSingleFlight<Credential>();
 
 function getCredentialEntry() {
-  // access token と refresh token は OS の資格情報ストアに保存し、平文ファイルには置かない。
+  // access token と refresh token は OS の資格情報ストアに保存し、平文ファイルには置かない
   return new AsyncEntry("bikkuri.blog", "chatgpt", {
     linux: { store: "secret-service" },
   });
@@ -60,7 +60,7 @@ export async function writeRegistration(registration: Registration) {
   await mkdir(configDirectory, { recursive: true, mode: 0o700 });
   await chmod(configDirectory, 0o700);
   const temporaryPath = `${registrationPath}.${randomUUID()}.tmp`;
-  // 登録情報はトークンを含まないが、他ユーザーに読まれないよう限定権限で置き換える。
+  // 登録情報はトークンを含まないが、他ユーザーに読まれないよう限定権限で置き換える
   await writeFile(temporaryPath, JSON.stringify(registration), { mode: 0o600, flag: "wx" });
   await rename(temporaryPath, registrationPath);
 }
@@ -74,7 +74,7 @@ export async function getHostId(): Promise<string> {
 
   await mkdir(configDirectory, { recursive: true, mode: 0o700 });
   await chmod(configDirectory, 0o700);
-  // 同時に初回起動しても、作成に成功した一つの ID を全プロセスで共有する。
+  // 同時に初回起動しても、作成に成功した一つの ID を全プロセスで共有する
   const hostId = `urn:uuid:${randomUUID()}`;
   try {
     await writeFile(hostIdPath, hostId, { mode: 0o600, flag: "wx" });

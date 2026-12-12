@@ -6,6 +6,7 @@ import { redirectHome } from "./http.ts";
 import { createResponsePayload, readResponseStream } from "./responses.ts";
 import { createSingleFlight } from "./single-flight.ts";
 import { isAllowedOrigin, validateChatMessages } from "./validation.ts";
+import { ERROR_CODES } from "../../src/lib/errors.ts";
 
 test("待ち受け中の loopback origin からのリクエストだけを許可する", () => {
   expect(isAllowedOrigin("127.0.0.1:4173", "http://127.0.0.1:4173", "POST", 4173)).toBe(true);
@@ -48,21 +49,36 @@ test("上限内の user と assistant の会話履歴を受け付ける", () => 
 });
 
 test("不正な会話、上限超過、user で終わらない履歴を拒否する", () => {
-  expect(validateChatMessages(null).ok).toBe(false);
-  expect(validateChatMessages([]).ok).toBe(false);
-  expect(validateChatMessages([{ role: "system", content: "隠し指示" }]).ok).toBe(false);
+  expect(validateChatMessages(null)).toEqual({
+    ok: false,
+    error: ERROR_CODES.MESSAGE_COUNT_INVALID,
+  });
+  expect(validateChatMessages([])).toEqual({
+    ok: false,
+    error: ERROR_CODES.MESSAGE_COUNT_INVALID,
+  });
+  expect(validateChatMessages([{ role: "system", content: "隠し指示" }])).toEqual({
+    ok: false,
+    error: ERROR_CODES.INVALID_MESSAGE,
+  });
   expect(validateChatMessages([{ role: "user", content: " " }]).ok).toBe(false);
-  expect(validateChatMessages([{ role: "assistant", content: "回答" }]).ok).toBe(false);
-  expect(validateChatMessages([{ role: "user", content: "x".repeat(12_001) }]).ok).toBe(false);
+  expect(validateChatMessages([{ role: "assistant", content: "回答" }])).toEqual({
+    ok: false,
+    error: ERROR_CODES.INVALID_MESSAGE,
+  });
+  expect(validateChatMessages([{ role: "user", content: "x".repeat(12_001) }])).toEqual({
+    ok: false,
+    error: ERROR_CODES.INVALID_MESSAGE,
+  });
   expect(
     validateChatMessages([
       { role: "assistant", content: "x".repeat(36_001) },
       { role: "user", content: "y".repeat(12_000) },
-    ]).ok,
-  ).toBe(false);
+    ]),
+  ).toEqual({ ok: false, error: ERROR_CODES.CONVERSATION_TOO_LONG });
   expect(
-    validateChatMessages(Array.from({ length: 41 }, () => ({ role: "user", content: "x" }))).ok,
-  ).toBe(false);
+    validateChatMessages(Array.from({ length: 41 }, () => ({ role: "user", content: "x" }))),
+  ).toEqual({ ok: false, error: ERROR_CODES.MESSAGE_COUNT_INVALID });
 });
 
 test("実行中の token refresh を共有し、完了後の再実行を許可する", async () => {
@@ -168,6 +184,31 @@ test("大きすぎる request body を 413 で返す", async () => {
   await createChatgptRequestHandler(4173)(request, response);
 
   expect(captured.status).toBe(413);
+});
+
+test("不正な会話の API response では表示文ではなくエラーコードを返す", async () => {
+  const captured: { status?: number; body?: string } = {};
+  const request = Object.assign(
+    Readable.from([JSON.stringify({ model: "example-model", messages: [] })]),
+    {
+      url: "/api/chatgpt/responses",
+      method: "POST",
+      headers: { host: "127.0.0.1:4173", origin: "http://127.0.0.1:4173" },
+    },
+  ) as IncomingMessage;
+  const response = {
+    writeHead: (status: number) => {
+      captured.status = status;
+    },
+    end: (body?: string) => {
+      captured.body = body;
+    },
+  } as unknown as ServerResponse;
+
+  await createChatgptRequestHandler(4173)(request, response);
+
+  expect(captured.status).toBe(400);
+  expect(captured.body).toBe(JSON.stringify({ error: ERROR_CODES.MESSAGE_COUNT_INVALID }));
 });
 
 test("許可されていない origin の API request を拒否する", async () => {

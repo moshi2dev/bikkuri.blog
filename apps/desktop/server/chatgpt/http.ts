@@ -27,7 +27,7 @@ export async function readJson(request: IncomingMessage): Promise<Record<string,
   let totalBytes = 0;
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    // chunk ごとの合計サイズを増分で追跡し、細切れの body でも再計算を繰り返さない。
+    // chunk ごとの合計サイズを増分で追跡し、細切れの body でも再計算を繰り返さない
     totalBytes += buffer.length;
     if (totalBytes > 256_000) throw new RequestError(ERROR_CODES.INVALID_REQUEST, 413);
     chunks.push(buffer);

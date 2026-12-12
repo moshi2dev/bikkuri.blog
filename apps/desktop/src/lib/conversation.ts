@@ -7,7 +7,7 @@ export type Message = {
 };
 
 export function recentConversation(history: Message[], nextMessage: Message): Message[] {
-  // API の上限は 40 件なので、新しい user メッセージを含めて直近 19 往復まで送る。
+  // API の上限は 40 件なので、新しい user メッセージを含めて直近 19 往復まで送る
   const recentTurns = history.reduceRight(
     (state, assistantMessage, index, messages) => {
       if (index % 2 === 0 || state.stopped) return state;

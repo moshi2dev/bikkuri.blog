@@ -28,7 +28,7 @@ fn start_local_api(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error
         .env("PKG_NATIVE_CACHE_PATH", cache_dir)
         .kill_on_drop(true)
         .spawn()?;
-    // sidecar が選んだ一時ポートを標準出力から受け取り、画面へ渡す。
+    // sidecar が選んだ一時ポートを標準出力から受け取り、画面へ渡す
     let port = (0..200).find_map(|_| {
         match events.try_recv() {
             Ok(CommandEvent::Stdout(line)) => String::from_utf8(line)

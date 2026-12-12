@@ -52,7 +52,7 @@ export async function readResponseStream(
   };
   const decoder = new TextDecoder();
   const reader = stream.getReader();
-  // ネットワーク chunk の境界で UTF-8 文字が分割されても、次の読み込みまでバイトを保持する。
+  // ネットワーク chunk の境界で UTF-8 文字が分割されても、次の読み込みまでバイトを保持する
   const consumeLine = (line: string) => {
     if (!line.startsWith("data: ")) return;
     const rawEvent = line.slice(6).trim();
