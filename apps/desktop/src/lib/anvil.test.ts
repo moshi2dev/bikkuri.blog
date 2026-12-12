@@ -12,7 +12,7 @@ test("explains how to recover when Anvil is offline", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
   try {
     await expect(connectAnvil()).rejects.toThrow(
-      /127\.0\.0\.1:8545.*docker compose up -d.*podman compose up -d/,
+      /127\.0\.0\.1:8545.*vp run desktop#anvil:up.*CONTAINER_ENGINE=podman/,
     );
   } finally {
     vi.unstubAllGlobals();

@@ -14,10 +14,11 @@ vp run dev
 
 実資金や WalletConnect を使わず、模擬 JPYC で送金を試せます。
 リポジトリのルートで Anvil をバックグラウンド起動し、同じターミナルで開発アプリを起動します。
-Podman を使う場合は、起動と停止の `docker compose` を `podman compose` に置き換えてください。
+起動と停止には既定で Docker を使います。
+Podman を使う場合は、同じターミナルで事前に `export CONTAINER_ENGINE=podman` を実行してください。
 
 ```bash
-docker compose -f apps/desktop/compose.yaml up -d
+vp run desktop#anvil:up
 VITE_TIP_NETWORK=anvil vp run dev
 ```
 
@@ -28,7 +29,7 @@ VITE_TIP_NETWORK=anvil vp run dev
 コンテナを削除すると、テスト用の取引と残高は消えます。
 
 ```bash
-docker compose -f apps/desktop/compose.yaml down
+vp run desktop#anvil:down
 ```
 
 ### ビルドとインストール

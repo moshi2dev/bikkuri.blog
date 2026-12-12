@@ -10,7 +10,7 @@ export async function connectAnvil() {
   const client = createWalletClient({ chain: anvil, transport: http() });
   const chainId = await client.getChainId().catch((cause) => {
     throw new Error(
-      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。apps/desktop で docker compose up -d または podman compose up -d を実行し、準備完了後に再接続してください。`,
+      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。リポジトリのルートで vp run desktop#anvil:up（Podman の場合は CONTAINER_ENGINE=podman vp run desktop#anvil:up） を実行し、準備完了後に再接続してください。`,
       { cause },
     );
   });
