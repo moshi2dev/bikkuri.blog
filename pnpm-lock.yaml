@@ -317,6 +317,22 @@ importers:
         specifier: ^2.1.2
         version: 2.1.2
 
+  apps/web:
+    dependencies:
+      '@bikkuri/chatgpt':
+        specifier: workspace:*
+        version: link:../../packages/chatgpt
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.0.2)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))(vitest@5.1.2)
+
   packages/chatgpt:
     dependencies:
       '@napi-rs/keyring':
