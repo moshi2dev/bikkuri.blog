@@ -30,6 +30,7 @@ export function isErrorCode(code: string): code is ErrorCode {
 }
 
 export function getErrorMessage(error: unknown, fallback: ErrorCode) {
-  const code = error instanceof Error ? error.message : fallback;
+  const code =
+    error instanceof Error ? error.message : typeof error === "string" ? error : fallback;
   return isErrorCode(code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES[fallback];
 }

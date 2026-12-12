@@ -6,35 +6,22 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:sidecar": "vpx scripts/build-sidecar.mjs",
     "install:app": "vp -C . exec tauri build --bundles app && vpx scripts/install-macos.ts",
     "frontend:dev": "vp dev --host 127.0.0.1 --port 5174 --bypass-lock",
     "frontend:build": "vp build"
   },
   "dependencies": {
-    "@napi-rs/keyring": "catalog:",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-deep-link": "^2.4.0",
     "@tauri-apps/plugin-opener": "^2.5.0",
-    "@tauri-apps/plugin-shell": "catalog:",
-    "jose": "^6.1.0",
     "vue": "catalog:",
     "vue-router": "catalog:"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0",
     "@vizejs/vite-plugin": "catalog:",
-    "@yao-pkg/pkg": "catalog:",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"
-  },
-  "optionalDependencies": {
-    "@napi-rs/keyring-darwin-arm64": "^2.1.2",
-    "@napi-rs/keyring-darwin-x64": "^2.1.2",
-    "@napi-rs/keyring-linux-arm64-gnu": "^2.1.2",
-    "@napi-rs/keyring-linux-x64-gnu": "^2.1.2",
-    "@napi-rs/keyring-win32-arm64-msvc": "^2.1.2",
-    "@napi-rs/keyring-win32-x64-msvc": "^2.1.2"
   }
 }

@@ -31,17 +31,17 @@ const running = ref(false);
 const signingIn = ref(false);
 const signingOut = ref(false);
 const removeDeepLinkListener = ref<(() => void) | null>(null);
-const apiBaseUrl = ref("");
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl.value}${url}`, init);
-  const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? ERROR_CODES.REQUEST_FAILED);
-  return data;
+async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw new Error(typeof error === "string" ? error : ERROR_CODES.REQUEST_FAILED);
+  }
 }
 
 async function refreshSession() {
-  session.value = await requestJson<Session>("/api/chatgpt/session");
+  session.value = await invokeCommand<Session>("get_session");
   if (session.value.canRunPrompts) await refreshModels();
 }
 
@@ -49,10 +49,10 @@ async function refreshModels() {
   loadingModels.value = true;
   errorMessage.value = "";
   try {
-    const data = await requestJson<{ models: Model[] }>("/api/chatgpt/models");
-    models.value = data.models;
-    if (!data.models.some((model) => model.slug === selectedModel.value)) {
-      selectedModel.value = data.models[0]?.slug ?? "";
+    const availableModels = await invokeCommand<Model[]>("list_models");
+    models.value = availableModels;
+    if (!availableModels.some((model) => model.slug === selectedModel.value)) {
+      selectedModel.value = availableModels[0]?.slug ?? "";
     }
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
@@ -67,16 +67,8 @@ async function signIn() {
   statusMessage.value = "ChatGPT の認証ページを開いています。";
   errorMessage.value = "";
   try {
-    const data = await requestJson<{ authorizationUrl: string }>("/api/chatgpt/sign-in", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ returnToDesktop: isTauri() }),
-    });
-    if (!isTauri()) {
-      window.location.assign(data.authorizationUrl);
-      return;
-    }
-    await openUrl(data.authorizationUrl);
+    const authorizationUrl = await invokeCommand<string>("begin_sign_in");
+    if (isTauri()) await openUrl(authorizationUrl);
     statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
   } catch (error) {
     statusMessage.value = "";
@@ -134,10 +126,7 @@ async function signOut() {
   signingOut.value = true;
   errorMessage.value = "";
   try {
-    const result = await requestJson<{ remoteRevocationConfirmed: boolean }>(
-      "/api/chatgpt/sign-out",
-      { method: "POST" },
-    );
+    const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
     session.value = { connected: false, email: null, canRunPrompts: false };
     models.value = [];
     selectedModel.value = "";
@@ -158,21 +147,14 @@ async function sendMessage() {
   running.value = true;
   errorMessage.value = "";
   try {
-    const data = await requestJson<{ result: { text: string; citations: Citation[] } }>(
-      "/api/chatgpt/responses",
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          model: selectedModel.value,
-          webSearch: webSearch.value,
-          messages: recentConversation(messages.value, { role: "user", content }),
-        }),
-      },
-    );
+    const result = await invokeCommand<{ text: string; citations: Citation[] }>("run_prompt", {
+      model: selectedModel.value,
+      webSearch: webSearch.value,
+      messages: recentConversation(messages.value, { role: "user", content }),
+    });
     messages.value.push(
       { role: "user", content },
-      { role: "assistant", content: data.result.text, citations: data.result.citations },
+      { role: "assistant", content: result.text, citations: result.citations },
     );
     messageInput.value = "";
   } catch (error) {
@@ -188,10 +170,6 @@ function clearConversation() {
 }
 
 onMounted(async () => {
-  if (isTauri() && !import.meta.env.DEV) {
-    apiBaseUrl.value = `http://127.0.0.1:${await invoke<number>("api_port")}`;
-  }
-
   if (isTauri()) {
     removeDeepLinkListener.value = await onOpenUrl((urls) => {
       void handleDesktopCallback(urls).catch((error) => {

@@ -15,7 +15,16 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 serde_json = "1"
+serde = { version = "1", features = ["derive"] }
 tauri-plugin-opener = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-tauri-plugin-shell = "2"
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service"] }
+oauth2 = { version = "5", default-features = false, features = ["reqwest-blocking"] }
+eventsource-stream = "0.2"
+futures-util = "0.3"
+openidconnect = { version = "4", default-features = false, features = ["reqwest-blocking"] }
+reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls", "stream"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+tiny_http = "0.12"
