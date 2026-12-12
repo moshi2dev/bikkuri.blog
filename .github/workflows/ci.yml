@@ -27,3 +27,17 @@ jobs:
       - run: vp test
       - run: vp -C apps/web build
       - run: vp -C packages/utils pack
+
+  relay:
+    name: Relay
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/relay/go.mod
+          cache-dependency-path: apps/relay/go.sum
+      - run: go test -race ./...
