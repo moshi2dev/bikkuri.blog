@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { access, lstat, rename, rm } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 type InstallOperations = {
   copyBundle: (source: string, destination: string) => void | Promise<void>;
   renameBundle?: (source: string, destination: string) => Promise<void>;
   removeBundle?: (path: string) => Promise<void>;
 };
+
+export function resolveAppBundlePaths(scriptPath: string, applicationsDirectory: string) {
+  const desktopDirectory = resolve(dirname(scriptPath), "..");
+  return {
+    source: join(desktopDirectory, "src-tauri/target/release/bundle/macos/bikkuri.blog.app"),
+    destination: join(applicationsDirectory, "bikkuri.blog.app"),
+  };
+}
 
 export async function installAppBundle(
   source: string,

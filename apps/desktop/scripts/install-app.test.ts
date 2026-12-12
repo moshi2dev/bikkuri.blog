@@ -2,12 +2,21 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
-import { installAppBundle } from "./install-app.ts";
+import { installAppBundle, resolveAppBundlePaths } from "./install-app.ts";
 
 async function createBundle(path: string, value: string) {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, value);
 }
+
+test("resolves the app bundle relative to the installer script", () => {
+  expect(
+    resolveAppBundlePaths("/repo/apps/desktop/scripts/install-macos.ts", "/Applications"),
+  ).toEqual({
+    source: "/repo/apps/desktop/src-tauri/target/release/bundle/macos/bikkuri.blog.app",
+    destination: "/Applications/bikkuri.blog.app",
+  });
+});
 
 test("app bundle を新規配置し、既存 bundle と置き換える", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
