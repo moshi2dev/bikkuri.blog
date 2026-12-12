@@ -1,3 +1,5 @@
+import { matchesOrigin } from "../auth/security";
+
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
@@ -14,9 +16,7 @@ export function isAllowedOrigin(
   port: number,
 ) {
   const expected = localOrigin(hostHeader, port);
-  if (!expected) return false;
-  if (origin === undefined) return method === "GET";
-  return origin === expected;
+  return expected ? matchesOrigin({ host: hostHeader, origin }, method, new URL(expected)) : false;
 }
 
 export function validateChatMessages(

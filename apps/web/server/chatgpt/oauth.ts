@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pkceChallenge, randomToken } from "../auth/security";
 import { readRegistration, writeCredential, writeRegistration, getHostId } from "./credentials";
 import { redirectHome } from "./http";
 import { exchangeToken, issuer, resource, scopes, verifyIdentityToken } from "./token";
@@ -19,10 +19,9 @@ const pendingAuthorizations = new Map<string, PendingAuthorization>();
 export async function createAuthorizationUrl(port: number, host: string | undefined) {
   const returnOrigin = localOrigin(host, port);
   if (!returnOrigin) throw new Error("Invalid local sign-in origin.");
-  const state = randomBytes(32).toString("base64url");
-  const nonce = randomBytes(32).toString("base64url");
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const state = randomToken();
+  const nonce = randomToken();
+  const verifier = randomToken();
   const redirectUri = `http://127.0.0.1:${port}/auth/callback`;
   const registration = await readRegistration();
   const clientId = registration?.clientId ?? "dynamic_agent_client";
@@ -49,7 +48,7 @@ export async function createAuthorizationUrl(port: number, host: string | undefi
     state,
     nonce,
     code_challenge_method: "S256",
-    code_challenge: challenge,
+    code_challenge: pkceChallenge(verifier),
   }).toString();
   if (clientId === "dynamic_agent_client") {
     authorization.searchParams.set("agent_name_hint", "bikkuri.blog");

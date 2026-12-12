@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { isOsuProfile, type OsuProfile } from "../../src/auth/osu-profile";
+import { pkceChallenge } from "../auth/security";
 
 export const authPath = "/api/auth/osu";
 
@@ -35,7 +35,7 @@ export function authorizationUrl(config: OsuConfig, state: string, verifier: str
     response_type: "code",
     scope: "identify",
     state,
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge: pkceChallenge(verifier),
     code_challenge_method: "S256",
   }).toString();
   return url.href;

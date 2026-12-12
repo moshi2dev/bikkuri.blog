@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { AsyncEntry } from "@napi-rs/keyring";
+import { configDirectory, ensurePrivateDirectory } from "../auth/storage";
 import { createSingleFlight } from "./single-flight";
 import { exchangeToken, resource } from "./token";
 
@@ -21,7 +21,6 @@ export type Registration = {
   subject: string;
 };
 
-const configDirectory = join(homedir(), ".config", "bikkuri.blog");
 const registrationPath = join(configDirectory, "chatgpt-registration.json");
 const hostIdPath = join(configDirectory, "host-id");
 const refreshSingleFlight = createSingleFlight<Credential>();
@@ -55,8 +54,7 @@ export async function readRegistration(): Promise<Registration | null> {
 }
 
 export async function writeRegistration(registration: Registration) {
-  await mkdir(configDirectory, { recursive: true, mode: 0o700 });
-  await chmod(configDirectory, 0o700);
+  await ensurePrivateDirectory(configDirectory);
   const temporaryPath = `${registrationPath}.${randomUUID()}.tmp`;
   await writeFile(temporaryPath, JSON.stringify(registration), { mode: 0o600, flag: "wx" });
   await rename(temporaryPath, registrationPath);
@@ -69,8 +67,7 @@ export async function getHostId(): Promise<string> {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 
-  await mkdir(configDirectory, { recursive: true, mode: 0o700 });
-  await chmod(configDirectory, 0o700);
+  await ensurePrivateDirectory(configDirectory);
   const hostId = `urn:uuid:${randomUUID()}`;
   try {
     await writeFile(hostIdPath, hostId, { mode: 0o600, flag: "wx" });

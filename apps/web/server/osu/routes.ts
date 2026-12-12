@@ -1,17 +1,14 @@
-import { randomBytes } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
-import type { OsuProfile } from "../../src/auth/osu-profile";
+import { join } from "node:path";
+import { matchesOrigin, randomToken } from "../auth/security";
+import { configDirectory } from "../auth/storage";
 import { authPath, authorizationUrl, getOsuProfile, type OsuConfig } from "./oauth";
+import { createOsuSessions, sessionAge } from "./sessions";
 
 const stateCookie = "bikkuri_osu_state";
 const sessionCookie = "bikkuri_osu_session";
 const stateAge = 10 * 60;
-const sessionAge = 8 * 60 * 60;
 const maxEntries = 512;
-
-function newKey() {
-  return randomBytes(32).toString("base64url");
-}
 
 function cookieValue(headers: IncomingHttpHeaders, name: string) {
   const prefix = `${name}=`;
@@ -22,17 +19,17 @@ function cookieValue(headers: IncomingHttpHeaders, name: string) {
     ?.slice(prefix.length);
 }
 
-function expiring<T>() {
-  const entries = new Map<string, { value: T; expires: number }>();
+function pendingStates() {
+  const entries = new Map<string, { value: string; expires: number }>();
   return {
-    set(key: string, value: T, age: number) {
+    set(key: string, value: string) {
       const now = Date.now();
       for (const [id, entry] of entries) if (entry.expires <= now) entries.delete(id);
       if (entries.size >= maxEntries) {
         const oldest = entries.keys().next();
         if (!oldest.done) entries.delete(oldest.value);
       }
-      entries.set(key, { value, expires: now + age * 1000 });
+      entries.set(key, { value, expires: now + stateAge * 1000 });
     },
     get(key: string) {
       const entry = entries.get(key);
@@ -43,9 +40,14 @@ function expiring<T>() {
   };
 }
 
-export function createOsuRoutes(config: OsuConfig | undefined, request = fetch) {
-  const states = expiring<string>();
-  const sessions = expiring<OsuProfile>();
+export function createOsuRoutes(
+  config: OsuConfig | undefined,
+  request = fetch,
+  sessionPath = join(configDirectory, "osu-sessions.sqlite"),
+) {
+  const states = pendingStates();
+  const sessions =
+    config && createOsuSessions(sessionPath, `${config.clientId}\0${config.redirectUri.origin}`);
 
   function cookie(name: string, value: string, age: number) {
     const secure = config?.redirectUri.protocol === "https:" ? "; Secure" : "";
@@ -67,23 +69,19 @@ export function createOsuRoutes(config: OsuConfig | undefined, request = fetch) 
     const sessionId = cookieValue(headers, sessionCookie) ?? "";
     const stateId = cookieValue(headers, stateCookie) ?? "";
     const operation = url.pathname.slice(authPath.length);
-    if (!config)
+    if (!config || !sessions)
       return operation === "/session" && method === "GET"
         ? json(200, { profile: null })
         : json(503, { error: "not_configured" });
-    if (
-      headers.host !== config.redirectUri.host ||
-      ((headers.origin !== undefined || method === "POST") &&
-        headers.origin !== config.redirectUri.origin)
-    ) {
+    if (!matchesOrigin(headers, method, config.redirectUri)) {
       return json(403, { error: "invalid_origin" });
     }
 
     if (operation === "/session" && method === "GET") {
-      return json(200, { profile: sessions.get(sessionId) ?? null });
+      return json(200, { profile: await sessions.read(sessionId) });
     }
     if (operation === "/sign-out" && method === "POST") {
-      sessions.delete(sessionId);
+      await sessions.revoke(sessionId);
       states.delete(stateId);
       responseHeaders.append("Set-Cookie", cookie(sessionCookie, "", 0));
       responseHeaders.append("Set-Cookie", cookie(stateCookie, "", 0));
@@ -91,9 +89,9 @@ export function createOsuRoutes(config: OsuConfig | undefined, request = fetch) 
     }
     if (operation === "/sign-in" && method === "POST") {
       states.delete(stateId);
-      const state = newKey();
-      const verifier = newKey();
-      states.set(state, verifier, stateAge);
+      const state = randomToken();
+      const verifier = randomToken();
+      states.set(state, verifier);
       responseHeaders.append("Set-Cookie", cookie(stateCookie, state, stateAge));
       return json(200, { authorizationUrl: authorizationUrl(config, state, verifier) });
     }
@@ -107,9 +105,7 @@ export function createOsuRoutes(config: OsuConfig | undefined, request = fetch) 
       if (!code) return home("failed");
       try {
         const profile = await getOsuProfile(config, code, verifier, request);
-        const id = newKey();
-        sessions.delete(sessionId);
-        sessions.set(id, profile, sessionAge);
+        const id = await sessions.rotate(sessionId, profile);
         responseHeaders.append("Set-Cookie", cookie(sessionCookie, id, sessionAge));
         return home();
       } catch {

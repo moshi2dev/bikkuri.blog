@@ -33,3 +33,4 @@ vp run dev
 osu! の OAuth アプリに `http://localhost:5174/api/auth/osu/callback` を登録します。
 `apps/web/.env.example` を `apps/web/.env.local` にコピーして Client ID と Client Secret を設定します。
 `vp -C apps/web dev --port 5174` で起動し、`http://localhost:5174/` を開きます。
+セッションは再起動後も最長 30 日間有効です。

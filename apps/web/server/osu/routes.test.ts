@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
 import { authPath } from "./oauth";
 import { createOsuRoutes } from "./routes";
@@ -21,7 +24,12 @@ async function signIn(route: ReturnType<typeof createOsuRoutes>) {
   return { authorization, cookie, callback: url(`/callback?code=example&state=${state}`) };
 }
 
-test("uses PKCE to create a session and deletes it on sign-out", async () => {
+test("uses PKCE to create a session that survives a route restart and can be revoked", async ({
+  onTestFinished,
+}) => {
+  const directory = await mkdtemp(join(tmpdir(), "bikkuri-osu-"));
+  onTestFinished(() => rm(directory, { recursive: true }));
+  const path = join(directory, "sessions.sqlite");
   let verifier = "";
   const request = vi.fn<typeof fetch>(async (input, init) => {
     const upstream = new Request(input, init);
@@ -34,7 +42,7 @@ test("uses PKCE to create a session and deletes it on sign-out", async () => {
     expect(upstream.headers.get("authorization")).toBe("Bearer example-token");
     return Response.json({ id: 8, username: "Player" });
   });
-  const route = createOsuRoutes(config, request);
+  const route = createOsuRoutes(config, request, path);
   const { authorization, cookie, callback } = await signIn(route);
 
   const signedIn = await route("GET", callback, { ...headers, cookie });
@@ -45,10 +53,11 @@ test("uses PKCE to create a session and deletes it on sign-out", async () => {
   const session = signedIn.headers.getSetCookie()[1].split(";")[0];
   const sessionHeaders = { ...headers, cookie: session };
 
-  expect(await (await route("GET", url("/session"), sessionHeaders)).json()).toEqual({
+  const restarted = createOsuRoutes(config, request, path);
+  expect(await (await restarted("GET", url("/session"), sessionHeaders)).json()).toEqual({
     profile: { id: 8, username: "Player" },
   });
-  expect((await route("POST", url("/sign-out"), sessionHeaders)).status).toBe(200);
+  expect((await restarted("POST", url("/sign-out"), sessionHeaders)).status).toBe(200);
   expect(await (await route("GET", url("/session"), sessionHeaders)).json()).toEqual({
     profile: null,
   });
