@@ -1,4 +1,0 @@
-[mcp_servers.playwright]
-command = "pnpm"
-args = ["exec", "playwright-mcp"]
-startup_timeout_sec = 60
