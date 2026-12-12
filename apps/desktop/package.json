@@ -12,6 +12,7 @@
     "frontend:build": "vp build"
   },
   "dependencies": {
+    "@bikkuri/chatgpt": "workspace:*",
     "@napi-rs/keyring": "catalog:",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-deep-link": "^2.4.0",
