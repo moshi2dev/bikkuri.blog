@@ -1,0 +1,22 @@
+name: 機能提案
+description: 新機能や既存機能の改善を提案するフォームです。
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景・課題
+      description: どんな場面で何に困っているかを記載してください。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案内容
+      description: どのようなことができるとよいかを記載してください。
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: 補足
+      description: 検討した案や参考資料があれば記載してください。
