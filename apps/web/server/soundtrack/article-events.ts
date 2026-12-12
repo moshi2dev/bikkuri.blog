@@ -1,6 +1,11 @@
 import type { ArticleEvent } from "./generate";
+import type { WebSource } from "../../src/soundtrack/source";
 
-type Event = ArticleEvent | { type: "complete" } | { type: "error"; code: string };
+type Event =
+  | ArticleEvent
+  | { type: "sources"; sources: WebSource[] }
+  | { type: "complete" }
+  | { type: "error"; code: string };
 
 export function articleEvents(run: (send: (event: Event) => void) => Promise<void>) {
   const encoder = new TextEncoder();

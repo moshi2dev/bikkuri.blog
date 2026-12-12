@@ -1,16 +1,30 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { loadChatGptModels, type ChatGptModel } from "../auth/chatgpt-models";
 import { articleEndpoint, type Article } from "./article";
 import { readArticleEvents } from "./article-events";
 import ArticlePlayer from "./ArticlePlayer.vue";
+import type { WebSource } from "./source";
 
+const props = defineProps<{ osuConnected: boolean }>();
 const topic = ref("");
 const models = ref<ChatGptModel[]>([]);
 const model = ref("");
 const loadingModels = ref(false);
 const modelError = ref("");
 const result = ref<Article>();
+const sources = ref<WebSource[]>([]);
+const musicPreference = ref<{ topic: string; enabled: boolean }>();
+const withMusic = computed({
+  get() {
+    return musicPreference.value?.topic === topic.value
+      ? musicPreference.value.enabled
+      : /(?:\bosu\b|pp譜面)/i.test(topic.value);
+  },
+  set(enabled: boolean) {
+    musicPreference.value = { topic: topic.value, enabled };
+  },
+});
 const pending = ref(false);
 const selecting = ref(false);
 const error = ref("");
@@ -42,21 +56,30 @@ async function refreshModels() {
 onMounted(refreshModels);
 
 async function generate() {
-  if (pending.value || !model.value || !topic.value.trim()) return;
+  if (
+    pending.value ||
+    !model.value ||
+    !topic.value.trim() ||
+    (withMusic.value && !props.osuConnected)
+  )
+    return;
+  const music = withMusic.value;
   pending.value = true;
   selecting.value = false;
   result.value = undefined;
+  sources.value = [];
   error.value = "";
   signIn.value = "";
   const id = crypto.randomUUID();
   const controller = new AbortController();
   active = controller;
-  player.value?.prepare(id);
+  if (music) player.value?.prepare(id);
+  else player.value?.stop();
   try {
     const response = await fetch(articleEndpoint(id), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic: topic.value, model: model.value }),
+      body: JSON.stringify({ topic: topic.value, model: model.value, withMusic: music }),
       signal: controller.signal,
     });
     if (!response.ok) {
@@ -72,12 +95,20 @@ async function generate() {
       }
       throw new Error("記事を生成できませんでした。");
     }
-    await readArticleEvents(response, (article) => {
-      result.value = article;
-    });
-    selecting.value = true;
-    await nextTick();
-    if (!controller.signal.aborted) await player.value?.select(controller.signal);
+    await readArticleEvents(
+      response,
+      (article) => {
+        result.value = article;
+      },
+      (references) => {
+        sources.value = references;
+      },
+    );
+    if (music) {
+      selecting.value = true;
+      await nextTick();
+      if (!controller.signal.aborted) await player.value?.select(controller.signal);
+    }
   } catch (cause) {
     if (!controller.signal.aborted) {
       error.value = cause instanceof Error ? cause.message : "記事を生成できませんでした。";
@@ -109,14 +140,31 @@ async function generate() {
       </button>
       <label for="topic">テーマ</label>
       <input id="topic" v-model="topic" required />
-      <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
-        {{ pending ? (selecting ? "選曲中…" : "生成中…") : "ChatGPTで生成" }}
+      <label class="music-option">
+        <input v-model="withMusic" type="checkbox" :disabled="pending" />
+        osu!の曲も選ぶ
+      </label>
+      <button
+        class="primary"
+        type="submit"
+        :disabled="pending || !model || !topic.trim() || (withMusic && !osuConnected)"
+      >
+        {{
+          pending
+            ? selecting
+              ? "選曲中…"
+              : sources.length
+                ? "生成中…"
+                : "Web調査中…"
+            : "ChatGPTで生成"
+        }}
       </button>
       <button v-if="pending" type="button" @click="cancel">生成中止</button>
     </form>
     <p v-if="modelError" role="alert">{{ modelError }}</p>
     <p v-if="signIn" role="alert">{{ signIn }}してください。</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="withMusic && !osuConnected" role="status">選曲するにはosu!にログインしてください。</p>
     <template v-if="result">
       <article class="panel">
         <h2>{{ result.title }}</h2>
@@ -127,6 +175,16 @@ async function generate() {
             <li v-for="(item, itemIndex) in block.items" :key="itemIndex">{{ item }}</li>
           </ul>
         </template>
+        <footer v-if="sources.length">
+          <h3>出典</h3>
+          <ul>
+            <li v-for="source in sources" :key="source.url">
+              <a :href="source.url" target="_blank" rel="noopener noreferrer">{{
+                source.title || source.url
+              }}</a>
+            </li>
+          </ul>
+        </footer>
       </article>
     </template>
     <ArticlePlayer v-show="selecting" ref="player" />
@@ -138,8 +196,15 @@ async function generate() {
   text-align: start;
 }
 
-input {
+input[type="text"],
+input:not([type]) {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+.music-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 </style>

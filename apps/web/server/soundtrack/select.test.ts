@@ -63,20 +63,22 @@ test("does not choose tracks when fewer than two meet the target", async () => {
   expect(ask).not.toHaveBeenCalled();
 });
 
-test("publishes the title and blocks before the LLM finishes", async () => {
+test("publishes verified article blocks before completion without adding music context", async () => {
   const publish = vi.fn();
   const article = await generateArticle(
-    "osu!の練習",
-    async (_prompt, delta) => {
-      delta?.('{"title":"osu!の練習"}\n{"kind":"par');
+    "mimifuwacc",
+    "The verified GitHub profile is https://github.com/mimifuwacc.",
+    async (prompt, delta) => {
+      expect(prompt).not.toMatch(/osu!|musicQueries/i);
+      delta?.('{"title":"mimifuwaccの公開プロフィール"}\n{"kind":"par');
       expect(publish).toHaveBeenCalledTimes(1);
-      delta?.('agraph","text":"譜面を選ぶ"}\n');
+      delta?.('agraph","text":"GitHubの公開プロフィールを確認しました。"}\n');
       expect(publish).toHaveBeenCalledTimes(2);
-      delta?.('{"musicQueries":["first song","second song"]}');
       return "";
     },
     publish,
   );
-  expect(article.queries).toEqual(queries);
-  expect(article.article.blocks).toEqual([{ kind: "paragraph", text: "譜面を選ぶ" }]);
+  expect(article.blocks).toEqual([
+    { kind: "paragraph", text: "GitHubの公開プロフィールを確認しました。" },
+  ]);
 });

@@ -3,7 +3,7 @@ import { registerLocalApi } from "../auth/local-api";
 import { localOrigin, matchesOrigin } from "../auth/security";
 import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
 import { readJson } from "../chatgpt/http";
-import { listModels } from "../chatgpt/responses";
+import { listModels, researchTopic, WebResearchError } from "../chatgpt/responses";
 import { authPath, readOsuConfig } from "../osu/oauth";
 import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
@@ -11,7 +11,7 @@ import { articleEvents } from "./article-events";
 import { askChatGpt, generateArticle, InvalidArticleError } from "./generate";
 import { mediaResponse } from "./media-response";
 import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
-import { NoTracksError, selectPlaylist } from "./select";
+import { NoTracksError, planMusicQueries, selectPlaylist } from "./select";
 
 const apiPath = `${authPath}/soundtrack`;
 
@@ -57,12 +57,15 @@ export function soundtrackDemo(): Plugin {
       return json({ error: "local_only" }, 403);
     }
     try {
-      const credential = await getUsableCredential();
-      if (!config || !sessions) return json({ error: "osu_not_configured" }, 503);
-      if (config.redirectUri.origin !== origin) return json({ error: "osu_origin_mismatch" }, 403);
-      const profile = await sessions.read(cookieValue(headers, sessionCookie));
-      if (!profile) return json({ error: "osu_required" }, 401);
-      const owner = `${credential.subject}\0${profile.id}`;
+      const { subject: owner } = await getUsableCredential();
+
+      async function musicAccess() {
+        if (!config || !sessions) return json({ error: "osu_not_configured" }, 503);
+        if (config.redirectUri.origin !== origin)
+          return json({ error: "osu_origin_mismatch" }, 403);
+        const profile = await sessions.read(cookieValue(headers, sessionCookie));
+        return profile ? { config, profile } : json({ error: "osu_required" }, 401);
+      }
 
       const route = url.pathname.slice(apiPath.length + 1);
       const match =
@@ -84,6 +87,21 @@ export function soundtrackDemo(): Plugin {
             entry.selected.resolve(null);
             return json({ error: "invalid_topic" }, 400);
           }
+          if (input?.withMusic === true) {
+            const access = await musicAccess();
+            if (access instanceof Response) {
+              entry.selected.resolve(null);
+              return access;
+            }
+            if (entry.osuId !== undefined && entry.osuId !== access.profile.id) {
+              entry.selected.resolve(null);
+              return json({ error: "osu_required" }, 401);
+            }
+            entry.osuId = access.profile.id;
+            entry.musicRequested = true;
+          } else {
+            entry.selected.resolve(null);
+          }
           const model = input?.model;
           if (
             typeof model !== "string" ||
@@ -95,15 +113,26 @@ export function soundtrackDemo(): Plugin {
           }
           return articleEvents(async (send) => {
             try {
-              const result = await generateArticle(topic, askChatGpt(model, signal), send);
-              entry.generated = { ...result, model };
+              const research = await researchTopic(model, topic, signal);
+              send({ type: "sources", sources: research.sources });
+              const article = await generateArticle(
+                topic,
+                research.notes,
+                askChatGpt(model, signal),
+                send,
+              );
+              entry.generated = { article, model };
               send({ type: "complete" });
             } catch (error) {
               entry.selected.resolve(null);
               send({
                 type: "error",
                 code:
-                  error instanceof InvalidArticleError ? "invalid_article" : "generation_failed",
+                  error instanceof WebResearchError
+                    ? "web_research_failed"
+                    : error instanceof InvalidArticleError
+                      ? "invalid_article"
+                      : "generation_failed",
               });
             }
           });
@@ -114,16 +143,17 @@ export function soundtrackDemo(): Plugin {
       }
       if (method === "POST" && action === "select" && trackId === undefined) {
         const entry = jobFor(id, owner, false);
-        if (!entry?.generated) return json({ error: "article_not_found" }, 404);
+        if (!entry?.generated || !entry.musicRequested)
+          return json({ error: "article_not_found" }, 404);
+        const access = await musicAccess();
+        if (access instanceof Response) return access;
+        if (entry.osuId !== access.profile.id) return json({ error: "osu_required" }, 401);
         if (entry.selecting) return json({ error: "selection_in_progress" }, 409);
         entry.selecting = true;
         try {
-          const tracks = await selectPlaylist(
-            entry.generated.article,
-            entry.generated.queries,
-            config,
-            askChatGpt(entry.generated.model, signal),
-          );
+          const ask = askChatGpt(entry.generated.model, signal);
+          const queries = await planMusicQueries(entry.generated.article, ask);
+          const tracks = await selectPlaylist(entry.generated.article, queries, access.config, ask);
           entry.selected.resolve(tracks);
           return json({ tracks });
         } catch (error) {
@@ -132,13 +162,17 @@ export function soundtrackDemo(): Plugin {
         }
       }
       if (method === "GET" && (action === "audio" || action === "timeline" || action === "video")) {
+        const access = await musicAccess();
+        if (access instanceof Response) return access;
         const entry = jobFor(id, owner, true);
-        const tracks =
-          entry &&
-          (await waitForSelection(
-            entry.selected.promise,
-            AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
-          ));
+        if (!entry || (entry.osuId !== undefined && entry.osuId !== access.profile.id)) {
+          return json({ error: "not_selected" }, 404);
+        }
+        entry.osuId = access.profile.id;
+        const tracks = await waitForSelection(
+          entry.selected.promise,
+          AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
+        );
         const selected =
           trackId === undefined
             ? tracks?.[0]

@@ -6,7 +6,9 @@ type Selection = Awaited<ReturnType<typeof selectPlaylist>>;
 function createJob(owner: string) {
   return {
     owner,
-    generated: undefined as { article: Article; model: string; queries: string[] } | undefined,
+    generated: undefined as { article: Article; model: string } | undefined,
+    osuId: undefined as number | undefined,
+    musicRequested: false,
     started: false,
     selecting: false,
     selected: Promise.withResolvers<Selection | null>(),

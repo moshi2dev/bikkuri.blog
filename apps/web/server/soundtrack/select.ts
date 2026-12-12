@@ -12,6 +12,25 @@ export function osuText(value: unknown, key: "title" | "artist") {
   return typeof unicode === "string" && unicode.trim() ? unicode : field(value, key);
 }
 
+export async function planMusicQueries(article: Article, ask: Ask) {
+  const output = await ask(
+    "Suggest opus, song-title, artist, or genre searches for finding music related to this existing article. Do not rewrite the article. For pp topics prioritize actual song names stated in the article rather than pp alone. Return a JSON array of 1 to 8 distinct short search strings, with no other text.\n" +
+      JSON.stringify({ article }),
+  );
+  const terms: unknown = JSON.parse(output);
+  if (
+    !Array.isArray(terms) ||
+    !terms.length ||
+    terms.length > 8 ||
+    !terms.every(
+      (term: unknown): term is string =>
+        typeof term === "string" && !!term.trim() && term.length <= 150,
+    )
+  )
+    throw new Error("Invalid osu! search queries");
+  return [...new Set(terms.map((term) => term.trim()))];
+}
+
 export async function selectPlaylist(
   article: Article,
   queries: string[],

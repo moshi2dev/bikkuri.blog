@@ -1,6 +1,11 @@
 import { isBlock, type Article } from "./article";
+import { isWebSource, type WebSource } from "./source";
 
-export async function readArticleEvents(response: Response, publish: (article: Article) => void) {
+export async function readArticleEvents(
+  response: Response,
+  publish: (article: Article) => void,
+  publishSources: (sources: WebSource[]) => void,
+) {
   if (!response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
     throw new Error("記事のストリームを受け取れませんでした。");
   }
@@ -8,6 +13,7 @@ export async function readArticleEvents(response: Response, publish: (article: A
   const article: Article = { title: "", blocks: [] };
   let remainder = "";
   let completed = false;
+  let sourced = false;
 
   function consume(frame: string) {
     const data = frame
@@ -22,13 +28,28 @@ export async function readArticleEvents(response: Response, publish: (article: A
     }
     if (event.type === "error") {
       throw new Error(
-        "code" in event && event.code === "invalid_article"
-          ? "ChatGPTの返答が記事データの形式ではありませんでした。"
-          : "ChatGPTの記事生成に失敗しました。",
+        "code" in event && event.code === "web_research_failed"
+          ? "Web検索で出典を確認できなかったため、記事は生成しませんでした。"
+          : "code" in event && event.code === "invalid_article"
+            ? "ChatGPTの返答が記事データの形式ではありませんでした。"
+            : "ChatGPTの記事生成に失敗しました。",
       );
     }
     if (
+      event.type === "sources" &&
+      !sourced &&
+      "sources" in event &&
+      Array.isArray(event.sources) &&
+      event.sources.length &&
+      event.sources.every(isWebSource)
+    ) {
+      sourced = true;
+      publishSources(event.sources);
+      return;
+    }
+    if (
       event.type === "title" &&
+      sourced &&
       !article.title &&
       "title" in event &&
       typeof event.title === "string"
