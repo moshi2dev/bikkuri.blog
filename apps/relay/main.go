@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -15,15 +16,17 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
+	logger := newLogger(os.Stdout, os.Getenv("APP_ENV"))
+	if err := run(logger); err != nil {
+		logger.Error("リレーが異常終了しました", "error", err)
+		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(logger Logger) error {
 	db := &badger.BadgerBackend{Path: "./data"}
 	if err := db.Init(); err != nil {
-		return err
+		return fmt.Errorf("Badger の初期化に失敗しました: %w", err)
 	}
 	defer db.Close()
 
@@ -37,15 +40,24 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	logger.Info("リレーの待ち受けを開始しました", "addr", listener.Addr().String())
 	done := make(chan error, 1)
-	go func() { done <- server.ListenAndServe() }()
+	go func() { done <- server.Serve(listener) }()
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return server.Shutdown(shutdown)
+		if err := server.Shutdown(shutdown); err != nil {
+			return err
+		}
+		logger.Info("リレーの待ち受けを終了しました")
+		return nil
 	}
 }
 
