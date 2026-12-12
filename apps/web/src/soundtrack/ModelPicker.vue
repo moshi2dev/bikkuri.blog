@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
+import { Check, ChevronDown, RotateCw, Search, X } from "@lucide/vue";
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from "vue";
 import type { ChatGptModel } from "../auth/chatgpt-models";
 
 const props = defineProps<{ models: ChatGptModel[]; loading: boolean; disabled: boolean }>();
@@ -18,15 +19,38 @@ const options = computed(() => {
   return props.models.filter(({ displayName }) => displayName.toLowerCase().includes(filter));
 });
 
+function positionPicker() {
+  const anchor = trigger.value;
+  const panel = dialog.value;
+  if (!anchor || !panel?.open) return;
+  const rect = anchor.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const top = viewport?.offsetTop ?? 0;
+  const left = viewport?.offsetLeft ?? 0;
+  const bottom = top + (viewport?.height ?? window.innerHeight);
+  const right = left + (viewport?.width ?? window.innerWidth);
+  const edge = 12;
+  const gap = 8;
+  const openAbove =
+    rect.bottom + gap + panel.offsetHeight > bottom - edge &&
+    rect.top - top >= panel.offsetHeight + gap + edge;
+  const targetTop = openAbove ? rect.top - gap - panel.offsetHeight : rect.bottom + gap;
+  panel.style.top = `${Math.max(top + edge, Math.min(targetTop, bottom - panel.offsetHeight - edge))}px`;
+  panel.style.left = `${Math.max(left + edge, Math.min(rect.right - panel.offsetWidth, right - panel.offsetWidth - edge))}px`;
+}
+
 async function open() {
   query.value = "";
   dialog.value?.showModal();
   opened.value = true;
+  window.addEventListener("resize", positionPicker);
+  window.visualViewport?.addEventListener("resize", positionPicker);
   await nextTick();
   active.value = Math.max(
     0,
     options.value.findIndex(({ slug }) => slug === model.value),
   );
+  positionPicker();
   input.value?.focus();
 }
 
@@ -50,12 +74,21 @@ function pickActive(event: KeyboardEvent) {
 }
 
 function close() {
+  stopTracking();
   opened.value = false;
   trigger.value?.focus();
 }
 
+function stopTracking() {
+  window.removeEventListener("resize", positionPicker);
+  window.visualViewport?.removeEventListener("resize", positionPicker);
+}
+
+onBeforeUnmount(stopTracking);
+
 watch(options, () => {
   active.value = 0;
+  void nextTick(positionPicker);
 });
 </script>
 
@@ -69,7 +102,8 @@ watch(options, () => {
     :disabled="disabled"
     @click="open"
   >
-    {{ selected?.displayName ?? "モデルを選択" }}
+    <span>{{ selected?.displayName ?? "モデルを選択" }}</span>
+    <ChevronDown :size="15" :stroke-width="1.75" />
   </button>
   <dialog
     ref="dialog"
@@ -79,22 +113,44 @@ watch(options, () => {
     @click.self="dialog?.close()"
   >
     <div class="picker-content">
-      <input
-        ref="search"
-        v-model="query"
-        class="model-search"
-        type="search"
-        role="combobox"
-        aria-label="モデルを検索"
-        aria-autocomplete="list"
-        :aria-expanded="opened"
-        :aria-controls="id"
-        :aria-activedescendant="options[active] ? `${id}-${active}` : undefined"
-        placeholder="モデルを検索"
-        @keydown.down.prevent="move(1)"
-        @keydown.up.prevent="move(-1)"
-        @keydown.enter="pickActive"
-      />
+      <div class="search-row">
+        <Search :size="17" :stroke-width="1.75" />
+        <input
+          ref="search"
+          v-model="query"
+          class="model-search"
+          type="search"
+          role="combobox"
+          aria-label="モデルを検索"
+          aria-autocomplete="list"
+          :aria-expanded="opened"
+          :aria-controls="id"
+          :aria-activedescendant="options[active] ? `${id}-${active}` : undefined"
+          placeholder="モデルを検索"
+          @keydown.down.prevent="move(1)"
+          @keydown.up.prevent="move(-1)"
+          @keydown.enter="pickActive"
+        />
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="モデル一覧を更新"
+          title="モデル一覧を更新"
+          :disabled="loading"
+          @click="emit('refresh')"
+        >
+          <RotateCw :size="16" :stroke-width="1.75" />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="閉じる"
+          title="閉じる"
+          @click="dialog?.close()"
+        >
+          <X :size="17" :stroke-width="1.75" />
+        </button>
+      </div>
       <ul :id="id" role="listbox" aria-label="モデル一覧">
         <li
           v-for="(option, offset) in options"
@@ -108,16 +164,12 @@ watch(options, () => {
           @click="choose(option)"
         >
           <span>{{ option.displayName }}</span>
-          <span v-if="model === option.slug" aria-hidden="true">✓</span>
+          <Check v-if="model === option.slug" :size="17" :stroke-width="2" />
         </li>
       </ul>
       <p v-if="!options.length" role="status">
         {{ loading ? "取得中…" : "該当するモデルがありません。" }}
       </p>
-      <footer>
-        <button type="button" :disabled="loading" @click="emit('refresh')">モデル一覧を更新</button>
-        <button type="button" @click="dialog?.close()">閉じる</button>
-      </footer>
     </div>
   </dialog>
 </template>
@@ -130,13 +182,13 @@ watch(options, () => {
   min-height: 2.5rem;
   border-color: transparent;
   border-radius: 999px;
-  background: #f3f0f4;
+  background: var(--surface-muted);
 }
 
 .model-trigger:not(:disabled):hover,
 .model-trigger:focus-visible {
   border-color: transparent;
-  background: #ebe5ee;
+  background: var(--surface-active);
 }
 
 .model-trigger:focus-visible {
@@ -144,50 +196,55 @@ watch(options, () => {
   text-underline-offset: 0.2em;
 }
 
-.model-trigger::after {
-  width: 0.4rem;
-  height: 0.4rem;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-25%) rotate(45deg);
-  content: "";
+.model-trigger svg {
+  flex: none;
 }
 
 .model-picker {
-  width: min(26rem, calc(100vw - 2rem));
-  max-height: calc(100svh - 2rem);
-  padding: 0;
+  position: fixed;
+  inset: auto;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: 0;
+  padding: 0.4rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--surface);
   color: var(--ink);
-  box-shadow:
-    0 8px 16px #29242d12,
-    0 28px 64px #29242d24;
+  box-shadow: var(--elevation-popover);
 }
 
 .model-picker::backdrop {
-  background: #20192329;
+  background: transparent;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
 }
 
 .model-search {
-  width: 100%;
-  padding: 0.85rem 1rem;
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
   border-radius: 0;
+  color: var(--ink);
 }
 
 .model-search:focus {
   outline: 0;
-  border-bottom-color: var(--focus-line);
 }
 
 ul {
   max-height: min(46svh, 19rem);
   overflow: auto;
   margin: 0;
-  padding: 0.35rem;
+  padding: 0.35rem 0 0;
   list-style: none;
 }
 
@@ -201,24 +258,26 @@ li {
 }
 
 li.active {
-  background: #f3edf3;
+  background: var(--surface-muted);
 }
 
-p,
-footer {
+p {
   margin: 0;
   padding: 0.5rem 0.8rem;
 }
 
-footer {
-  display: flex;
-  justify-content: end;
-  border-top: 1px solid var(--line);
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-color: transparent;
 }
 
-footer button {
-  min-height: 2.3rem;
+.icon-button:not(:disabled):hover {
   border-color: transparent;
-  font-size: 0.875rem;
+  background: var(--surface-muted);
 }
 </style>

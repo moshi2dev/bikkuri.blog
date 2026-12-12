@@ -107,6 +107,11 @@ test("the narrow composer has no double ring and the model palette supports tab,
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
   await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const bounds = await dialog.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds?.x).toBeGreaterThanOrEqual(0);
+  expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390);
   const search = page.getByRole("combobox", { name: "モデルを検索" });
   await expect(search).toBeFocused();
   await screenshot(page, "model-picker-mobile.png");
@@ -120,4 +125,6 @@ test("the narrow composer has no double ring and the model palette supports tab,
   await search.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
+  await page.getByText("アカウント", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "osu!からサインアウト" })).toBeVisible();
 });

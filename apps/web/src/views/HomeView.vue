@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronDown, UserRound } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 import { isLocalBrowser } from "../auth/local-browser";
 import OsuSignIn from "../auth/OsuSignIn.vue";
@@ -102,7 +103,11 @@ async function signOut() {
         :class="{ 'account-menu--ready': ready }"
         :open="!ready"
       >
-        <summary>アカウント</summary>
+        <summary>
+          <UserRound :size="17" :stroke-width="1.75" />
+          アカウント
+          <ChevronDown class="account-chevron" :size="14" :stroke-width="1.75" />
+        </summary>
         <div class="accounts">
           <section aria-label="ChatGPTアカウント">
             <ProviderButton
@@ -152,15 +157,32 @@ async function signOut() {
 }
 
 .account-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.9rem;
   cursor: pointer;
+  list-style: none;
+}
+
+.account-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu[open] .account-chevron {
+  transform: rotate(180deg);
 }
 
 .account-menu--ready summary {
-  padding: 0.35rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  min-height: 2.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.account-menu--ready summary:hover,
+.account-menu--ready[open] summary {
+  background: var(--surface-active);
 }
 
 .account-menu:not(.account-menu--ready) {
@@ -183,7 +205,7 @@ async function signOut() {
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--surface);
-  box-shadow: var(--elevation);
+  box-shadow: var(--elevation-popover);
 }
 
 .workspace {

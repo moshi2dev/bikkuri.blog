@@ -9,6 +9,7 @@
     "preview": "vp preview"
   },
   "dependencies": {
+    "@lucide/vue": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "fflate": "catalog:",
     "jose": "^6.1.0",

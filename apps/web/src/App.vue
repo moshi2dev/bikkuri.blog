@@ -7,13 +7,17 @@
   color-scheme: light;
   --canvas: #f7f6f8;
   --surface: #fff;
+  --surface-muted: #f3eff4;
+  --surface-active: #ebe5ee;
   --ink: #222125;
+  --ink-muted: #695f6c;
   --accent: #8b2c59;
   --line: #dedade;
   --focus-line: #625568;
   --radius-control: 0.8rem;
   --radius-surface: 1.35rem;
   --elevation: 0 2px 5px #29242d0a, 0 14px 34px #29242d12;
+  --elevation-popover: 0 3px 7px #29242d0e, 0 16px 38px #29242d1e;
 }
 
 * {

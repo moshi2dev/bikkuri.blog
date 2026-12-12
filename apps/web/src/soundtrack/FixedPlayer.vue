@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LoaderCircle, Pause, Play, SkipBack, SkipForward } from "@lucide/vue";
 import type { Track } from "./track";
 import BeatmapVideo from "./BeatmapVideo.vue";
 
@@ -46,7 +47,7 @@ function time(seconds: number) {
         </div>
         <div class="transport">
           <button type="button" :disabled="!previous" aria-label="前の曲" @click="emit('previous')">
-            ⏮
+            <SkipBack :size="17" :stroke-width="1.8" />
           </button>
           <button
             class="toggle"
@@ -55,11 +56,12 @@ function time(seconds: number) {
             :aria-busy="loading"
             @click="emit('toggle')"
           >
-            <span v-if="loading" class="spinner" aria-hidden="true" />
-            <span v-else aria-hidden="true">{{ playing ? "Ⅱ" : "▶" }}</span>
+            <LoaderCircle v-if="loading" class="spinner" :size="19" :stroke-width="1.8" />
+            <Pause v-else-if="playing" :size="18" :stroke-width="1.8" />
+            <Play v-else :size="18" :stroke-width="1.8" />
           </button>
           <button type="button" :disabled="!next" aria-label="次の曲" @click="emit('next')">
-            ⏭
+            <SkipForward :size="17" :stroke-width="1.8" />
           </button>
           <input
             type="range"
@@ -152,6 +154,8 @@ function time(seconds: number) {
   flex: 3 1 0;
 }
 .transport button {
+  display: grid;
+  place-items: center;
   min-width: 2.75rem;
   padding: 0;
   border-color: transparent;
@@ -159,18 +163,11 @@ function time(seconds: number) {
   color: inherit;
 }
 .transport .toggle {
-  display: grid;
-  place-items: center;
   border-radius: 50%;
   background: #fff;
   color: #211e24;
 }
 .spinner {
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 2px solid #d8d1da;
-  border-top-color: currentColor;
-  border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
 

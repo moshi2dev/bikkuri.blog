@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowUp } from "@lucide/vue";
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { loadChatGptModels, type ChatGptModel } from "../auth/chatgpt-models";
 import { articleEndpoint, type Article } from "./article";
@@ -138,7 +139,7 @@ async function generate() {
           aria-label="記事を生成"
           :disabled="!model || !topic.trim()"
         >
-          <span aria-hidden="true">↑</span>
+          <ArrowUp :size="20" :stroke-width="2" />
         </button>
       </div>
     </form>
