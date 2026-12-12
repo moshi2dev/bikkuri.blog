@@ -25,8 +25,22 @@ jobs:
           cache: true
       - run: vp check
       - run: vp test
-      - run: vp -C apps/web build
+      - run: vp -C apps/desktop build
       - run: vp -C packages/utils pack
+
+  tauri:
+    name: Tauri
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version: "24"
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - run: vp -C apps/desktop build
+      - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: cargo check --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
 
   relay:
     name: Relay

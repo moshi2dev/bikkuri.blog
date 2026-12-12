@@ -1,32 +1,28 @@
-# Vite+ Monorepo Starter
+# bikkuri.blog
 
-A starter for creating a Vite+ monorepo.
+Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。デスクトップアプリは Tauri と Vue で構成しています。
 
-## Development
+## 開発
 
-- Check everything is ready:
-
-```bash
-vp run ready
-```
-
-- Run the tests:
-
-```bash
-vp run -r test
-```
-
-- Build the monorepo:
-
-```bash
-vp run -r build
-```
-
-- Run the development server:
+開発モードで起動します。
 
 ```bash
 vp run dev
 ```
+
+アプリをビルドします。
+
+```bash
+vp run desktop#build
+```
+
+macOS アプリをビルドして `/Applications` に配置します。
+
+```bash
+vp run desktop#install:macos
+```
+
+コードの確認とテストには `vp check` と `vp test` を使います。Rust のテストとチェックは `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` と `cargo check --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml` を実行します。
 
 ## リレーのローカル起動
 
