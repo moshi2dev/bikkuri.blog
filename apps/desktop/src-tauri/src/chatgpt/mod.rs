@@ -97,7 +97,6 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
     builder
         .manage(OAuthState::default())
         .invoke_handler(tauri::generate_handler![
-            crate::payment::open_payment,
             get_session,
             begin_sign_in,
             sign_out,

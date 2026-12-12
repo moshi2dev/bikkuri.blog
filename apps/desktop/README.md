@@ -1,8 +1,6 @@
 # びっくりバンの設定
 
-`apps/desktop/.env.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと桁数を設定する。
+`apps/desktop/.env.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
+Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する。
 設定はフロントエンドのビルド時に取り込まれ、アプリ内に公開されるため、秘密情報を設定しない。
-送金には EIP-6963 対応のブラウザー拡張ウォレットと、Polygon 上の JPYC および手数料用の POL が必要。
-
-スマートフォンでの送金には ERC-681 の ERC-20 送金 QR コードに対応したウォレットが必要。
-ウォレットによっては QR コードを読み取れない場合がある。
+送金には WalletConnect 対応ウォレットと、Polygon 上の JPYC および手数料用の POL が必要。
