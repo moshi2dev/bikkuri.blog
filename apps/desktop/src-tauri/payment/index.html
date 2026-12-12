@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>びっくりバン</title>
+  </head>
+  <body>
+    <main>
+      <h1>びっくりバン</h1>
+      <p id="details"></p>
+      <label for="wallet">ウォレット</label>
+      <select id="wallet">
+        <option value="">ウォレットを選択してください</option>
+      </select>
+      <button id="send" type="button" disabled>送金する</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="transaction"></p>
+    </main>
+    <script src="./payment.js"></script>
+  </body>
+</html>
