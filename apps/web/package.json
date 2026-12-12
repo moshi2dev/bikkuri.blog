@@ -5,9 +5,12 @@
   "type": "module",
   "dependencies": {
     "@bikkuri/chatgpt": "workspace:*",
-    "fflate": "catalog:"
+    "@lucide/vue": "catalog:",
+    "fflate": "catalog:",
+    "vue": "catalog:"
   },
   "devDependencies": {
+    "@vizejs/vite-plugin": "catalog:",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"

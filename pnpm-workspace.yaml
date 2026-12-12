@@ -6,6 +6,7 @@ packages:
 catalogMode: prefer
 
 catalog:
+  "@lucide/vue": ^1.90.0
   "@napi-rs/keyring": ^2.1.2
   "@playwright/mcp": 0.0.87
   "@tauri-apps/plugin-shell": ^2.6.0

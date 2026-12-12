@@ -210,6 +210,9 @@ settings:
 
 catalogs:
   default:
+    '@lucide/vue':
+      specifier: ^1.90.0
+      version: 1.90.0
     '@napi-rs/keyring':
       specifier: ^2.1.2
       version: 2.1.2
@@ -325,10 +328,19 @@ importers:
       '@bikkuri/chatgpt':
         specifier: workspace:*
         version: link:../../packages/chatgpt
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.90.0(vue@3.5.47(typescript@7.0.2))
       fflate:
         specifier: 'catalog:'
         version: 0.8.4
+      vue:
+        specifier: 'catalog:'
+        version: 3.5.47(typescript@7.0.2)
     devDependencies:
+      '@vizejs/vite-plugin':
+        specifier: 'catalog:'
+        version: 0.878.0(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.0.2))(esbuild@0.28.2)(rolldown@1.4.0)(vite-plus@1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))(vitest@5.1.2))(vue@3.5.47(typescript@7.0.2))
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -598,6 +610,11 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lucide/vue@1.90.0':
+    resolution: {integrity: sha512-N+WSHIm3NRnQsKgiNEwhp9UTXfVxUq2DNjJmGCEbdN/UVHlNVQgTYwqtWoOr3FEWT0QLUoOrdozyECWAvrg+Cg==}
+    peerDependencies:
+      vue: '>=3.0.1'
 
   '@napi-rs/keyring-darwin-arm64@2.1.2':
     resolution: {integrity: sha512-vsInUWUzWS6/WzR/TFNwmdtmwKWjnnR8TOpvZ/pjjxDAkJB/waz37PWzp2b8AFcw1aCcq2aQ7k2vvbLQy8pTrw==}
@@ -2930,6 +2947,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lucide/vue@1.90.0(vue@3.5.47(typescript@7.0.2))':
+    dependencies:
+      vue: 3.5.47(typescript@7.0.2)
 
   '@napi-rs/keyring-darwin-arm64@2.1.2':
     optional: true
