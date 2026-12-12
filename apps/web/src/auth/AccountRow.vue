@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { LogOut } from "@lucide/vue";
-import { ref, watch } from "vue";
+import { ref, useTemplateRef, watch } from "vue";
 import { isAvatarUrl } from "./avatar";
 import { providers, type Provider } from "./providers";
+import SignOutDialog from "./SignOutDialog.vue";
 
 const props = defineProps<{
   provider: Provider;
@@ -12,6 +13,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ signOut: [] }>();
 const avatar = ref<string>();
+const confirmation = useTemplateRef("confirmation");
 
 watch(
   () => [props.provider, props.identity],
@@ -60,17 +62,21 @@ watch(
         height="20"
       />
     </span>
-    <a v-if="url" :href="url" :title="identity" class="identity">{{ identity }}</a>
-    <span v-else :title="identity" class="identity">{{ identity }}</span>
+    <div class="account-text">
+      <span class="provider-name">{{ providers[provider].name }}</span>
+      <a v-if="url" :href="url" :title="identity" class="identity">{{ identity }}</a>
+      <span v-else :title="identity" class="identity">{{ identity }}</span>
+    </div>
     <button
       type="button"
       :disabled="pending"
       :aria-label="`${providers[provider].name}からサインアウト`"
       :title="`${providers[provider].name}からサインアウト`"
-      @click="emit('signOut')"
+      @click="confirmation?.open()"
     >
       <LogOut :size="17" :stroke-width="1.75" />
     </button>
+    <SignOutDialog ref="confirmation" :name="providers[provider].name" @confirm="emit('signOut')" />
   </div>
 </template>
 
@@ -79,8 +85,14 @@ watch(
   display: grid;
   grid-template-columns: 2.125rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.7rem;
-  min-height: 2.75rem;
+  gap: 0.75rem;
+  min-height: 3.35rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.75rem;
+}
+
+.account-row:focus-within {
+  background: var(--surface-muted);
 }
 
 .account-mark {
@@ -115,9 +127,23 @@ watch(
 }
 
 .identity {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 0.825rem;
+  line-height: 1.45;
+}
+
+.provider-name {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 640;
+  line-height: 1.4;
+}
+
+.account-text {
+  min-width: 0;
 }
 
 button {
@@ -126,6 +152,8 @@ button {
   width: 2.75rem;
   padding: 0;
   border-color: transparent;
+  border-radius: 50%;
+  background: transparent;
   color: var(--ink-muted);
 }
 

@@ -16,18 +16,20 @@ async function screenshot(page: Page, file: string) {
 async function openComposer(page: Page) {
   await Promise.all([
     page.route("**/api/chatgpt/session", (route) =>
-      route.fulfill({ json: { connected: true, email: null, canRunPrompts: true } }),
+      route.fulfill({
+        json: { connected: true, email: "editor@example.test", canRunPrompts: true },
+      }),
     ),
     page.route("**/api/chatgpt/models", (route) => route.fulfill({ json: { models } })),
     page.route("**/api/auth/osu/session", (route) =>
-      route.fulfill({ json: { profile: { id: 1, username: "テスト利用者" }, available: true } }),
+      route.fulfill({ json: { profile: { id: 1, username: "譜面エディター" }, available: true } }),
     ),
     page.route("**/api/chatgpt/avatar", (route) => route.fulfill({ json: { url: null } })),
     page.route("**/api/auth/osu/avatar", (route) =>
       route.fulfill({ json: { url: "https://a.ppy.sh/1" } }),
     ),
     page.route("https://a.ppy.sh/1", (route) =>
-      route.fulfill({ path: "apps/web/src/auth/assets/osu.png", contentType: "image/png" }),
+      route.fulfill({ path: "e2e/fixtures/account-avatar.png", contentType: "image/png" }),
     ),
   ]);
   await page.goto("/");
@@ -149,3 +151,46 @@ test("the narrow composer has no double ring and the model palette supports tab,
   await expect(page.getByRole("button", { name: "osu!からサインアウト" })).toBeVisible();
   await expect(page.locator('img[src="https://a.ppy.sh/1"]')).toBeVisible();
 });
+
+for (const provider of [
+  { name: "osu!", signOut: "/api/auth/osu/sign-out", account: "譜面エディター" },
+  { name: "ChatGPT", signOut: "/api/chatgpt/sign-out", account: "editor@example.test" },
+]) {
+  test(`${provider.name} asks for confirmation before signing out`, async ({ page }) => {
+    const requests: string[] = [];
+    await page.route(/\/api\/(?:chatgpt|auth\/osu)\/sign-out$/, async (route) => {
+      requests.push(new URL(route.request().url()).pathname);
+      await route.fulfill({
+        json: { profile: null, connected: false, remoteRevocationConfirmed: true },
+      });
+    });
+    await openComposer(page);
+    await page.getByText("アカウント", { exact: true }).click();
+    await expect(page.getByText(provider.account, { exact: true })).toBeVisible();
+    await expect(page.locator('img[src="https://a.ppy.sh/1"]')).toBeVisible();
+    if (provider.name === "osu!") await screenshot(page, "account-menu.png");
+
+    const signOut = page.getByRole("button", { name: `${provider.name}からサインアウト` });
+    const dialog = page.getByRole("dialog", { name: `${provider.name}からサインアウトしますか？` });
+    await signOut.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "キャンセル" })).toBeFocused();
+    expect(requests).toEqual([]);
+    if (provider.name === "osu!") await screenshot(page, "confirm-sign-out.png");
+    await dialog.getByRole("button", { name: "キャンセル" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(signOut).toBeFocused();
+    expect(requests).toEqual([]);
+
+    await signOut.click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([]);
+
+    await signOut.click();
+    await dialog.getByRole("button", { name: "サインアウト", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(provider.account, { exact: true })).toBeHidden();
+    expect(requests).toEqual([provider.signOut]);
+  });
+}

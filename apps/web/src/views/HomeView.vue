@@ -205,21 +205,13 @@ async function signOut() {
   position: absolute;
   z-index: 2;
   inset: calc(100% + 0.65rem) 0 auto auto;
-  width: min(22rem, calc(100vw - 2rem));
-  gap: 0;
-  padding: 0.4rem 0.85rem;
+  width: min(19rem, calc(100vw - 2rem));
+  gap: 0.25rem;
+  padding: 0.45rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--surface);
   box-shadow: var(--elevation-popover);
-}
-
-.account-menu--ready .accounts > section {
-  padding-block: 0.2rem;
-}
-
-.account-menu--ready .accounts > section + section {
-  border-top: 1px solid var(--line);
 }
 
 .workspace {
