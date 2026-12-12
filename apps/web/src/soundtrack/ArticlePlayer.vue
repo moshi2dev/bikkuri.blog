@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { articleEndpoint } from "./article";
 import FixedPlayer from "./FixedPlayer.vue";
+import { useMediaSession } from "./media-session";
 import { isTimeline, type Timeline } from "./timeline";
 import { isTrack, type Track } from "./track";
 import TrackTimeline from "./TrackTimeline.vue";
@@ -163,6 +164,24 @@ function seek(seconds: number) {
   if (player.value && duration.value)
     player.value.currentTime = Math.max(0, Math.min(seconds, duration.value));
 }
+
+useMediaSession({
+  track,
+  playlist,
+  index,
+  playing,
+  duration,
+  position,
+  choose,
+  seek,
+  play: () => {
+    const audio = player.value;
+    if (!audio || !track.value) return;
+    error.value = "";
+    play(audio);
+  },
+  pause: () => player.value?.pause(),
+});
 
 onBeforeUnmount(stop);
 defineExpose({ prepare, select, stop });
