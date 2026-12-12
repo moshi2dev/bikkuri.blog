@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vp run desktop#dev",
+    "test:e2e": "playwright test",
     "prepare": "vp config"
   },
   "devDependencies": {
     "@playwright/mcp": "catalog:",
+    "@playwright/test": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {
