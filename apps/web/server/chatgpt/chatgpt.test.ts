@@ -7,7 +7,9 @@ import { isAllowedOrigin, validateChatMessages } from "./validation";
 
 test("allows requests only from the bound loopback origin", () => {
   expect(isAllowedOrigin("127.0.0.1:4173", "http://127.0.0.1:4173", "POST", 4173)).toBe(true);
-  expect(isAllowedOrigin("localhost:4173", "http://localhost:4173", "POST", 4173)).toBe(false);
+  expect(isAllowedOrigin("localhost:4173", "http://localhost:4173", "POST", 4173)).toBe(true);
+  expect(isAllowedOrigin("localhost:4173", "http://127.0.0.1:4173", "POST", 4173)).toBe(false);
+  expect(isAllowedOrigin("localhost:5173", "http://localhost:5173", "POST", 4173)).toBe(false);
   expect(isAllowedOrigin("127.0.0.1:4173", "http://evil.example", "POST", 4173)).toBe(false);
   expect(isAllowedOrigin("127.0.0.1:4173", undefined, "GET", 4173)).toBe(true);
   expect(isAllowedOrigin("127.0.0.1:4173", undefined, "POST", 4173)).toBe(false);

@@ -43,7 +43,9 @@ function createMiddleware(getPort: () => number) {
         return;
       }
       if (url.pathname === "/api/chatgpt/sign-in" && request.method === "POST") {
-        respondJson(response, 200, { authorizationUrl: await createAuthorizationUrl(port) });
+        respondJson(response, 200, {
+          authorizationUrl: await createAuthorizationUrl(port, request.headers.host),
+        });
         return;
       }
       if (url.pathname === "/api/chatgpt/sign-out" && request.method === "POST") {

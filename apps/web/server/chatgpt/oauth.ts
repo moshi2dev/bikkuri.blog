@@ -3,18 +3,22 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { readRegistration, writeCredential, writeRegistration, getHostId } from "./credentials";
 import { redirectHome } from "./http";
 import { exchangeToken, issuer, resource, scopes, verifyIdentityToken } from "./token";
+import { localOrigin } from "./validation";
 
 type PendingAuthorization = {
   clientId: string;
   nonce: string;
   verifier: string;
   redirectUri: string;
+  returnOrigin: string;
   createdAt: number;
 };
 
 const pendingAuthorizations = new Map<string, PendingAuthorization>();
 
-export async function createAuthorizationUrl(port: number) {
+export async function createAuthorizationUrl(port: number, host: string | undefined) {
+  const returnOrigin = localOrigin(host, port);
+  if (!returnOrigin) throw new Error("Invalid local sign-in origin.");
   const state = randomBytes(32).toString("base64url");
   const nonce = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
@@ -27,6 +31,7 @@ export async function createAuthorizationUrl(port: number) {
     nonce,
     verifier,
     redirectUri,
+    returnOrigin,
     createdAt: Date.now(),
   });
   for (const [key, value] of pendingAuthorizations) {
@@ -57,6 +62,7 @@ export async function handleCallback(
   response: ServerResponse,
   port: number,
 ) {
+  let returnOrigin: string | undefined;
   try {
     if (request.headers.host !== `127.0.0.1:${port}`) {
       redirectHome(response, "invalid_callback");
@@ -70,9 +76,10 @@ export async function handleCallback(
       redirectHome(response, "expired_sign_in");
       return;
     }
+    returnOrigin = pending.returnOrigin;
     pendingAuthorizations.delete(state);
     if (url.searchParams.get("error")) {
-      redirectHome(response, "permission_not_granted");
+      redirectHome(response, "permission_not_granted", returnOrigin);
       return;
     }
 
@@ -131,8 +138,9 @@ export async function handleCallback(
     redirectHome(
       response,
       grantedScopes.includes("chatgpt.tokens.use.direct") ? "connected" : "plan_usage_disabled",
+      returnOrigin,
     );
   } catch {
-    redirectHome(response, "sign_in_failed");
+    redirectHome(response, "sign_in_failed", returnOrigin);
   }
 }

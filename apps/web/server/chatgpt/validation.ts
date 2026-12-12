@@ -3,16 +3,20 @@ export type ChatMessage = {
   content: string;
 };
 
+export function localOrigin(host: string | undefined, port: number) {
+  if (host === `127.0.0.1:${port}` || host === `localhost:${port}`) return `http://${host}`;
+}
+
 export function isAllowedOrigin(
   hostHeader: string | undefined,
   origin: string | undefined,
   method: string | undefined,
   port: number,
 ) {
-  const host = `127.0.0.1:${port}`;
-  if (hostHeader !== host) return false;
+  const expected = localOrigin(hostHeader, port);
+  if (!expected) return false;
   if (origin === undefined) return method === "GET";
-  return origin === `http://${host}`;
+  return origin === expected;
 }
 
 export function validateChatMessages(

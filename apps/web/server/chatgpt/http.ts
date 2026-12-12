@@ -28,11 +28,11 @@ export async function readJson(request: IncomingMessage): Promise<Record<string,
   return value as Record<string, unknown>;
 }
 
-export function redirectHome(response: ServerResponse, message?: string) {
-  const target = new URL("/", "http://127.0.0.1");
+export function redirectHome(response: ServerResponse, message?: string, origin?: string) {
+  const target = new URL("/", origin ?? "http://127.0.0.1");
   if (message) target.searchParams.set("chatgpt", message);
   response.writeHead(303, {
-    location: `${target.pathname}${target.search}`,
+    location: origin ? target.href : `${target.pathname}${target.search}`,
     "cache-control": "no-store",
   });
   response.end();
