@@ -7,7 +7,8 @@ Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する�
 
 ## Anvil で送金を検証する
 
-Podman を起動し、リポジトリのルートから以下のコマンドを実行する。
+Podman を起動し、`podman compose version` が使えることを確認する。
+リポジトリのルートから以下のコマンドを実行する。
 Foundry と Solidity コンパイラはコンテナ内で動作する。
 実資金、WalletConnect、`.env.local` は不要。
 
@@ -17,7 +18,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
    vp run desktop#anvil
    ```
 
-   タスクは公式 Foundry イメージを使用し、RPC を `127.0.0.1:8545` に公開する。
+   タスクは `apps/desktop/compose.yaml` で指定した公式 Foundry イメージを使用し、RPC を `127.0.0.1:8545` に公開する。
    「Anvil と模擬 JPYC の準備ができました。」と表示されたら、ターミナルはそのままにする。
    先頭のテスト口座には 10,000 模擬 JPYC が発行される。
 
