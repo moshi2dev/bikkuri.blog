@@ -9,6 +9,7 @@
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@playwright/mcp": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {
