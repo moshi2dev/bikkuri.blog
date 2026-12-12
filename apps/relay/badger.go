@@ -15,10 +15,6 @@ func openStore(path string) (*badgerStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := db.Update(importLegacy); err != nil {
-		db.Close()
-		return nil, err
-	}
 	return &badgerStore{db}, nil
 }
 
