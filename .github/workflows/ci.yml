@@ -26,6 +26,7 @@ jobs:
       - run: vp check
       - run: vp test
       - run: vp -C apps/desktop run frontend:build
+      - run: vp -C apps/web build
       - run: vp -C packages/utils pack
 
   tauri:
