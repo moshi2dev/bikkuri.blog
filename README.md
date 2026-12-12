@@ -79,3 +79,17 @@ Nostr クライアントで `ws://127.0.0.1:8080/` に接続できます。
 Badger のログは標準エラー出力に記録されます。
 
 投稿・購読の方法や保存先については [リレーの README](apps/relay/README.md) を参照してください。
+
+## Web 版の記事生成と選曲
+
+Web 版は Tauri デスクトップアプリとは別に起動します。
+osu! の OAuth アプリに `http://localhost:5174/api/auth/osu/callback` を登録し、`apps/web/.env.example` を `apps/web/.env.local` にコピーして Client ID と Client Secret を設定します。
+次のコマンドで起動し、`http://localhost:5174/` を開きます。
+
+```bash
+vp -C apps/web dev --port 5174
+```
+
+ChatGPT にログインしてプラン利用を許可し、osu! にログインすると記事を生成できます。
+記事の生成後に osu! API から譜面を検索し、選んだ曲の音源と背景動画を再生します。
+この Web 版の生成と再生は、個人のローカル環境での利用を想定しています。

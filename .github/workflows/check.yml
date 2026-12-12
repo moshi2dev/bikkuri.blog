@@ -10,6 +10,8 @@ on:
       - "apps/desktop/src-tauri/**/*.json"
       - "apps/desktop/src-tauri/**/*.html"
       - "apps/desktop/src-tauri/**/*.toml"
+      - "apps/web/**"
+      - "packages/chatgpt/**"
       - "packages/utils/**"
       - "**/*.md"
       - "package.json"
@@ -41,4 +43,5 @@ jobs:
       - run: vp check
       - run: vp test
       - run: vp -C apps/desktop build
+      - run: vp -C apps/web build
       - run: vp -C packages/utils pack
