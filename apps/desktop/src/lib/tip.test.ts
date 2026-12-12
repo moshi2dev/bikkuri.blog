@@ -18,8 +18,11 @@ const value = 10n * 10n ** 18n;
 test("validates tip addresses and decimal amounts", () => {
   const settings = { token, recipient: to, amount: "10.25" };
   expect(v.safeParse(tipSettings, settings).success).toBe(true);
-  for (const invalid of ["", "01", "-1", "1.", "1e2"]) {
+  for (const invalid of ["", "01", "00.1", "-1", "+1", ".5", "1.", "1e2"]) {
     expect(v.safeParse(tipSettings, { ...settings, amount: invalid }).success).toBe(false);
+  }
+  for (const amount of ["0", "0.1", "10", "10.25"]) {
+    expect(v.safeParse(tipSettings, { ...settings, amount }).success).toBe(true);
   }
   for (const invalid of [undefined, "invalid", "0x0000000000000000000000000000000000000000"]) {
     expect(v.safeParse(tipSettings, { ...settings, token: invalid }).success).toBe(false);

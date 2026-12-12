@@ -12,10 +12,20 @@ const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
 );
 
+const integerPart = v.pipe(
+  v.string(),
+  v.digits(),
+  v.check((value) => value.length === 1 || !value.startsWith("0")),
+);
+
 export const tipSettings = v.object({
   recipient: tipAddress,
   token: tipAddress,
-  amount: v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/)),
+  amount: v.pipe(
+    v.string(),
+    v.decimal(),
+    v.check((value) => v.safeParse(integerPart, value.split(".")[0]).success),
+  ),
 });
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
