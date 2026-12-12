@@ -3,11 +3,12 @@ import { registerLocalApi } from "../auth/local-api";
 import { localOrigin, matchesOrigin } from "../auth/security";
 import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
 import { readJson } from "../chatgpt/http";
+import { listModels } from "../chatgpt/responses";
 import { authPath, readOsuConfig } from "../osu/oauth";
 import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
 import { audioResponse } from "./audio";
-import { askChatGpt, generateArticle } from "./generate";
+import { askChatGpt, generateArticle, InvalidArticleError } from "./generate";
 import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
 import { NoPpTrackError, selectTrack } from "./select";
 
@@ -69,12 +70,22 @@ export function soundtrackDemo(): Plugin {
         try {
           const input = await readJson(request).catch(() => null);
           const topic = typeof input?.topic === "string" ? input.topic.trim() : "";
-          if (!topic || topic.length > 500) {
+          if (!topic) {
             entry.selected.resolve(null);
             return json({ error: "invalid_topic" }, 400);
           }
-          entry.article = await generateArticle(topic, askChatGpt);
-          return json({ article: entry.article }, 201);
+          const model = input?.model;
+          if (
+            typeof model !== "string" ||
+            !model ||
+            !(await listModels()).some(({ slug }) => slug === model)
+          ) {
+            entry.selected.resolve(null);
+            return json({ error: "invalid_model" }, 400);
+          }
+          const article = await generateArticle(topic, askChatGpt(model));
+          entry.generated = { article, model };
+          return json({ article }, 201);
         } catch (error) {
           entry.selected.resolve(null);
           throw error;
@@ -82,11 +93,15 @@ export function soundtrackDemo(): Plugin {
       }
       if (method === "POST" && action === "select") {
         const entry = jobFor(id, owner, false);
-        if (!entry?.article) return json({ error: "article_not_found" }, 404);
+        if (!entry?.generated) return json({ error: "article_not_found" }, 404);
         if (entry.selecting) return json({ error: "selection_in_progress" }, 409);
         entry.selecting = true;
         try {
-          const track = await selectTrack(entry.article, config, askChatGpt);
+          const track = await selectTrack(
+            entry.generated.article,
+            config,
+            askChatGpt(entry.generated.model),
+          );
           entry.selected.resolve(track);
           return json(track);
         } catch (error) {
@@ -106,6 +121,7 @@ export function soundtrackDemo(): Plugin {
       if (error instanceof ChatGptPromptAccessError)
         return json({ error: "chatgpt_required" }, 401);
       if (error instanceof NoPpTrackError) return json({ error: "no_pp_track" }, 422);
+      if (error instanceof InvalidArticleError) return json({ error: "invalid_article" }, 502);
       return json({ error: "soundtrack_failed" }, 502);
     }
   };

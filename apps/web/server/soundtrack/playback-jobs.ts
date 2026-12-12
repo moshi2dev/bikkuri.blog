@@ -6,7 +6,7 @@ type Selection = Awaited<ReturnType<typeof selectTrack>>;
 function createJob(owner: string) {
   return {
     owner,
-    article: undefined as Article | undefined,
+    generated: undefined as { article: Article; model: string } | undefined,
     started: false,
     selecting: false,
     selected: Promise.withResolvers<Selection | null>(),

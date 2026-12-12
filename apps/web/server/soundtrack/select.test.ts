@@ -56,7 +56,9 @@ test("does not make up pp candidates when no licensed set reaches the target", a
 test("uses generated article blocks and rejects outputs outside the Vue block schema", async () => {
   const generated = {
     title: "osu!の練習",
-    blocks: [{ kind: "list", items: ["短い曲から始める"] }],
+    blocks: [
+      { kind: "list", items: Array.from({ length: 10 }, (_, index) => `練習 ${index + 1}`) },
+    ],
   };
   await expect(
     generateArticle("osu!の練習", async () => JSON.stringify(generated)),

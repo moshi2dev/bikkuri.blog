@@ -9,22 +9,21 @@ export function articleEndpoint(id: string) {
   return `/api/auth/osu/soundtrack/articles/${id}`;
 }
 
-function shortText(value: unknown, max: number): value is string {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 function isBlock(value: unknown): value is Block {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   if (value.kind === "heading" || value.kind === "paragraph") {
-    return "text" in value && shortText(value.text, value.kind === "heading" ? 100 : 1200);
+    return "text" in value && isText(value.text);
   }
   return (
     value.kind === "list" &&
     "items" in value &&
     Array.isArray(value.items) &&
     value.items.length > 0 &&
-    value.items.length <= 8 &&
-    value.items.every((item: unknown) => shortText(item, 240))
+    value.items.every(isText)
   );
 }
 
@@ -33,11 +32,10 @@ export function isArticle(value: unknown): value is Article {
     typeof value === "object" &&
     value !== null &&
     "title" in value &&
-    shortText(value.title, 120) &&
+    isText(value.title) &&
     "blocks" in value &&
     Array.isArray(value.blocks) &&
     value.blocks.length > 0 &&
-    value.blocks.length <= 12 &&
     value.blocks.every(isBlock)
   );
 }
