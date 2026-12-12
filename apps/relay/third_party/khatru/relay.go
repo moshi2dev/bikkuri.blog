@@ -17,7 +17,7 @@ import (
 )
 
 func NewRelay() *Relay {
-	ctx := context.Background()
+	ctx, cancel := context.WithCancel(context.Background())
 
 	rl := &Relay{
 		Log: log.New(os.Stderr, "[khatru-relay] ", log.LstdFlags),
@@ -46,7 +46,12 @@ func NewRelay() *Relay {
 	}
 
 	rl.expirationManager = newExpirationManager(rl)
-	go rl.expirationManager.start(ctx)
+	rl.stopExpiration = cancel
+	rl.workers.Add(1)
+	go func() {
+		defer rl.workers.Done()
+		rl.expirationManager.start(ctx)
+	}()
 
 	return rl
 }
@@ -96,9 +101,12 @@ type Relay struct {
 
 	// keep a connection reference to all connected clients for Server.Shutdown
 	// also used for keeping track of who is listening to what
-	clients      map[*WebSocket][]listenerSpec
-	listeners    []listener
-	clientsMutex sync.Mutex
+	clients        map[*WebSocket][]listenerSpec
+	listeners      []listener
+	clientsMutex   sync.Mutex
+	closing        bool
+	workers        sync.WaitGroup
+	stopExpiration context.CancelFunc
 
 	// set this to true to support negentropy
 	Negentropy bool
@@ -142,4 +150,17 @@ func (rl *Relay) getBaseURL(r *http.Request) string {
 		}
 	}
 	return proto + "://" + host
+}
+
+// Close は接続と有効期限の監視を停止し、進行中の処理が終わるまで待つ。
+func (rl *Relay) Close() {
+	rl.clientsMutex.Lock()
+	rl.closing = true
+	rl.stopExpiration()
+	for ws := range rl.clients {
+		ws.cancel()
+		ws.conn.Close()
+	}
+	rl.clientsMutex.Unlock()
+	rl.workers.Wait()
 }

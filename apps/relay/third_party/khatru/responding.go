@@ -47,7 +47,9 @@ func (rl *Relay) handleRequest(ctx context.Context, id string, eose *sync.WaitGr
 			continue
 		}
 
+		rl.workers.Add(1)
 		go func(ch chan *nostr.Event) {
+			defer rl.workers.Done()
 			for event := range ch {
 				for _, ovw := range rl.OverwriteResponseEvent {
 					ovw(ctx, event)

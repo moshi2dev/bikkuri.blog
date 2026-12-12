@@ -81,6 +81,14 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 	ws.Context, ws.cancel = context.WithCancel(context.Background())
 
 	rl.clientsMutex.Lock()
+	if rl.closing {
+		rl.clientsMutex.Unlock()
+		ticker.Stop()
+		ws.cancel()
+		conn.Close()
+		return
+	}
+	rl.workers.Add(2)
 	rl.clients[ws] = make([]listenerSpec, 0, 2)
 	rl.clientsMutex.Unlock()
 
@@ -91,7 +99,7 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 		),
 	)
 
-	kill := func() {
+	kill := sync.OnceFunc(func() {
 		for _, ondisconnect := range rl.OnDisconnect {
 			ondisconnect(ctx)
 		}
@@ -102,9 +110,10 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 		ws.conn.Close()
 
 		rl.removeClientAndListeners(ws)
-	}
+	})
 
 	go func() {
+		defer rl.workers.Done()
 		defer kill()
 
 		ws.conn.SetReadLimit(rl.MaxMessageSize)
@@ -148,8 +157,8 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 			// parse messages sequentially otherwise sonic breaks
 			envelope, err := smp.ParseMessage(message)
 
-			// then delegate to the goroutine
-			go func(message string) {
+			// 同じ接続からの REQ と CLOSE は受信順に処理する。
+			func(message string) {
 				if err != nil {
 					if err == nostr.UnknownLabel && rl.Negentropy {
 						envelope = nip77.ParseNegMessage(message)
@@ -317,11 +326,8 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 						}
 					}
 
-					go func() {
-						// when all events have been loaded from databases and dispatched we can fire the EOSE message
-						eose.Wait()
-						ws.WriteJSON(nostr.EOSEEnvelope(env.SubscriptionID))
-					}()
+					eose.Wait()
+					ws.WriteJSON(nostr.EOSEEnvelope(env.SubscriptionID))
 				case *nostr.CloseEnvelope:
 					id := string(*env)
 					rl.removeListenerId(ws, id)
@@ -414,6 +420,7 @@ func (rl *Relay) HandleWebsocket(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	go func() {
+		defer rl.workers.Done()
 		defer kill()
 
 		for {

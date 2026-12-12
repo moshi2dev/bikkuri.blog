@@ -28,6 +28,7 @@ func TestPersistence(t *testing.T) {
 		}
 		t.Cleanup(db.Close)
 		relay := newRelay(db)
+		t.Cleanup(relay.Close)
 		server := httptest.NewServer(relay)
 		t.Cleanup(server.Close)
 		client, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
@@ -172,6 +173,7 @@ func TestPersistence(t *testing.T) {
 
 func TestConcurrentSubscriptions(t *testing.T) {
 	relay := khatru.NewRelay()
+	defer relay.Close()
 	server := httptest.NewServer(relay)
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -201,5 +203,52 @@ func TestConcurrentSubscriptions(t *testing.T) {
 		if err := wsjson.Write(ctx, client, []any{"CLOSE", id}); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestCloseWaitsForStorage(t *testing.T) {
+	relay := khatru.NewRelay()
+	entered, release := make(chan struct{}), make(chan struct{})
+	relay.StoreEvent = append(relay.StoreEvent, func(context.Context, *nostr.Event) error {
+		close(entered)
+		<-release
+		return nil
+	})
+	server := httptest.NewServer(relay)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	client, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseNow()
+	event := nostr.Event{Kind: 1, CreatedAt: nostr.Now()}
+	if err := event.Sign(nostr.GeneratePrivateKey()); err != nil {
+		t.Fatal(err)
+	}
+	if err := wsjson.Write(ctx, client, []any{"EVENT", event}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	done := make(chan struct{})
+	go func() { relay.Close(); close(done) }()
+	if _, _, err := client.Read(ctx); err == nil || ctx.Err() != nil {
+		t.Error("expected WebSocket disconnect during shutdown")
+	}
+	select {
+	case <-done:
+		t.Error("closed before storage returned")
+	default:
+	}
+	close(release)
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
 	}
 }
