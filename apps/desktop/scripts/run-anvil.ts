@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { isContainerEngine } from "./compose.ts";
+import { resolveContainerEngine } from "./compose.ts";
 
-const engine = process.env.CONTAINER_ENGINE;
-if (!isContainerEngine(engine)) {
+const engine = resolveContainerEngine(process.env.CONTAINER_ENGINE);
+if (!engine) {
   console.error("CONTAINER_ENGINE に docker または podman を指定してください。");
   process.exit(1);
 }

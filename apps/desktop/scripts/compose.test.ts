@@ -1,10 +1,14 @@
 import { expect, test } from "vite-plus/test";
-import { isContainerEngine } from "./compose";
+import { resolveContainerEngine } from "./compose";
 
-test.each(["docker", "podman"])("uses the explicitly selected engine %s", (engine) => {
-  expect(isContainerEngine(engine)).toBe(true);
+test("defaults to Docker when CONTAINER_ENGINE is unset", () => {
+  expect(resolveContainerEngine(undefined)).toBe("docker");
 });
 
-test.each([undefined, "", "unknown"])("rejects a missing or invalid engine (%s)", (engine) => {
-  expect(isContainerEngine(engine)).toBe(false);
+test.each(["docker", "podman"])("uses the explicitly selected engine %s", (engine) => {
+  expect(resolveContainerEngine(engine)).toBe(engine);
+});
+
+test.each(["", "unknown"])("rejects an invalid engine (%s)", (engine) => {
+  expect(resolveContainerEngine(engine)).toBeUndefined();
 });
