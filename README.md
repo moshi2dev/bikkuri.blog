@@ -27,3 +27,9 @@ vp run -r build
 ```bash
 vp run dev
 ```
+
+## osu! ログイン
+
+osu! の OAuth アプリに `http://localhost:5174/api/auth/osu/callback` を登録します。
+`apps/web/.env.example` を `apps/web/.env.local` にコピーして Client ID と Client Secret を設定します。
+`vp -C apps/web dev --port 5174` で起動し、`http://localhost:5174/` を開きます。

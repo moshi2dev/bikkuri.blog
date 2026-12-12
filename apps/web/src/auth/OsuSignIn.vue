@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+import { isOsuProfile, type OsuProfile } from "./osu-profile";
+
+const profile = ref<OsuProfile | null>(null);
+const pending = ref(true);
+const error = ref("");
+const endpoint = "/api/auth/osu";
+
+onMounted(async () => {
+  const url = new URL(window.location.href);
+  const result = url.searchParams.get("osu");
+  if (result) {
+    error.value =
+      result === "denied" ? "osu!での認可をキャンセルしました。" : "osu!の認証に失敗しました。";
+    url.searchParams.delete("osu");
+    window.history.replaceState(window.history.state, "", url);
+  }
+  try {
+    const response = await fetch(`${endpoint}/session`);
+    if (!response.ok) throw new Error();
+    const data: unknown = await response.json();
+    if (typeof data !== "object" || data === null || !("profile" in data)) throw new Error();
+    if (isOsuProfile(data.profile)) profile.value = data.profile;
+  } catch {
+    error.value = "osu!のログイン状態を取得できませんでした。";
+  } finally {
+    pending.value = false;
+  }
+});
+
+async function signIn() {
+  pending.value = true;
+  error.value = "";
+  try {
+    const response = await fetch(`${endpoint}/sign-in`, { method: "POST" });
+    if (response.status === 503) {
+      error.value = "osu!のOAuthアプリが設定されていません。";
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const data: unknown = await response.json();
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("authorizationUrl" in data) ||
+      typeof data.authorizationUrl !== "string"
+    ) {
+      throw new Error();
+    }
+    window.location.assign(data.authorizationUrl);
+  } catch {
+    error.value = "osu!のログインを開始できませんでした。";
+  } finally {
+    pending.value = false;
+  }
+}
+
+async function signOut() {
+  pending.value = true;
+  error.value = "";
+  try {
+    const response = await fetch(`${endpoint}/sign-out`, { method: "POST" });
+    if (!response.ok) throw new Error();
+    profile.value = null;
+  } catch {
+    error.value = "osu!からサインアウトできませんでした。";
+  } finally {
+    pending.value = false;
+  }
+}
+</script>
+
+<template>
+  <section aria-label="osu!アカウント">
+    <template v-if="profile">
+      <a :href="`https://osu.ppy.sh/users/${profile.id}`">{{ profile.username }}</a>
+      <button type="button" :disabled="pending" @click="signOut">osu!からサインアウト</button>
+    </template>
+    <button v-else type="button" :disabled="pending" @click="signIn">Sign in with osu!</button>
+    <p v-if="error" role="alert">{{ error }}</p>
+  </section>
+</template>

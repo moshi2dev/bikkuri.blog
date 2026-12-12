@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import OsuSignIn from "../auth/OsuSignIn.vue";
 
 type Session = {
   connected: boolean;
@@ -168,7 +169,7 @@ onMounted(async () => {
     <section>
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
       <button v-if="!session.connected" type="button" :disabled="signingOut" @click="signIn">
-        サインイン
+        Sign in with ChatGPT
       </button>
       <template v-else>
         <button v-if="!session.canRunPrompts" type="button" :disabled="signingOut" @click="signIn">
@@ -180,6 +181,7 @@ onMounted(async () => {
       </template>
       <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
     </section>
+    <OsuSignIn />
 
     <section>
       <p v-if="session.connected && !session.canRunPrompts">
