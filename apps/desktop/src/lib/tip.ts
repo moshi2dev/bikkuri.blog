@@ -1,4 +1,32 @@
-import { erc20Abi, parseEventLogs, type Address, type TransactionReceipt } from "viem";
+import {
+  erc20Abi,
+  isAddress,
+  parseEventLogs,
+  zeroAddress,
+  type Address,
+  type TransactionReceipt,
+} from "viem";
+import * as v from "valibot";
+
+const tipAddress = v.custom<Address>(
+  (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
+);
+
+export const tipSettings = v.object({
+  recipient: tipAddress,
+  token: tipAddress,
+  amount: v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/)),
+});
+
+export function tipAmount(amount: string, decimals: number) {
+  return v.safeParse(
+    v.pipe(
+      v.string(),
+      v.check((value) => (value.split(".")[1]?.length ?? 0) <= decimals),
+    ),
+    amount,
+  ).success;
+}
 
 export function hasTipTransfer(
   receipt: TransactionReceipt,

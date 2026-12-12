@@ -13,6 +13,7 @@
     "@tauri-apps/plugin-deep-link": "^2.4.0",
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@walletconnect/ethereum-provider": "catalog:",
+    "valibot": "catalog:",
     "viem": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"

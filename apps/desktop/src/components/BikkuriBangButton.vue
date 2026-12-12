@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue";
-import {
-  createPublicClient,
-  createWalletClient,
-  custom,
-  erc20Abi,
-  http,
-  isAddress,
-  parseUnits,
-  zeroAddress,
-} from "viem";
+import { createPublicClient, createWalletClient, custom, erc20Abi, http, parseUnits } from "viem";
 import { anvil, polygon } from "viem/chains";
 import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
-import { hasTipTransfer, tipRequestError } from "../lib/tip";
+import { hasTipTransfer, tipAmount, tipRequestError, tipSettings } from "../lib/tip";
+import * as v from "valibot";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 const local = import.meta.env.DEV && import.meta.env.VITE_TIP_NETWORK === "anvil";
@@ -87,28 +79,22 @@ async function sendTip() {
   message.value = "";
   transaction.value = "";
   try {
-    if (
-      !isAddress(recipient ?? "") ||
-      recipient === zeroAddress ||
-      !isAddress(token ?? "") ||
-      token === zeroAddress ||
-      !amount ||
-      !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount)
-    ) {
+    const settings = v.safeParse(tipSettings, { recipient, token, amount });
+    if (!settings.success) {
       throw new Error("投げ銭の設定を確認してください。");
     }
+    const { recipient: recipientAddress, token: tokenAddress } = settings.output;
     const client = createPublicClient({ chain, transport: http() });
     const [account] = await wallet.getAddresses();
     if (!account) throw new Error("ウォレットのアカウントを選択してください。");
     if ((await wallet.getChainId()) !== chain.id)
       throw new Error(`${chain.name} に切り替えてください。`);
     const decimals = await client.readContract({
-      address: token,
+      address: tokenAddress,
       abi: erc20Abi,
       functionName: "decimals",
     });
-    if ((amount.split(".")[1]?.length ?? 0) > decimals)
-      throw new Error("金額の小数桁数が多すぎます。");
+    if (!tipAmount(amount, decimals)) throw new Error("金額の小数桁数が多すぎます。");
     const value = parseUnits(amount, decimals);
     if (value <= 0n) throw new Error("金額は 0 より大きくしてください。");
     message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
@@ -116,10 +102,10 @@ async function sendTip() {
     try {
       hash = await wallet.writeContract({
         account,
-        address: token,
+        address: tokenAddress,
         abi: erc20Abi,
         functionName: "transfer",
-        args: [recipient, value],
+        args: [recipientAddress, value],
       });
     } catch (error) {
       if (local) throw error;
@@ -136,7 +122,7 @@ async function sendTip() {
       message.value = "送金に失敗しました。";
       return;
     }
-    const transferred = hasTipTransfer(receipt, token, account, recipient, value);
+    const transferred = hasTipTransfer(receipt, tokenAddress, account, recipientAddress, value);
     message.value = transferred
       ? "びっくりバンを送金しました。"
       : "送金を確認できませんでした。トランザクションを確認してください。";
