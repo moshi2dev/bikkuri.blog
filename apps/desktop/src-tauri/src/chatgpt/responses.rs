@@ -3,13 +3,15 @@ use std::time::Duration;
 use async_openai::{
     config::OpenAIConfig,
     types::responses::{
-        Annotation, CreateResponse, EasyInputContent, EasyInputMessage, InputItem, InputParam,
-        ResponseStreamEvent, Role as ApiRole, Tool, WebSearchTool,
+        CreateResponse, EasyInputContent, EasyInputMessage, InputItem, InputParam, Role as ApiRole,
+        Tool, WebSearchTool,
     },
+    types::stream::StreamResponse,
     Client,
 };
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use url::Url;
 
 use super::{
@@ -92,6 +94,24 @@ pub async fn run_prompt(
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
+    let request = create_response_request(model, messages, web_search);
+    let client = client(credential.access_token, Duration::from_secs(120))?;
+    let events = client
+        .responses()
+        // ChatGPT can send event types newer than the SDK's generated enum.
+        // Keep the SDK's HTTP/SSE transport, but decode events as JSON values
+        // so an unfamiliar event does not discard the entire response.
+        .create_stream_byot(request)
+        .await
+        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
+    read_response_stream(events).await
+}
+
+fn create_response_request(
+    model: String,
+    messages: Vec<ChatMessage>,
+    web_search: bool,
+) -> CreateResponse {
     let input = messages
         .into_iter()
         .map(|message| {
@@ -105,37 +125,37 @@ pub async fn run_prompt(
             })
         })
         .collect();
-    let request = CreateResponse {
+
+    CreateResponse {
         model: Some(model),
         input: InputParam::Items(input),
         store: Some(false),
         stream: Some(true),
         tools: web_search.then(|| vec![Tool::WebSearch(WebSearchTool::default())]),
         ..Default::default()
-    };
-    let client = client(credential.access_token, Duration::from_secs(120))?;
-    let events = client
-        .responses()
-        .create_stream(request)
-        .await
-        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
-    read_response_stream(events).await
+    }
 }
 
 fn client(access_token: String, timeout: Duration) -> Result<Client<OpenAIConfig>, String> {
+    client_with_api_base(access_token, timeout, RESOURCE)
+}
+
+fn client_with_api_base(
+    access_token: String,
+    timeout: Duration,
+    api_base: &str,
+) -> Result<Client<OpenAIConfig>, String> {
     let http_client = reqwest_13::Client::builder()
         .timeout(timeout)
         .build()
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
     let config = OpenAIConfig::new()
         .with_api_key(access_token)
-        .with_api_base(RESOURCE);
+        .with_api_base(api_base);
     Ok(Client::with_config(config).with_http_client(http_client))
 }
 
-async fn read_response_stream(
-    mut events: async_openai::types::responses::ResponseStream,
-) -> Result<ChatResponse, String> {
+async fn read_response_stream(mut events: StreamResponse<Value>) -> Result<ChatResponse, String> {
     let mut text = String::new();
     let mut citations = Vec::new();
     let mut completed = false;
@@ -150,24 +170,26 @@ async fn read_response_stream(
 }
 
 fn process_event(
-    event: &ResponseStreamEvent,
+    event: &Value,
     text: &mut String,
     citations: &mut Vec<Citation>,
     completed: &mut bool,
 ) -> Result<(), String> {
-    match event {
-        ResponseStreamEvent::ResponseOutputTextDelta(event) => text.push_str(&event.delta),
-        ResponseStreamEvent::ResponseOutputTextAnnotationAdded(event) => {
-            if let Some(annotation) = &event.annotation {
+    match event.get("type").and_then(Value::as_str) {
+        Some("response.output_text.delta") => {
+            if let Some(delta) = event.get("delta").and_then(Value::as_str) {
+                text.push_str(delta);
+            }
+        }
+        Some("response.output_text.annotation.added") => {
+            if let Some(annotation) = event.get("annotation") {
                 if let Some(citation) = parse_citation(annotation) {
                     citations.push(citation);
                 }
             }
         }
-        ResponseStreamEvent::ResponseCompleted(_) => *completed = true,
-        ResponseStreamEvent::ResponseFailed(_)
-        | ResponseStreamEvent::ResponseIncomplete(_)
-        | ResponseStreamEvent::ResponseError(_) => {
+        Some("response.completed") => *completed = true,
+        Some("response.failed" | "response.incomplete" | "error") => {
             return Err(ERROR_RESPONSE_FAILED.to_owned());
         }
         _ => {}
@@ -175,12 +197,11 @@ fn process_event(
     Ok(())
 }
 
-fn parse_citation(annotation: &Annotation) -> Option<Citation> {
-    if !matches!(annotation, Annotation::UrlCitation(_)) {
+fn parse_citation(annotation: &Value) -> Option<Citation> {
+    if annotation.get("type")?.as_str()? != "url_citation" {
         return None;
     }
-    let citation: UrlCitation =
-        serde_json::from_value(serde_json::to_value(annotation).ok()?).ok()?;
+    let citation: UrlCitation = serde_json::from_value(annotation.clone()).ok()?;
     let url = Url::parse(&citation.url).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
         return None;
@@ -195,20 +216,24 @@ fn parse_citation(annotation: &Annotation) -> Option<Citation> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_citation, process_event, ChatResponse, Citation};
-    use async_openai::types::responses::{Annotation, ResponseStreamEvent};
+    use super::{
+        client_with_api_base, create_response_request, parse_citation, process_event,
+        read_response_stream, ChatResponse, Citation,
+    };
+    use crate::chatgpt::validation::{ChatMessage, Role};
     use serde_json::json;
+    use std::{net::TcpListener, sync::mpsc, thread, time::Duration};
+    use tiny_http::{Header, Response, Server};
 
     #[test]
     fn accepts_http_url_citations() {
-        let annotation: Annotation = serde_json::from_value(json!({
+        let annotation = json!({
             "type": "url_citation",
             "start_index": 1,
             "end_index": 4,
             "url": "https://example.com",
             "title": "Example"
-        }))
-        .unwrap();
+        });
         assert_eq!(
             parse_citation(&annotation),
             Some(Citation {
@@ -222,14 +247,13 @@ mod tests {
 
     #[test]
     fn rejects_non_http_citations() {
-        let annotation: Annotation = serde_json::from_value(json!({
+        let annotation = json!({
             "type": "url_citation",
             "start_index": 0,
             "end_index": 3,
             "url": "javascript:alert(1)",
             "title": "Unsafe"
-        }))
-        .unwrap();
+        });
         assert_eq!(parse_citation(&annotation), None);
     }
 
@@ -250,32 +274,155 @@ mod tests {
     }
 
     #[test]
-    fn collects_text_from_typed_response_events() {
-        let event: ResponseStreamEvent = serde_json::from_value(json!({
-            "type": "response.output_text.delta",
-            "sequence_number": 0,
-            "item_id": "item_1",
-            "output_index": 0,
-            "content_index": 0,
-            "delta": "Hello"
-        }))
-        .unwrap();
+    fn collects_text_from_response_events_and_ignores_unknown_types() {
         let mut text = String::new();
-        process_event(&event, &mut text, &mut Vec::new(), &mut false).unwrap();
+        let mut citations = Vec::new();
+        let mut completed = false;
+        process_event(
+            &json!({
+            "type": "response.output_text.delta",
+            "delta": "Hello"
+            }),
+            &mut text,
+            &mut citations,
+            &mut completed,
+        )
+        .unwrap();
+        process_event(
+            &json!({"type": "response.new_chatgpt_event", "payload": {"value": 1}}),
+            &mut text,
+            &mut citations,
+            &mut completed,
+        )
+        .unwrap();
+        process_event(
+            &json!({"type": "response.completed"}),
+            &mut text,
+            &mut citations,
+            &mut completed,
+        )
+        .unwrap();
         assert_eq!(text, "Hello");
+        assert!(completed);
     }
 
     #[test]
-    fn rejects_error_response_events() {
-        let event: ResponseStreamEvent = serde_json::from_value(json!({
-            "type": "error",
-            "sequence_number": 0,
-            "message": "failed"
-        }))
-        .unwrap();
-        assert_eq!(
-            process_event(&event, &mut String::new(), &mut Vec::new(), &mut false).unwrap_err(),
-            "RESPONSE_FAILED"
+    fn rejects_failed_and_incomplete_response_events() {
+        for event in [
+            json!({"type": "response.failed"}),
+            json!({"type": "response.incomplete"}),
+            json!({"type": "error"}),
+        ] {
+            assert_eq!(
+                process_event(&event, &mut String::new(), &mut Vec::new(), &mut false).unwrap_err(),
+                "RESPONSE_FAILED"
+            );
+        }
+    }
+
+    #[test]
+    fn serializes_the_expected_responses_api_request() {
+        let request = create_response_request(
+            "gpt-test".to_owned(),
+            vec![ChatMessage {
+                role: Role::User,
+                content: "hello".to_owned(),
+            }],
+            true,
         );
+        let request = serde_json::to_value(request).unwrap();
+
+        assert_eq!(request["model"], "gpt-test");
+        assert_eq!(request["store"], false);
+        assert_eq!(request["stream"], true);
+        assert_eq!(request["input"][0]["role"], "user");
+        assert_eq!(request["input"][0]["content"], "hello");
+        assert_eq!(request["tools"][0]["type"], "web_search");
+    }
+
+    #[test]
+    fn omits_web_search_tool_when_disabled() {
+        let request = create_response_request(
+            "gpt-test".to_owned(),
+            vec![ChatMessage {
+                role: Role::Assistant,
+                content: "previous answer".to_owned(),
+            }],
+            false,
+        );
+        let request = serde_json::to_value(request).unwrap();
+
+        assert_eq!(request["input"][0]["role"], "assistant");
+        assert!(request.get("tools").is_none());
+    }
+
+    #[test]
+    fn sdk_sends_expected_request_and_accepts_unknown_sse_events() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = Server::from_listener(listener, None).unwrap();
+        let (request_sender, request_receiver) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let mut request = server.recv().unwrap();
+            let method = request.method().to_string();
+            let path = request.url().to_owned();
+            let authorization = request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv("Authorization"))
+                .map(|header| header.value.to_string());
+            let mut body = String::new();
+            request.as_reader().read_to_string(&mut body).unwrap();
+            request
+                .respond(
+                    Response::from_string(concat!(
+                        "event: response.experimental_event\n",
+                        "data: {\"type\":\"response.experimental_event\",\"value\":1}\n\n",
+                        "event: response.output_text.delta\n",
+                        "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Hello\"}\n\n",
+                        "event: response.completed\n",
+                        "data: {\"type\":\"response.completed\"}\n\n",
+                        "data: [DONE]\n\n"
+                    ))
+                    .with_header(Header::from_bytes("Content-Type", "text/event-stream").unwrap()),
+                )
+                .unwrap();
+            request_sender
+                .send((method, path, authorization, body))
+                .unwrap();
+        });
+
+        let request = create_response_request(
+            "gpt-test".to_owned(),
+            vec![ChatMessage {
+                role: Role::User,
+                content: "hello".to_owned(),
+            }],
+            false,
+        );
+        let client = client_with_api_base(
+            "test-token".to_owned(),
+            Duration::from_secs(5),
+            &format!("http://{address}/v1"),
+        )
+        .unwrap();
+        let events =
+            tauri::async_runtime::block_on(client.responses().create_stream_byot(request)).unwrap();
+        let response = tauri::async_runtime::block_on(read_response_stream(events)).unwrap();
+        let (method, path, authorization, body) = request_receiver
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap();
+        worker.join().unwrap();
+
+        assert_eq!(response.text, "Hello");
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/v1/responses");
+        assert_eq!(authorization.as_deref(), Some("Bearer test-token"));
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(body["model"], "gpt-test");
+        assert_eq!(body["input"][0]["role"], "user");
+        assert_eq!(body["input"][0]["content"], "hello");
+        assert_eq!(body["store"], false);
+        assert_eq!(body["stream"], true);
     }
 }
