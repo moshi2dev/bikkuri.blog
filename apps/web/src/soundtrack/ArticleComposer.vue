@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, useTemplateRef } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { loadChatGptModels, type ChatGptModel } from "../auth/chatgpt-models";
 import { articleEndpoint, type Article } from "./article";
 import { readArticleEvents } from "./article-events";
@@ -16,6 +16,14 @@ const selecting = ref(false);
 const error = ref("");
 const signIn = ref("");
 const player = useTemplateRef("player");
+let active: AbortController | undefined;
+
+function cancel() {
+  active?.abort();
+  player.value?.stop();
+}
+
+onBeforeUnmount(cancel);
 
 async function refreshModels() {
   loadingModels.value = true;
@@ -41,12 +49,15 @@ async function generate() {
   error.value = "";
   signIn.value = "";
   const id = crypto.randomUUID();
+  const controller = new AbortController();
+  active = controller;
   player.value?.prepare(id);
   try {
     const response = await fetch(articleEndpoint(id), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic: topic.value, model: model.value }),
+      signal: controller.signal,
     });
     if (!response.ok) {
       const data: unknown = await response.json();
@@ -66,11 +77,18 @@ async function generate() {
     });
     selecting.value = true;
     await nextTick();
-    await player.value?.select();
+    if (!controller.signal.aborted) await player.value?.select(controller.signal);
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "記事を生成できませんでした。";
+    if (!controller.signal.aborted) {
+      error.value = cause instanceof Error ? cause.message : "記事を生成できませんでした。";
+    }
   } finally {
-    if (!selecting.value) player.value?.stop();
+    if (!selecting.value || controller.signal.aborted) player.value?.stop();
+    if (controller.signal.aborted) {
+      selecting.value = false;
+      error.value = "生成を中止しました。表示済みの記事はそのままです。";
+    }
+    active = undefined;
     pending.value = false;
   }
 }
@@ -94,6 +112,7 @@ async function generate() {
       <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
         {{ pending ? (selecting ? "選曲中…" : "生成中…") : "ChatGPTで生成" }}
       </button>
+      <button v-if="pending" type="button" @click="cancel">生成中止</button>
     </form>
     <p v-if="modelError" role="alert">{{ modelError }}</p>
     <p v-if="signIn" role="alert">{{ signIn }}してください。</p>

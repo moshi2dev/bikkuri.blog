@@ -8,8 +8,8 @@ import { authPath, readOsuConfig } from "../osu/oauth";
 import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
 import { articleEvents } from "./article-events";
-import { audioResponse } from "./audio";
 import { askChatGpt, generateArticle, InvalidArticleError } from "./generate";
+import { mediaResponse } from "./media-response";
 import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
 import { NoTracksError, selectPlaylist } from "./select";
 
@@ -65,9 +65,13 @@ export function soundtrackDemo(): Plugin {
       const owner = `${credential.subject}\0${profile.id}`;
 
       const route = url.pathname.slice(apiPath.length + 1);
-      const match = /^articles\/([0-9a-f-]{36})(?:\/(select|audio)(?:\/([1-9]\d*))?)?$/.exec(route);
+      const match =
+        /^articles\/([0-9a-f-]{36})(?:\/(select|audio|timeline|video)(?:\/([1-9]\d*))?(?:\/(\d+))?)?$/.exec(
+          route,
+        );
       if (!match) return json({ error: "not_found" }, 404);
-      const [, id, action, trackId] = match;
+      const [, id, action, trackId, videoId] = match;
+      if (videoId !== undefined && action !== "video") return json({ error: "not_found" }, 404);
 
       if (method === "POST" && action === undefined) {
         const entry = jobFor(id, owner, true);
@@ -127,7 +131,7 @@ export function soundtrackDemo(): Plugin {
           throw error;
         }
       }
-      if (method === "GET" && action === "audio") {
+      if (method === "GET" && (action === "audio" || action === "timeline" || action === "video")) {
         const entry = jobFor(id, owner, true);
         const tracks =
           entry &&
@@ -140,7 +144,14 @@ export function soundtrackDemo(): Plugin {
             ? tracks?.[0]
             : tracks?.find((track) => String(track.id) === trackId);
         if (!selected) return json({ error: "not_selected" }, 404);
-        return audioResponse(await load(selected.id), headers.range);
+        const media = await load(selected.id);
+        if (action === "timeline") return json({ timelines: media.timelines });
+        if (action === "video") {
+          const video = videoId === undefined ? undefined : media.videos[Number(videoId)];
+          if (!video) return json({ error: "no_video" }, 404);
+          return mediaResponse(video, headers.range);
+        }
+        return mediaResponse(media, headers.range);
       }
       return json({ error: "not_found" }, 404);
     } catch (error) {

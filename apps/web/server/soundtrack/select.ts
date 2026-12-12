@@ -7,6 +7,11 @@ function field(value: unknown, key: string): unknown {
   return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 }
 
+export function osuText(value: unknown, key: "title" | "artist") {
+  const unicode = field(value, `${key}_unicode`);
+  return typeof unicode === "string" && unicode.trim() ? unicode : field(value, key);
+}
+
 export async function selectPlaylist(
   article: Article,
   queries: string[],
@@ -37,8 +42,8 @@ export async function selectPlaylist(
         const cover = field(field(value, "covers"), "cover");
         const track = {
           id: field(value, "id"),
-          title: field(value, "title"),
-          artist: field(value, "artist"),
+          title: osuText(value, "title"),
+          artist: osuText(value, "artist"),
           cover: isCover(cover) ? cover : null,
           maxPp: null,
         };

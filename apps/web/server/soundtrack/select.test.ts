@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { generateArticle } from "./generate";
-import { NoTracksError, selectPlaylist } from "./select";
+import { NoTracksError, osuText, selectPlaylist } from "./select";
 
 const config = {
   clientId: "42",
@@ -9,6 +9,13 @@ const config = {
 };
 const article = { title: "osu!で80ppを目指す", blocks: [] };
 const queries = ["first song", "second song"];
+
+test("prefers osu!'s Unicode title and artist when they are present", () => {
+  const set = { title: "Haru", title_unicode: "春", artist: "Kana", artist_unicode: "かな" };
+  expect(osuText(set, "title")).toBe("春");
+  expect(osuText(set, "artist")).toBe("かな");
+  expect(osuText({ ...set, title_unicode: "" }, "title")).toBe("Haru");
+});
 
 const upstream: typeof fetch = async (input, init) => {
   const req = new Request(input, init);

@@ -1,9 +1,6 @@
-import type { downloadAudio } from "./archive";
+import type { MediaAsset } from "./archive";
 
-export function audioResponse(
-  { bytes, contentType }: Awaited<ReturnType<typeof downloadAudio>>,
-  rangeHeader: string | undefined,
-) {
+export function mediaResponse({ bytes, contentType }: MediaAsset, rangeHeader: string | undefined) {
   const length = bytes.length;
   const headers = new Headers({
     "Accept-Ranges": "bytes",

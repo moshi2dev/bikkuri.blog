@@ -12,7 +12,57 @@ test("extracts all bytes of the audio named in General, not the first audio entr
     "map/music/雨.ogg": track,
   });
 
-  expect(extractAudio(archive)).toEqual({ bytes: track, contentType: "audio/ogg" });
+  expect(extractAudio(archive)).toMatchObject({
+    bytes: track,
+    contentType: "audio/ogg",
+    timelines: [{ filename: "map/difficulty.osu", previewMs: 1234 }],
+  });
+});
+
+test("preserves per-difficulty sections and the actual declared video asset", () => {
+  const base = "[General]\nAudioFilename: audio.mp3\n";
+  const video = new Uint8Array([4, 2, 6]);
+  const archive = zipSync({
+    "normal.osu": strToU8(
+      base +
+        `PreviewTime: 5100
+[Metadata]
+Version: Normal
+[Editor]
+Bookmarks: 5000,8000
+[Events]
+Video,-250,"clip with, comma.webm"
+2,7000,7800
+[TimingPoints]
+4000,200,4,1,0,70,1,0
+5000,200,4,1,0,70,1,1
+5500,-100,4,1,0,70,0,9
+6000,-100,4,1,0,70,0,8
+9000,200,4,1,0,70,1,1
+`,
+    ),
+    "hard.osu": strToU8(base + "[Metadata]\nVersion: Hard"),
+    "audio.mp3": new Uint8Array([3, 7, 8]),
+    "clip with, comma.webm": video,
+  });
+
+  expect(extractAudio(archive)).toMatchObject({
+    timelines: [
+      {
+        difficulty: "Normal",
+        previewMs: 5100,
+        bookmarksMs: [5000, 8000],
+        kiai: [
+          { startMs: 5000, endMs: 6000 },
+          { startMs: 9000, endMs: null },
+        ],
+        breaks: [{ startMs: 7000, endMs: 7800 }],
+        video: { filename: "clip with, comma.webm", startMs: -250, asset: 0 },
+      },
+      { difficulty: "Hard", previewMs: null, kiai: [], video: null },
+    ],
+    videos: [{ bytes: video, contentType: "video/webm" }],
+  });
 });
 
 test("does not return unrelated sounds if the beatmap audio is absent", () => {

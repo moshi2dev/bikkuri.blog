@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import type { Track } from "./track";
+import BeatmapVideo from "./BeatmapVideo.vue";
+
+defineProps<{
+  track: Track;
+  playing: boolean;
+  position: number;
+  duration: number;
+  previous: boolean;
+  next: boolean;
+  video: { src: string; offsetMs: number } | null;
+}>();
+const emit = defineEmits<{ toggle: []; previous: []; next: []; seek: [seconds: number] }>();
+
+function seek(event: Event) {
+  if (event.target instanceof HTMLInputElement) emit("seek", event.target.valueAsNumber);
+}
+
+function time(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <section class="player-dock" aria-label="再生プレーヤー">
+      <div class="dock-content">
+        <div class="now">
+          <img v-if="track.cover" :src="track.cover" alt="" width="56" height="40" />
+          <div class="identity">
+            <a :href="`https://osu.ppy.sh/beatmapsets/${track.id}`" :title="track.title">{{
+              track.title
+            }}</a>
+            <span :title="track.artist">{{ track.artist }}</span>
+          </div>
+          <BeatmapVideo
+            v-if="video"
+            :key="video.src"
+            :src="video.src"
+            :offset-ms="video.offsetMs"
+            :position="position"
+            :playing="playing"
+          />
+        </div>
+        <div class="transport">
+          <button type="button" :disabled="!previous" aria-label="前の曲" @click="emit('previous')">
+            ⏮
+          </button>
+          <button
+            class="toggle"
+            type="button"
+            :aria-label="playing ? '一時停止' : '再生'"
+            @click="emit('toggle')"
+          >
+            {{ playing ? "Ⅱ" : "▶" }}
+          </button>
+          <button type="button" :disabled="!next" aria-label="次の曲" @click="emit('next')">
+            ⏭
+          </button>
+          <input
+            type="range"
+            min="0"
+            :max="duration"
+            step="0.1"
+            :value="position"
+            :disabled="!duration"
+            aria-label="再生位置"
+            @input="seek"
+          />
+          <span class="time">{{ time(position) }} / {{ time(duration) }}</span>
+        </div>
+      </div>
+    </section>
+  </Teleport>
+</template>
+
+<style scoped>
+:global(body:has(.player-dock)) {
+  padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+}
+
+.player-dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  padding: 0.6rem max(0.75rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+  border-top: 1px solid #454049;
+  background: #211e24;
+  color: #fff;
+}
+
+.dock-content,
+.now,
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dock-content {
+  max-width: 70rem;
+  margin: auto;
+  gap: 1.25rem;
+}
+
+.now {
+  flex: 2 1 0;
+}
+.now img {
+  flex: none;
+  object-fit: cover;
+}
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+.identity a,
+.identity span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.identity a {
+  color: #fff;
+}
+.identity span,
+.time {
+  color: #d5cbd8;
+  font-size: 0.8rem;
+}
+.transport {
+  flex: 3 1 0;
+}
+.transport button {
+  min-width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.transport .toggle {
+  background: #fff;
+  color: #211e24;
+}
+.transport input {
+  flex: 1;
+  min-width: 2rem;
+  padding: 0;
+  accent-color: #ef90bf;
+}
+.time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 42rem) {
+  .dock-content {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .transport {
+    gap: 0.25rem;
+  }
+}
+</style>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { articleEndpoint } from "./article";
+import FixedPlayer from "./FixedPlayer.vue";
+import { isTimeline, type Timeline } from "./timeline";
 import { isTrack, type Track } from "./track";
+import TrackTimeline from "./TrackTimeline.vue";
 
 const articleId = ref("");
 const playlist = ref<Track[]>([]);
@@ -12,10 +15,54 @@ const playing = ref(false);
 const position = ref(0);
 const duration = ref(0);
 const error = ref("");
+const timelineError = ref("");
+const timelines = ref<Timeline[]>([]);
+const timeline = ref<Timeline>();
 const player = useTemplateRef<HTMLAudioElement>("player");
+const video = computed(() => {
+  const asset = timeline.value?.video;
+  if (!track.value || !asset || asset.asset === null) return null;
+  return {
+    src: `${articleEndpoint(articleId.value)}/video/${track.value.id}/${asset.asset}`,
+    offsetMs: asset.startMs,
+  };
+});
+
+watch([articleId, track], ([id, current], _, onCleanup) => {
+  timelines.value = [];
+  timeline.value = undefined;
+  timelineError.value = "";
+  if (!id || !current) return;
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  void (async () => {
+    try {
+      const response = await fetch(`${articleEndpoint(id)}/timeline/${current.id}`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+      const data: unknown = await response.json();
+      if (
+        typeof data !== "object" ||
+        data === null ||
+        !("timelines" in data) ||
+        !Array.isArray(data.timelines) ||
+        !data.timelines.every(isTimeline)
+      )
+        throw new Error();
+      if (controller.signal.aborted) return;
+      timelines.value = data.timelines;
+      timeline.value = data.timelines[0];
+    } catch {
+      if (!controller.signal.aborted)
+        timelineError.value = "譜面の区間情報を取得できませんでした。";
+    }
+  })();
+});
 
 function stop() {
   articleId.value = "";
+  playlist.value = [];
   player.value?.pause();
   player.value?.removeAttribute("src");
   player.value?.load();
@@ -37,7 +84,6 @@ function play(audio: HTMLAudioElement) {
 function prepare(id: string) {
   stop();
   articleId.value = id;
-  playlist.value = [];
   index.value = 0;
   position.value = 0;
   duration.value = 0;
@@ -48,10 +94,13 @@ function prepare(id: string) {
   play(audio);
 }
 
-async function select() {
+async function select(signal: AbortSignal) {
   pending.value = true;
   try {
-    const response = await fetch(`${articleEndpoint(articleId.value)}/select`, { method: "POST" });
+    const response = await fetch(`${articleEndpoint(articleId.value)}/select`, {
+      method: "POST",
+      signal,
+    });
     if (response.status === 401) {
       error.value = "ChatGPTとosu!のログインを確認してください。";
       return;
@@ -72,9 +121,9 @@ async function select() {
     ) {
       throw new Error();
     }
-    playlist.value = data.tracks;
+    if (!signal.aborted) playlist.value = data.tracks;
   } catch {
-    error.value = "選曲できませんでした。";
+    if (!signal.aborted) error.value = "選曲できませんでした。";
   } finally {
     if (!playlist.value.length) stop();
     pending.value = false;
@@ -110,14 +159,9 @@ function syncTime() {
   duration.value = Number.isFinite(audio.duration) ? audio.duration : 0;
 }
 
-function seek(event: Event) {
-  if (player.value && event.target instanceof HTMLInputElement) {
-    player.value.currentTime = event.target.valueAsNumber;
-  }
-}
-
-function time(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+function seek(seconds: number) {
+  if (player.value && duration.value)
+    player.value.currentTime = Math.max(0, Math.min(seconds, duration.value));
 }
 
 onBeforeUnmount(stop);
@@ -125,41 +169,23 @@ defineExpose({ prepare, select, stop });
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="soundtrack-heading">
+  <section class="playlist" aria-labelledby="soundtrack-heading">
     <h2 id="soundtrack-heading">この記事のプレイリスト</h2>
     <p v-if="pending" role="status">osu!の譜面を検索して選曲中…</p>
     <template v-if="track">
-      <div class="deck">
-        <div class="now">
-          <img v-if="track.cover" :src="track.cover" alt="" width="72" height="48" />
-          <div>
-            <a :href="`https://osu.ppy.sh/beatmapsets/${track.id}`">{{ track.title }}</a>
-            <span>{{ track.artist }}</span>
-          </div>
-        </div>
-        <div class="controls transport">
-          <button type="button" :disabled="index === 0" @click="choose(index - 1)">前の曲</button>
-          <button type="button" @click="toggle">{{ playing ? "一時停止" : "再生" }}</button>
-          <button
-            type="button"
-            :disabled="index + 1 === playlist.length"
-            @click="choose(index + 1)"
-          >
-            次の曲
-          </button>
-          <span class="time">{{ time(position) }} / {{ time(duration) }}</span>
-          <input
-            type="range"
-            aria-label="再生位置"
-            min="0"
-            :max="duration"
-            step="0.1"
-            :value="position"
-            :disabled="!duration"
-            @input="seek"
-          />
-        </div>
-      </div>
+      <FixedPlayer
+        :track="track"
+        :playing="playing"
+        :position="position"
+        :duration="duration"
+        :previous="index > 0"
+        :next="index + 1 < playlist.length"
+        :video="video"
+        @previous="choose(index - 1)"
+        @next="choose(index + 1)"
+        @toggle="toggle"
+        @seek="seek"
+      />
       <ol class="tracks">
         <li v-for="(item, offset) in playlist" :key="item.id">
           <button type="button" :aria-pressed="offset === index" @click="choose(offset)">
@@ -171,6 +197,8 @@ defineExpose({ prepare, select, stop });
           </button>
         </li>
       </ol>
+      <TrackTimeline v-model:selected="timeline" :timelines="timelines" @seek="seek" />
+      <p v-if="timelineError" role="alert">{{ timelineError }}</p>
     </template>
     <audio
       ref="player"
@@ -190,51 +218,23 @@ defineExpose({ prepare, select, stop });
 </template>
 
 <style scoped>
-.deck {
-  padding: 0.9rem;
-  border-radius: 1rem;
-  background: #211c2b;
-  color: #fff;
+.playlist {
+  margin-block: 2rem 1rem;
 }
-.deck a {
-  color: #ffd4ed;
-}
-.now {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-.now span,
 .tracks small {
   display: block;
 }
-.now img,
 .tracks img {
   flex: none;
   object-fit: cover;
   border-radius: 0.4rem;
 }
-.transport {
-  gap: 0.4rem;
-}
-.transport button {
-  color: var(--ink);
-}
-.transport input {
-  flex: 1 1 8rem;
-  min-width: 0;
-  accent-color: #ed86bc;
-  padding-inline: 0;
-}
-.time,
 .pp {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .tracks {
   display: grid;
-  gap: 0.35rem;
   padding: 0;
   list-style: none;
 }
@@ -243,12 +243,15 @@ defineExpose({ prepare, select, stop });
   width: 100%;
   align-items: center;
   gap: 0.65rem;
-  border-radius: 0.65rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   text-align: start;
 }
 .tracks button[aria-pressed="true"] {
-  border-color: #aa3975;
-  background: #fff1f8;
+  box-shadow: inset 3px 0 #aa3975;
+  background: #f6e8f1;
 }
 .tracks .pp {
   margin-inline-start: auto;
