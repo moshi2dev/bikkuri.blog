@@ -10,6 +10,8 @@ Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシス
 vp run dev
 ```
 
+実資金を使わずにびっくりバンを試すには、[Anvil で送金を検証する](apps/desktop/README.md#anvil-で送金を検証する) を参照してください。
+
 アプリをビルドします。
 
 ```bash
