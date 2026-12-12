@@ -27,3 +27,15 @@ vp run -r build
 ```bash
 vp run dev
 ```
+
+## リレーのローカル起動
+
+Gleam と Erlang/OTP をインストールしてから、リポジトリのルートで実行します。
+
+```bash
+cd apps/relay
+gleam run
+```
+
+WebSocket クライアントで `ws://127.0.0.1:8080/` に接続できます。
+現在は接続を受け付け、受信したメッセージを読み捨てます。
