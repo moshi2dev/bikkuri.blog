@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@bikkuri/chatgpt": "workspace:*"
+    "@bikkuri/chatgpt": "workspace:*",
+    "fflate": "catalog:"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

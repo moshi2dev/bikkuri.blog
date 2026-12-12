@@ -225,6 +225,9 @@ catalogs:
     '@yao-pkg/pkg':
       specifier: ^6.26.3
       version: 6.26.3
+    fflate:
+      specifier: 0.8.4
+      version: 0.8.4
     vite:
       specifier: npm:@voidzero-dev/vite-plus-core@8.4.2000
       version: 8.4.2000
@@ -322,6 +325,9 @@ importers:
       '@bikkuri/chatgpt':
         specifier: workspace:*
         version: link:../../packages/chatgpt
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.4
     devDependencies:
       typescript:
         specifier: ^7.0.2
