@@ -9,6 +9,8 @@
     "preview": "vp preview"
   },
   "dependencies": {
+    "@napi-rs/keyring": "catalog:",
+    "jose": "^6.1.0",
     "vue": "catalog:",
     "vue-router": "catalog:"
   },
