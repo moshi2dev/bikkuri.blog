@@ -9,6 +9,15 @@
     <main>
       <h1>びっくりバン</h1>
       <p id="details"></p>
+      <button id="open-qr" type="button">スマートフォンで送金</button>
+      <dialog id="qr-dialog">
+        <h2>スマートフォンで送金</h2>
+        <p id="qr-details"></p>
+        <p>対応ウォレットで QR コードを読み取り、送金内容を確認してください。</p>
+        <img src="./qr.svg" alt="Polygon の JPYC 送金用 QR コード" width="320" height="320" />
+        <p>QR コードの送金完了はこの画面では確認できません。</p>
+        <button id="close-qr" type="button">閉じる</button>
+      </dialog>
       <label for="wallet">ウォレット</label>
       <select id="wallet">
         <option value="">ウォレットを選択してください</option>

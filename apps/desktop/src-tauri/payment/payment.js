@@ -10,6 +10,9 @@
   const status = document.querySelector("#status");
   const transaction = document.querySelector("#transaction");
   const wallets = new Map();
+  const dialog = document.querySelector("#qr-dialog");
+  document.querySelector("#open-qr").addEventListener("click", () => dialog.showModal());
+  document.querySelector("#close-qr").addEventListener("click", () => dialog.close());
   const validAddress = (value) => /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/i.test(value);
   const valid =
     validAddress(recipient) &&
@@ -21,6 +24,7 @@
     return;
   }
   details.textContent = `Polygon で ${amount} JPYC を ${recipient} に送金します。コントラクト: ${token}`;
+  document.querySelector("#qr-details").textContent = details.textContent;
   window.addEventListener("eip6963:announceProvider", (event) => {
     const { info, provider } = event.detail || {};
     if (

@@ -9,7 +9,17 @@ const token = "0x2222222222222222222222222222222222222222";
 
 function setup(amount, request) {
   const elements = Object.fromEntries(
-    ["details", "wallet", "send", "status", "transaction"].map((id) => [
+    [
+      "details",
+      "wallet",
+      "send",
+      "status",
+      "transaction",
+      "qr-dialog",
+      "qr-details",
+      "open-qr",
+      "close-qr",
+    ].map((id) => [
       id,
       {
         textContent: "",
@@ -17,6 +27,12 @@ function setup(amount, request) {
         disabled: true,
         handlers: {},
         children: [],
+        showModal() {
+          this.open = true;
+        },
+        close() {
+          this.open = false;
+        },
         addEventListener(type, fn) {
           this.handlers[type] = fn;
         },
@@ -108,4 +124,13 @@ test("does not send zero or invalid amounts", async () => {
     false,
   );
   assert.equal(elements.status.textContent, "金額が不正です。");
+});
+
+test("opens and closes the QR payment dialog", () => {
+  const elements = setup("10", async () => {});
+  elements["open-qr"].handlers.click();
+  assert.equal(elements["qr-dialog"].open, true);
+  assert.match(elements["qr-details"].textContent, /10 JPYC/);
+  elements["close-qr"].handlers.click();
+  assert.equal(elements["qr-dialog"].open, false);
 });
