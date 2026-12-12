@@ -8,6 +8,10 @@ export const router = createRouter({
       component: () => import("../views/HomeView.vue"),
     },
     {
+      path: "/soundtrack",
+      component: () => import("../views/SoundtrackView.vue"),
+    },
+    {
       path: "/:pathMatch(.*)*",
       component: () => import("../views/NotFoundView.vue"),
     },

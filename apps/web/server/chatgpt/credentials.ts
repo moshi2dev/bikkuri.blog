@@ -112,9 +112,13 @@ export async function revokeCredential(credential: Credential): Promise<boolean>
   return false;
 }
 
+export class ChatGptPromptAccessError extends Error {}
+
 function ensurePromptAccess(credential: Credential | null): asserts credential is Credential {
   if (!credential || !credential.scopes.includes("chatgpt.tokens.use.direct")) {
-    throw new Error("ChatGPT plan usage is not enabled. Connect ChatGPT and grant plan usage.");
+    throw new ChatGptPromptAccessError(
+      "ChatGPT plan usage is not enabled. Connect ChatGPT and grant plan usage.",
+    );
   }
 }
 

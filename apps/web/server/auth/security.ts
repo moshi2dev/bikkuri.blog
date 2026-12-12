@@ -9,6 +9,10 @@ export function pkceChallenge(verifier: string) {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
+export function localOrigin(host: string | undefined, port: number) {
+  if (host === `127.0.0.1:${port}` || host === `localhost:${port}`) return `http://${host}`;
+}
+
 export function matchesOrigin(
   { host, origin }: Pick<IncomingHttpHeaders, "host" | "origin">,
   method: string | undefined,

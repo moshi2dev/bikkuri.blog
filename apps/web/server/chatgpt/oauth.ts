@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { pkceChallenge, randomToken } from "../auth/security";
+import { localOrigin, pkceChallenge, randomToken } from "../auth/security";
 import { readRegistration, writeCredential, writeRegistration, getHostId } from "./credentials";
 import { redirectHome } from "./http";
 import { exchangeToken, issuer, resource, scopes, verifyIdentityToken } from "./token";
-import { localOrigin } from "./validation";
 
 type PendingAuthorization = {
   clientId: string;

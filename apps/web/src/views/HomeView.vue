@@ -182,6 +182,7 @@ onMounted(async () => {
       <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
     </section>
     <OsuSignIn />
+    <RouterLink to="/soundtrack">記事の選曲デモ</RouterLink>
 
     <section>
       <p v-if="session.connected && !session.canRunPrompts">

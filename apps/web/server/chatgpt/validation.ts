@@ -1,13 +1,9 @@
-import { matchesOrigin } from "../auth/security";
+import { localOrigin, matchesOrigin } from "../auth/security";
 
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
 };
-
-export function localOrigin(host: string | undefined, port: number) {
-  if (host === `127.0.0.1:${port}` || host === `localhost:${port}`) return `http://${host}`;
-}
 
 export function isAllowedOrigin(
   hostHeader: string | undefined,
