@@ -22,6 +22,7 @@ const error = ref("");
 const signIn = ref("");
 const player = useTemplateRef("player");
 let active: AbortController | undefined;
+let initializedModel = false;
 
 function cancel() {
   active?.abort();
@@ -35,7 +36,12 @@ async function refreshModels() {
   modelError.value = "";
   try {
     models.value = await loadChatGptModels();
-    if (!models.value.some(({ slug }) => slug === model.value)) model.value = "";
+    if (!initializedModel && models.value.length) {
+      model.value = models.value[0].slug;
+      initializedModel = true;
+    } else if (!models.value.some(({ slug }) => slug === model.value)) {
+      model.value = "";
+    }
     if (!models.value.length) modelError.value = "利用できるChatGPTモデルがありません。";
   } catch (cause) {
     modelError.value = cause instanceof Error ? cause.message : "モデルを取得できませんでした。";
@@ -176,10 +182,6 @@ h1 {
   field-sizing: content;
   border: 0;
   background: transparent;
-}
-
-.composer > textarea:focus {
-  outline: none;
 }
 
 .actions {

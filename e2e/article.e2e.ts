@@ -22,13 +22,21 @@ async function openComposer(page: Page) {
     page.route("**/api/auth/osu/session", (route) =>
       route.fulfill({ json: { profile: { id: 1, username: "テスト利用者" }, available: true } }),
     ),
+    page.route("**/api/chatgpt/avatar", (route) => route.fulfill({ json: { url: null } })),
+    page.route("**/api/auth/osu/avatar", (route) =>
+      route.fulfill({ json: { url: "https://a.ppy.sh/1" } }),
+    ),
+    page.route("https://a.ppy.sh/1", (route) =>
+      route.fulfill({ path: "apps/web/src/auth/assets/osu.png", contentType: "image/png" }),
+    ),
   ]);
   await page.goto("/");
   await page.getByRole("heading", { name: "記事を生成" }).waitFor();
+  await expect(page.getByRole("button", { name: "GPT-6.3-Astra" })).toBeVisible();
 }
 
 async function chooseMini(page: Page) {
-  await page.getByRole("button", { name: "モデルを選択" }).click();
+  await page.getByRole("button", { name: "GPT-6.3-Astra" }).click();
   const search = page.getByRole("combobox", { name: "モデルを検索" });
   await search.fill("mini");
   await expect(page.getByRole("option")).toHaveCount(1);
@@ -60,6 +68,15 @@ function sampleAudio() {
 test("generates an article with the chosen model and starts its playlist", async ({ page }) => {
   await openComposer(page);
   await chooseMini(page);
+  await page.getByRole("button", { name: "GPT-5.4 mini" }).click();
+  const updated = page.waitForResponse("**/api/chatgpt/models");
+  await page.getByRole("button", { name: "モデル一覧を更新" }).click();
+  await updated;
+  await expect(page.getByRole("option", { name: "GPT-5.4 mini" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.getByRole("button", { name: "閉じる" }).click();
   const tracks = [
     { id: 10, title: "春", artist: "演奏者", maxPp: null, cover: null },
     { id: 11, title: "夏", artist: "演奏者", maxPp: null, cover: null },
@@ -105,7 +122,7 @@ test("the narrow composer has no double ring and the model palette supports tab,
   await expect(topic).toHaveCSS("outline-style", "none");
   await expect(topic).toHaveCSS("border-top-width", "0px");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "GPT-6.3-Astra" })).toBeFocused();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   const bounds = await dialog.boundingBox();
@@ -124,7 +141,11 @@ test("the narrow composer has no double ring and the model palette supports tab,
   );
   await search.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "モデルを選択" })).toBeFocused();
-  await page.getByText("アカウント", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "GPT-6.3-Astra" })).toBeFocused();
+  const account = page.getByText("アカウント", { exact: true });
+  await account.focus();
+  await expect(account).toHaveCSS("outline-style", "none");
+  await account.press("Enter");
   await expect(page.getByRole("button", { name: "osu!からサインアウト" })).toBeVisible();
+  await expect(page.locator('img[src="https://a.ppy.sh/1"]')).toBeVisible();
 });
