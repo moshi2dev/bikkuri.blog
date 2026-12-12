@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { generateArticle } from "./generate";
+import { planMusicQueries, type MusicSearch } from "./search-plan";
 import { NoTracksError, osuText, selectPlaylist } from "./select";
 
 const config = {
@@ -8,7 +9,10 @@ const config = {
   redirectUri: new URL("http://localhost:5174/api/auth/osu/callback"),
 };
 const article = { title: "osu!で80ppを目指す", blocks: [] };
-const queries = ["first song", "second song"];
+const queries: MusicSearch[] = [
+  { kind: "term", query: "first song", reason: "Named in the article" },
+  { kind: "genre", genre: 10, reason: "Matches the energy of the article" },
+];
 
 test("prefers osu!'s Unicode title and artist when they are present", () => {
   const set = { title: "Haru", title_unicode: "春", artist: "Kana", artist_unicode: "かな" };
@@ -34,10 +38,10 @@ const upstream: typeof fetch = async (input, init) => {
   expect(req.headers.get("Authorization")).toBe("Bearer test-token");
   expect(url.pathname).toBe("/api/v2/beatmapsets/search");
   const q = url.searchParams.get("q");
-  expect(queries).toContain(q);
+  expect(q === "first song" || url.searchParams.get("g") === "10").toBe(true);
   const ids = q === "first song" ? [1, 3] : [2];
   return Response.json({
-    beatmapsets: ids.map((id) => ({ id, title: `Song ${id}`, artist: "Artist" })),
+    beatmapsets: ids.map((id) => ({ id, title: `Song ${id}`, artist: "Artist", genre_id: 10 })),
   });
 };
 
@@ -47,6 +51,38 @@ test("uses the LLM playlist order from real search results rather than sorting b
     { id: 2, maxPp: 89.33 },
     { id: 1, maxPp: 133.03 },
   ]);
+});
+
+test("includes verified genre matches even when the topic keyword finds no songs", async () => {
+  const plan = await planMusicQueries({ title: "初対面の人に話しかける", blocks: [] }, async () =>
+    JSON.stringify(queries),
+  );
+  const fetchCandidates: typeof fetch = async (input, init) => {
+    const url = new URL(new Request(input, init).url);
+    if (url.pathname === "/oauth/token") return Response.json({ access_token: "test-token" });
+    if (url.searchParams.has("q")) return Response.json({ beatmapsets: [] });
+    expect(url.searchParams.get("g")).toBe("10");
+    return Response.json({
+      beatmapsets: [
+        { id: 42, title: "first", artist: "Artist", genre_id: 10 },
+        { id: 43, title: "second", artist: "Artist", genre_id: 10 },
+        { id: 44, title: "second", artist: "Artist", genre_id: 10 },
+        { id: 45, title: "not the selected genre", artist: "Artist", genre_id: 5 },
+      ],
+    });
+  };
+  const result = await selectPlaylist(
+    { title: "初対面の人に話しかける", blocks: [] },
+    plan,
+    config,
+    async (prompt) => {
+      const json = JSON.parse(prompt.slice(prompt.indexOf("\n") + 1));
+      expect(json.candidates.map(({ id }: { id: number }) => id)).toEqual([42, 43]);
+      return "[43,42]";
+    },
+    fetchCandidates,
+  );
+  expect(result.map(({ id }) => id)).toEqual([43, 42]);
 });
 
 test("rejects an unverified track without substituting another", async () => {

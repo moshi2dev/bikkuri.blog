@@ -11,7 +11,8 @@ import { articleEvents } from "./article-events";
 import { askChatGpt, generateArticle, InvalidArticleError } from "./generate";
 import { mediaResponse } from "./media-response";
 import { createPlaybackJobs, waitForSelection } from "./playback-jobs";
-import { NoTracksError, planMusicQueries, selectPlaylist } from "./select";
+import { planMusicQueries } from "./search-plan";
+import { NoTracksError, selectPlaylist } from "./select";
 
 const apiPath = `${authPath}/soundtrack`;
 
