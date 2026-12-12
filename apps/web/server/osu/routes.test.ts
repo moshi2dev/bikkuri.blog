@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
+import { ChatGptPromptAccessError } from "../chatgpt/credentials";
 import { authPath } from "./oauth";
 import { createOsuRoutes } from "./routes";
 
@@ -14,6 +15,7 @@ const config = {
   redirectUri: new URL(`${authPath}/callback`, origin),
 };
 const url = (path: string) => new URL(`${authPath}${path}`, origin);
+const signedInToChatGpt = async () => ({ subject: "test-account" });
 
 async function signIn(route: ReturnType<typeof createOsuRoutes>) {
   const start = await route("POST", url("/sign-in"), headers);
@@ -42,7 +44,7 @@ test("uses PKCE to create a session that survives a route restart and can be rev
     expect(upstream.headers.get("authorization")).toBe("Bearer example-token");
     return Response.json({ id: 8, username: "Player" });
   });
-  const route = createOsuRoutes(config, request, path);
+  const route = createOsuRoutes(config, request, path, signedInToChatGpt);
   const { authorization, cookie, callback } = await signIn(route);
 
   const signedIn = await route("GET", callback, { ...headers, cookie });
@@ -67,7 +69,7 @@ test("uses PKCE to create a session that survives a route restart and can be rev
 
 test("does not exchange a code from another browser or a reused state", async () => {
   const request = vi.fn<typeof fetch>(async () => new Response(null, { status: 400 }));
-  const route = createOsuRoutes(config, request);
+  const route = createOsuRoutes(config, request, undefined, signedInToChatGpt);
   const { callback, cookie } = await signIn(route);
   await route("GET", callback, headers);
   expect(request).not.toHaveBeenCalled();
@@ -83,5 +85,14 @@ test("rejects sign-in from another origin before creating a state", async () => 
     origin: "http://localhost:5173",
   });
   expect(response.status).toBe(403);
+  expect(response.headers.getSetCookie()).toEqual([]);
+});
+
+test("does not start osu! OAuth before ChatGPT is authorized", async () => {
+  const route = createOsuRoutes(config, fetch, undefined, async () => {
+    throw new ChatGptPromptAccessError();
+  });
+  const response = await route("POST", url("/sign-in"), headers);
+  expect(response.status).toBe(401);
   expect(response.headers.getSetCookie()).toEqual([]);
 });

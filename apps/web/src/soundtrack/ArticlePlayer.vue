@@ -2,13 +2,13 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import { catalog, licenseUrl } from "./catalog";
 
-const { articleId, usesPp } = defineProps<{ articleId: string; usesPp: boolean }>();
-const endpoint = `/api/soundtrack/${articleId}`;
+const { articleId } = defineProps<{ articleId: string }>();
+const endpoint = `/api/auth/osu/soundtrack/articles/${articleId}`;
 const chosen = ref<{ id: number; maxPp?: number }>();
 const track = computed(() => catalog.find(({ id }) => id === chosen.value?.id));
 const pending = ref(false);
 const error = ref("");
-const needsChatGpt = ref(false);
+const needsSignIn = ref(false);
 const player = useTemplateRef<HTMLAudioElement>("player");
 
 onBeforeUnmount(() => player.value?.pause());
@@ -16,14 +16,14 @@ onBeforeUnmount(() => player.value?.pause());
 async function select() {
   pending.value = true;
   error.value = "";
-  needsChatGpt.value = false;
+  needsSignIn.value = false;
   try {
-    const response = await fetch(endpoint, { method: "POST" });
-    if (response.status === 409) {
-      needsChatGpt.value = true;
+    const response = await fetch(`${endpoint}/select`, { method: "POST" });
+    if (response.status === 401) {
+      needsSignIn.value = true;
       return;
     }
-    if (response.status === 404) {
+    if (response.status === 422) {
       error.value = "目標ppに届く譜面が候補にありません。";
       return;
     }
@@ -53,7 +53,7 @@ async function select() {
   <section class="panel" aria-labelledby="soundtrack-heading">
     <h2 id="soundtrack-heading">この記事の曲</h2>
     <button v-if="!track" class="primary" type="button" :disabled="pending" @click="select">
-      {{ pending ? "選曲中…" : usesPp ? "目標ppで選曲" : "ChatGPTで選曲" }}
+      {{ pending ? "選曲中…" : "ChatGPTで選曲" }}
     </button>
     <template v-else>
       <p>
@@ -72,8 +72,8 @@ async function select() {
         @error="error = '音源を再生できませんでした。'"
       />
     </template>
-    <p v-if="needsChatGpt" role="alert">
-      <RouterLink to="/">ChatGPTにログイン</RouterLink>して、プラン利用を許可してください。
+    <p v-if="needsSignIn" role="alert">
+      <RouterLink to="/">ChatGPTとosu!にログイン</RouterLink>
     </p>
     <p v-if="error" role="alert">{{ error }}</p>
   </section>

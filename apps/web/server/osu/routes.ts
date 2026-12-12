@@ -1,24 +1,13 @@
 import type { IncomingHttpHeaders } from "node:http";
-import { join } from "node:path";
 import { matchesOrigin, randomToken } from "../auth/security";
-import { configDirectory } from "../auth/storage";
 import { matchesTailnet } from "../auth/tailnet";
+import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
 import { authPath, authorizationUrl, getOsuProfile, type OsuConfig } from "./oauth";
-import { createOsuSessions, sessionAge } from "./sessions";
+import { cookieValue, osuSessions, sessionAge, sessionCookie } from "./sessions";
 
 const stateCookie = "bikkuri_osu_state";
-const sessionCookie = "bikkuri_osu_session";
 const stateAge = 10 * 60;
 const maxEntries = 512;
-
-function cookieValue(headers: IncomingHttpHeaders, name: string) {
-  const prefix = `${name}=`;
-  return (headers.cookie ?? "")
-    .split(";")
-    .map((pair) => pair.trim())
-    .find((pair) => pair.startsWith(prefix))
-    ?.slice(prefix.length);
-}
 
 function pendingStates() {
   const entries = new Map<string, { value: string; expires: number }>();
@@ -44,11 +33,11 @@ function pendingStates() {
 export function createOsuRoutes(
   config: OsuConfig | undefined,
   request = fetch,
-  sessionPath = join(configDirectory, "osu-sessions.sqlite"),
+  sessionPath?: string,
+  requireChatGpt: () => Promise<unknown> = getUsableCredential,
 ) {
   const states = pendingStates();
-  const sessions =
-    config && createOsuSessions(sessionPath, `${config.clientId}\0${config.redirectUri.origin}`);
+  const sessions = config && osuSessions(config, sessionPath);
 
   function cookie(name: string, value: string, age: number) {
     const secure = config?.redirectUri.protocol === "https:" ? "; Secure" : "";
@@ -67,8 +56,8 @@ export function createOsuRoutes(
       return new Response(null, { status: 303, headers: responseHeaders });
     };
 
-    const sessionId = cookieValue(headers, sessionCookie) ?? "";
-    const stateId = cookieValue(headers, stateCookie) ?? "";
+    const sessionId = cookieValue(headers, sessionCookie);
+    const stateId = cookieValue(headers, stateCookie);
     const operation = url.pathname.slice(authPath.length);
     if (!config || !sessions)
       return operation === "/session" && method === "GET"
@@ -94,6 +83,14 @@ export function createOsuRoutes(
       return json(200, { profile: null });
     }
     if (operation === "/sign-in" && method === "POST") {
+      if (headers["x-forwarded-proto"] !== undefined) return json(403, { error: "local_only" });
+      try {
+        await requireChatGpt();
+      } catch (error) {
+        if (error instanceof ChatGptPromptAccessError)
+          return json(401, { error: "chatgpt_required" });
+        throw error;
+      }
       states.delete(stateId);
       const state = randomToken();
       const verifier = randomToken();

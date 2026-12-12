@@ -5,7 +5,7 @@ import { soundtrackDemo } from "./server/soundtrack/plugin";
 
 export default defineConfig(
   {
-    plugins: [chatgptLocalApi(), osuLocalApi(), soundtrackDemo()],
+    plugins: [chatgptLocalApi(), soundtrackDemo(), osuLocalApi()],
     server: {
       host: "127.0.0.1",
       strictPort: true,

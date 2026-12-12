@@ -1,4 +1,4 @@
-import type { IncomingHttpHeaders } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
 import type { PreviewServer, ViteDevServer } from "vite-plus";
 
 type Handler = (
@@ -6,6 +6,7 @@ type Handler = (
   url: URL,
   headers: IncomingHttpHeaders,
   port: number,
+  request: IncomingMessage,
 ) => Promise<Response>;
 
 export function registerLocalApi(
@@ -19,7 +20,7 @@ export function registerLocalApi(
     const address = server.httpServer?.address();
     if (!address || typeof address === "string") return next();
 
-    void handler(request.method, url, request.headers, address.port)
+    void handler(request.method, url, request.headers, address.port, request)
       .then(async (result) => {
         const body = Buffer.from(await result.arrayBuffer());
         result.headers.forEach((value, key) => {

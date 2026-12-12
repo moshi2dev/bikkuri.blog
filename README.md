@@ -38,14 +38,13 @@ osu! の認可コードは PKCE と使い捨ての `state` で検証し、ユー
 
 ## 記事の選曲デモ
 
-同じサーバーの `/soundtrack` で記事を切り替えます。
-pp の記事では、osu!standard の MOD なしで目標 pp に届く譜面を、許諾済みの候補から選びます。
-音源は選んだ譜面の `.osz` に同梱されているファイルを再生します。
-それ以外の記事の選曲には ChatGPT のログインとプラン利用の許可が必要です。
+ChatGPT にログインしてプラン利用を許可してから、osu! にログインします。
+`/soundtrack` にテーマを入力すると、ChatGPT が記事のブロックを生成し、Vue が描画します。
+ChatGPT が osu! API で確認した許諾済みの譜面から選曲し、その `.osz` に同梱されたフル音源を再生します。
+pp が主題の記事では、目標 pp に対応する計算値で候補を絞ってから ChatGPT に渡します。
+認証、生成、選曲のいずれかに失敗した場合は代替の記事や音源を表示しません。
 
 ## tailnet でのプレビュー
 
-`BIKKURI_TAILNET_ORIGIN` に Tailscale Serve の HTTPS URL を設定します。
-ビルド後、`vp -C apps/web preview --port 4174` を起動し、`tailscale serve --bg --https=8443 http://127.0.0.1:4174` で tailnet 内だけに公開します。
-tailnet で利用する osu! の認可には、同じ HTTPS URL の `/api/auth/osu/callback` を osu! 側と `OSU_REDIRECT_URI` の両方に登録します。
-端末に保存した ChatGPT 認証情報を使う機能は、引き続き localhost 専用です。
+端末に保存した ChatGPT 認証情報は tailnet に公開しません。
+両方の OAuth が tailnet のブラウザーで完了する構成は未設定です。

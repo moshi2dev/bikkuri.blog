@@ -21,6 +21,7 @@ type Message = {
 };
 
 const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
+const osuConnected = ref(false);
 const local = isLocalBrowser();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
@@ -87,6 +88,7 @@ async function signOut() {
       { method: "POST" },
     );
     session.value = { connected: false, email: null, canRunPrompts: false };
+    osuConnected.value = false;
     models.value = [];
     selectedModel.value = "";
     messages.value = [];
@@ -172,7 +174,9 @@ onMounted(async () => {
   <main class="page home">
     <header class="masthead">
       <span class="wordmark">bikkuri.blog</span>
-      <RouterLink class="pill" to="/soundtrack">選曲デモ</RouterLink>
+      <RouterLink v-if="session.canRunPrompts && osuConnected" class="pill" to="/soundtrack">
+        記事を生成
+      </RouterLink>
     </header>
 
     <div class="workspace" :class="{ 'workspace--chat': session.canRunPrompts }">
@@ -201,9 +205,8 @@ onMounted(async () => {
           </div>
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
         </section>
-        <OsuSignIn />
+        <OsuSignIn v-if="session.canRunPrompts" @session="osuConnected = $event" />
       </section>
-      <RouterLink v-if="!local" class="pill primary" to="/soundtrack">記事を選ぶ</RouterLink>
       <section v-if="session.canRunPrompts" class="panel">
         <div class="controls">
           <label for="model">モデル</label>

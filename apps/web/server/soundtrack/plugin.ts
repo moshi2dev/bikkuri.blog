@@ -1,30 +1,31 @@
 import { loadEnv, type Plugin } from "vite-plus";
-import { demoArticles, performanceTopic } from "../../src/soundtrack/demo";
+import type { Article } from "../../src/soundtrack/article";
 import { registerLocalApi } from "../auth/local-api";
-import { localOrigin, matchesOrigin } from "../auth/security";
-import { matchesTailnet, readTailnetOrigin } from "../auth/tailnet";
-import { ChatGptPromptAccessError } from "../chatgpt/credentials";
+import { localOrigin, matchesOrigin, randomToken } from "../auth/security";
+import { ChatGptPromptAccessError, getUsableCredential } from "../chatgpt/credentials";
+import { readJson } from "../chatgpt/http";
+import { authPath, readOsuConfig } from "../osu/oauth";
+import { cookieValue, osuSessions, sessionCookie } from "../osu/sessions";
 import { downloadAudio } from "./archive";
 import { audioResponse } from "./audio";
+import { askChatGpt, generateArticle } from "./generate";
 import { NoPpTrackError, selectTrack } from "./select";
 
-const apiPath = "/api/soundtrack";
+const apiPath = `${authPath}/soundtrack`;
+
+interface Entry {
+  owner: string;
+  article: Article;
+  selecting: boolean;
+  selection?: Awaited<ReturnType<typeof selectTrack>>;
+}
 
 export function soundtrackDemo(): Plugin {
-  let tailnetOrigin: URL | undefined;
-  const selections = new Map<string, ReturnType<typeof selectTrack>>();
+  let config: ReturnType<typeof readOsuConfig>;
+  let sessions: ReturnType<typeof osuSessions> | undefined;
+  let tailnetPreview = false;
+  const articles = new Map<string, Entry>();
   const audio = new Map<number, ReturnType<typeof downloadAudio>>();
-
-  function select(id: string, article: (typeof demoArticles)[number]) {
-    const pending =
-      selections.get(id) ??
-      selectTrack(article).catch((error: unknown) => {
-        selections.delete(id);
-        throw error;
-      });
-    selections.set(id, pending);
-    return pending;
-  }
 
   function load(id: number) {
     const pending =
@@ -37,49 +38,82 @@ export function soundtrackDemo(): Plugin {
     return pending;
   }
 
-  const register: Parameters<typeof registerLocalApi>[2] = async (method, url, headers, port) => {
-    const origin = localOrigin(headers.host, port);
-    const local = !tailnetOrigin && origin && matchesOrigin(headers, method, new URL(origin));
+  const handler: Parameters<typeof registerLocalApi>[2] = async (
+    method,
+    url,
+    headers,
+    port,
+    request,
+  ) => {
     const json = (data: unknown, status = 200) =>
       Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-    if (!local && !matchesTailnet(headers, method, tailnetOrigin)) {
-      return json({ error: "invalid_origin" }, 403);
+    const origin = localOrigin(headers.host, port);
+    if (
+      tailnetPreview ||
+      headers["x-forwarded-proto"] !== undefined ||
+      !origin ||
+      !matchesOrigin(headers, method, new URL(origin))
+    ) {
+      return json({ error: "local_only" }, 403);
     }
-    const [id, operation, extra] = url.pathname.slice(apiPath.length + 1).split("/");
-    const article = demoArticles.find((item) => item.id === id);
-    if (!article || extra !== undefined) return json({ error: "not_found" }, 404);
-    if (!local && !performanceTopic(article)) return json({ error: "local_only" }, 403);
     try {
-      if (method === "POST" && operation === undefined) return json(await select(id, article));
-      if (method === "GET" && operation === "audio") {
-        const selection = await selections.get(id);
-        if (!selection) return json({ error: "not_selected" }, 404);
-        return audioResponse(await load(selection.id), headers.range);
+      const credential = await getUsableCredential();
+      if (!config || !sessions) return json({ error: "osu_not_configured" }, 503);
+      if (config.redirectUri.origin !== origin) return json({ error: "osu_origin_mismatch" }, 403);
+      const profile = await sessions.read(cookieValue(headers, sessionCookie));
+      if (!profile) return json({ error: "osu_required" }, 401);
+      const owner = `${credential.subject}\0${profile.id}`;
+
+      const route = url.pathname.slice(apiPath.length + 1);
+      if (method === "POST" && route === "articles") {
+        const input = await readJson(request).catch(() => null);
+        const topic = typeof input?.topic === "string" ? input.topic.trim() : "";
+        if (!topic || topic.length > 500) return json({ error: "invalid_topic" }, 400);
+        const article = await generateArticle(topic, askChatGpt);
+        const id = randomToken();
+        if (articles.size >= 256) {
+          const oldest = articles.keys().next();
+          if (!oldest.done) articles.delete(oldest.value);
+        }
+        articles.set(id, { owner, article, selecting: false });
+        return json({ id, article }, 201);
       }
+
+      const match = /^articles\/([A-Za-z0-9_-]{43})\/(select|audio)$/.exec(route);
+      const entry = match && articles.get(match[1]);
+      if (!entry || entry.owner !== owner) return json({ error: "article_not_found" }, 404);
+      if (method === "POST" && match[2] === "select") {
+        if (entry.selecting) return json({ error: "selection_in_progress" }, 409);
+        entry.selecting = true;
+        entry.selection = undefined;
+        try {
+          entry.selection = await selectTrack(entry.article, config, askChatGpt);
+          return json(entry.selection);
+        } finally {
+          entry.selecting = false;
+        }
+      }
+      if (method === "GET" && match[2] === "audio") {
+        if (!entry.selection) return json({ error: "not_selected" }, 404);
+        return audioResponse(await load(entry.selection.id), headers.range);
+      }
+      return json({ error: "not_found" }, 404);
     } catch (error) {
       if (error instanceof ChatGptPromptAccessError)
-        return json({ error: "chatgpt_required" }, 409);
-      if (error instanceof NoPpTrackError) return json({ error: "no_pp_track" }, 404);
+        return json({ error: "chatgpt_required" }, 401);
+      if (error instanceof NoPpTrackError) return json({ error: "no_pp_track" }, 422);
       return json({ error: "soundtrack_failed" }, 502);
     }
-    return json({ error: "not_found" }, 404);
   };
 
   return {
-    name: "bikkuri-soundtrack-demo",
-    config(config, { command, mode }) {
-      if (command !== "serve") return;
-      const env = loadEnv(mode, config.root ?? process.cwd(), "BIKKURI_");
-      tailnetOrigin = readTailnetOrigin(env.BIKKURI_TAILNET_ORIGIN);
-      return {
-        preview: {
-          host: "127.0.0.1",
-          strictPort: true,
-          allowedHosts: tailnetOrigin ? [tailnetOrigin.hostname] : [],
-        },
-      };
+    name: "bikkuri-generative-soundtrack",
+    configResolved({ envDir, mode }) {
+      config = readOsuConfig(loadEnv(mode, envDir, "OSU_"));
+      sessions = config && osuSessions(config);
+      tailnetPreview = Boolean(loadEnv(mode, envDir, "BIKKURI_").BIKKURI_TAILNET_ORIGIN);
     },
-    configureServer: (server) => registerLocalApi(server, apiPath, register),
-    configurePreviewServer: (server) => registerLocalApi(server, apiPath, register),
+    configureServer: (server) => registerLocalApi(server, apiPath, handler),
+    configurePreviewServer: (server) => registerLocalApi(server, apiPath, handler),
   };
 }

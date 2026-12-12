@@ -81,6 +81,7 @@ h1 {
 
 button,
 select,
+input,
 textarea,
 .pill {
   max-width: 100%;

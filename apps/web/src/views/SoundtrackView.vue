@@ -1,13 +1,54 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { isLocalBrowser } from "../auth/local-browser";
+import { isArticle, type Article } from "../soundtrack/article";
 import ArticlePlayer from "../soundtrack/ArticlePlayer.vue";
-import { demoArticles, performanceTopic } from "../soundtrack/demo";
 
-const articles = isLocalBrowser()
-  ? demoArticles
-  : demoArticles.filter((demo) => performanceTopic(demo));
-const article = ref(demoArticles[0]);
+const topic = ref("");
+const result = ref<{ id: string; article: Article }>();
+const pending = ref(false);
+const error = ref("");
+const signIn = ref("");
+
+async function generate() {
+  if (pending.value || !topic.value.trim()) return;
+  pending.value = true;
+  result.value = undefined;
+  error.value = "";
+  signIn.value = "";
+  try {
+    const response = await fetch("/api/auth/osu/soundtrack/articles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: topic.value }),
+    });
+    const data: unknown = await response.json();
+    if (response.status === 401) {
+      signIn.value =
+        typeof data === "object" &&
+        data !== null &&
+        "error" in data &&
+        data.error === "osu_required"
+          ? "osu!にログイン"
+          : "ChatGPTにログイン";
+      return;
+    }
+    if (
+      !response.ok ||
+      typeof data !== "object" ||
+      data === null ||
+      !("id" in data) ||
+      typeof data.id !== "string" ||
+      !("article" in data) ||
+      !isArticle(data.article)
+    )
+      throw new Error();
+    result.value = { id: data.id, article: data.article };
+  } catch {
+    error.value = "記事を生成できませんでした。";
+  } finally {
+    pending.value = false;
+  }
+}
 </script>
 
 <template>
@@ -17,22 +58,29 @@ const article = ref(demoArticles[0]);
       <RouterLink class="pill" to="/">ホーム</RouterLink>
     </header>
     <div class="demo">
-      <h1>記事の選曲デモ</h1>
-      <label v-if="articles.length > 1" class="controls picker">
-        記事
-        <select v-model="article">
-          <option v-for="demo in articles" :key="demo.id" :value="demo">{{ demo.title }}</option>
-        </select>
-      </label>
-      <article class="panel">
-        <h2>{{ article.title }}</h2>
-        <p v-for="paragraph in article.paragraphs" :key="paragraph">{{ paragraph }}</p>
-      </article>
-      <ArticlePlayer
-        :key="article.id"
-        :article-id="article.id"
-        :uses-pp="performanceTopic(article) !== null"
-      />
+      <h1>記事を生成</h1>
+      <form class="panel controls" @submit.prevent="generate">
+        <label for="topic">テーマ</label>
+        <input id="topic" v-model="topic" maxlength="500" required />
+        <button class="primary" type="submit" :disabled="pending || !topic.trim()">
+          {{ pending ? "生成中…" : "ChatGPTで生成" }}
+        </button>
+      </form>
+      <p v-if="signIn" role="alert"><RouterLink to="/">{{ signIn }}</RouterLink></p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <template v-if="result">
+        <article class="panel">
+          <h2>{{ result.article.title }}</h2>
+          <template v-for="(block, index) in result.article.blocks" :key="index">
+            <h3 v-if="block.kind === 'heading'">{{ block.text }}</h3>
+            <p v-else-if="block.kind === 'paragraph'">{{ block.text }}</p>
+            <ul v-else>
+              <li v-for="(item, itemIndex) in block.items" :key="itemIndex">{{ item }}</li>
+            </ul>
+          </template>
+        </article>
+        <ArticlePlayer :key="result.id" :article-id="result.id" />
+      </template>
     </div>
   </main>
 </template>
@@ -43,7 +91,8 @@ const article = ref(demoArticles[0]);
   margin: clamp(2rem, 8vw, 5rem) auto 0;
 }
 
-.picker {
-  margin-block: 1.25rem;
+input {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 </style>

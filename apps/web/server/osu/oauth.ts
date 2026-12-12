@@ -47,22 +47,45 @@ export async function getOsuProfile(
   verifier: string,
   request: typeof fetch,
 ): Promise<OsuProfile> {
-  const token = await request("https://osu.ppy.sh/oauth/token", {
+  const token = await fetchOsuToken(
+    config,
+    {
+      grant_type: "authorization_code",
+      redirect_uri: config.redirectUri.href,
+      code,
+      code_verifier: verifier,
+    },
+    request,
+  );
+  const response = await request("https://osu.ppy.sh/api/v2/me", {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("osu! profile request failed");
+  const profile: unknown = await response.json();
+  if (!isOsuProfile(profile)) throw new Error("Invalid osu! profile");
+  return { id: profile.id, username: profile.username };
+}
+
+export async function fetchOsuToken(
+  config: OsuConfig,
+  fields: Record<string, string>,
+  request = fetch,
+) {
+  const response = await request("https://osu.ppy.sh/oauth/token", {
     method: "POST",
     headers: { Accept: "application/json" },
     body: new URLSearchParams({
       client_id: config.clientId,
       client_secret: config.clientSecret,
-      grant_type: "authorization_code",
-      redirect_uri: config.redirectUri.href,
-      code,
-      code_verifier: verifier,
+      ...fields,
     }),
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
-  if (!token.ok) throw new Error("osu! token exchange failed");
-  const data: unknown = await token.json();
+  if (!response.ok) throw new Error("osu! token exchange failed");
+  const data: unknown = await response.json();
   if (
     typeof data !== "object" ||
     data === null ||
@@ -73,13 +96,5 @@ export async function getOsuProfile(
     throw new Error("Invalid osu! token");
   }
 
-  const response = await request("https://osu.ppy.sh/api/v2/me", {
-    headers: { Accept: "application/json", Authorization: `Bearer ${data.access_token}` },
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error("osu! profile request failed");
-  const profile: unknown = await response.json();
-  if (!isOsuProfile(profile)) throw new Error("Invalid osu! profile");
-  return { id: profile.id, username: profile.username };
+  return data.access_token;
 }

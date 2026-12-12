@@ -1,12 +1,33 @@
 import { createHash } from "node:crypto";
 import { chmod, open } from "node:fs/promises";
-import { dirname } from "node:path";
+import type { IncomingHttpHeaders } from "node:http";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isOsuProfile, type OsuProfile } from "../../src/auth/osu-profile";
 import { randomToken } from "../auth/security";
-import { ensurePrivateDirectory } from "../auth/storage";
+import { configDirectory, ensurePrivateDirectory } from "../auth/storage";
+import type { OsuConfig } from "./oauth";
 
 export const sessionAge = 30 * 24 * 60 * 60;
+export const sessionCookie = "bikkuri_osu_session";
+
+export function cookieValue(headers: IncomingHttpHeaders, name: string) {
+  const prefix = `${name}=`;
+  return (
+    (headers.cookie ?? "")
+      .split(";")
+      .map((pair) => pair.trim())
+      .find((pair) => pair.startsWith(prefix))
+      ?.slice(prefix.length) ?? ""
+  );
+}
+
+export function osuSessions(
+  config: OsuConfig,
+  path = join(configDirectory, "osu-sessions.sqlite"),
+) {
+  return createOsuSessions(path, `${config.clientId}\0${config.redirectUri.origin}`);
+}
 
 export function createOsuSessions(path: string, scope: string, now = Date.now) {
   let ready: Promise<void> | undefined;
