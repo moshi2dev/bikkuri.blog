@@ -22,11 +22,10 @@ type server struct {
 	clients sync.WaitGroup
 }
 
-func newServer(store Repository, log Logger) *server {
+func newServer(core *relay) *server {
 	ctx, stop := context.WithCancel(context.Background())
 	return &server{
-		ctx: ctx, stop: stop,
-		relay: &relay{store: store, log: log, subscriptions: make(map[subscription][]nostr.Filter)},
+		ctx: ctx, stop: stop, relay: core,
 	}
 }
 
@@ -35,20 +34,6 @@ func (s *server) Close() {
 	s.stop()
 	s.gate.Unlock()
 	s.clients.Wait()
-}
-
-type session struct {
-	out    chan []any
-	cancel context.CancelFunc
-}
-
-// 遅い接続への送信待ちでほかの購読者を止めない。
-func (c *session) send(fields ...any) {
-	select {
-	case c.out <- fields:
-	default:
-		c.cancel()
-	}
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {

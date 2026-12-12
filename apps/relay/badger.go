@@ -8,11 +8,6 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
-const (
-	defaultLimit = 250
-	maxResults   = 1000
-)
-
 type badgerStore struct{ db *badger.DB }
 
 func openStore(path string) (*badgerStore, error) {

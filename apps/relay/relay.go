@@ -10,6 +10,20 @@ import (
 	"fiatjaf.com/nostr/nip70"
 )
 
+type session struct {
+	out    chan []any
+	cancel context.CancelFunc
+}
+
+// 遅い接続への送信待ちでほかの購読者を止めない。
+func (c *session) send(fields ...any) {
+	select {
+	case c.out <- fields:
+	default:
+		c.cancel()
+	}
+}
+
 type subscription struct {
 	client *session
 	id     string
@@ -21,6 +35,10 @@ type relay struct {
 	// 履歴取得から購読登録までの間に投稿が抜けないよう、保存と配信も同じ順序で処理する。
 	mu            sync.Mutex
 	subscriptions map[subscription][]nostr.Filter
+}
+
+func newRelay(store Repository, log Logger) *relay {
+	return &relay{store: store, log: log, subscriptions: make(map[subscription][]nostr.Filter)}
 }
 
 func (r *relay) remove(c *session) {
@@ -36,6 +54,10 @@ func (r *relay) remove(c *session) {
 func (r *relay) handle(ctx context.Context, c *session, msg nostr.Envelope) {
 	switch m := msg.(type) {
 	case *nostr.EventEnvelope:
+		if m.SubscriptionID != nil {
+			c.send("NOTICE", "expected EVENT without subscription id")
+			return
+		}
 		ok, reason := r.publish(ctx, m.Event)
 		c.send("OK", m.ID.Hex(), ok, reason)
 	case *nostr.ReqEnvelope:

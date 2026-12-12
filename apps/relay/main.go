@@ -26,10 +26,10 @@ func run(logger Logger) error {
 	}
 	defer db.Close()
 
-	relay := newServer(db, logger)
-	defer relay.Close()
+	handler := newServer(newRelay(db, logger))
+	defer handler.Close()
 	mux := http.NewServeMux()
-	mux.Handle("/{$}", relay)
+	mux.Handle("/{$}", handler)
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
 		Handler:           mux,

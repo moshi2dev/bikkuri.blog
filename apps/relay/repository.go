@@ -9,6 +9,11 @@ import (
 	"fiatjaf.com/nostr/nip40"
 )
 
+const (
+	defaultLimit = 250
+	maxResults   = 1000
+)
+
 var (
 	errDuplicate = errors.New("duplicate: already stored or superseded")
 	errDeleted   = errors.New("blocked: event was deleted")
