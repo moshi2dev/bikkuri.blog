@@ -18,6 +18,9 @@ export const tipSettings = v.object({
   amount: v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/)),
 });
 
+export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
+export const positiveTipValue = v.pipe(v.bigint(), v.minValue(1n));
+
 export function tipAmount(amount: string, decimals: number) {
   return v.safeParse(
     v.pipe(

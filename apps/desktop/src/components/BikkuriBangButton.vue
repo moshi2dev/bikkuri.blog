@@ -3,7 +3,14 @@ import { onUnmounted, ref } from "vue";
 import { createPublicClient, createWalletClient, custom, erc20Abi, http, parseUnits } from "viem";
 import { anvil, polygon } from "viem/chains";
 import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
-import { hasTipTransfer, tipAmount, tipRequestError, tipSettings } from "../lib/tip";
+import {
+  hasTipTransfer,
+  positiveTipValue,
+  tipAmount,
+  tipRequestError,
+  tipSettings,
+  walletConnectProjectId,
+} from "../lib/tip";
 import * as v from "valibot";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
@@ -38,13 +45,14 @@ async function connectWallet() {
       message.value = "Anvil のテスト口座に接続しました。";
       return;
     }
-    if (!projectId) {
+    const parsedProjectId = v.safeParse(walletConnectProjectId, projectId);
+    if (!parsedProjectId.success) {
       message.value = "WalletConnect の Project ID を確認してください。";
       return;
     }
     const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
     provider ??= await EthereumProvider.init({
-      projectId,
+      projectId: parsedProjectId.output,
       chains: [polygon.id],
       showQrModal: true,
     });
@@ -96,7 +104,8 @@ async function sendTip() {
     });
     if (!tipAmount(amount, decimals)) throw new Error("金額の小数桁数が多すぎます。");
     const value = parseUnits(amount, decimals);
-    if (value <= 0n) throw new Error("金額は 0 より大きくしてください。");
+    if (!v.safeParse(positiveTipValue, value).success)
+      throw new Error("金額は 0 より大きくしてください。");
     message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
     let hash;
     try {

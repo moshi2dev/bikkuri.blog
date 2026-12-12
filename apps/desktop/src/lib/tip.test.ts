@@ -1,7 +1,14 @@
 import { expect, test, vi } from "vite-plus/test";
 import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "viem";
 import * as v from "valibot";
-import { hasTipTransfer, tipAmount, tipRequestError, tipSettings } from "./tip";
+import {
+  hasTipTransfer,
+  positiveTipValue,
+  tipAmount,
+  tipRequestError,
+  tipSettings,
+  walletConnectProjectId,
+} from "./tip";
 
 const token = "0x1111111111111111111111111111111111111111";
 const from = "0x2222222222222222222222222222222222222222";
@@ -20,6 +27,10 @@ test("validates tip addresses and decimal amounts", () => {
   }
   expect(tipAmount("10.25", 2)).toBe(true);
   expect(tipAmount("10.25", 1)).toBe(false);
+  expect(v.safeParse(positiveTipValue, 0n).success).toBe(false);
+  expect(v.safeParse(positiveTipValue, 1n).success).toBe(true);
+  expect(v.safeParse(walletConnectProjectId, "").success).toBe(false);
+  expect(v.safeParse(walletConnectProjectId, "project-id").success).toBe(true);
 });
 
 test("verifies the confirmed token transfer and its details", () => {
