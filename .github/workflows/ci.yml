@@ -25,7 +25,7 @@ jobs:
           cache: true
       - run: vp check
       - run: vp test
-      - run: vp -C apps/desktop run frontend:build
+      - run: vp -C apps/desktop build
       - run: vp -C packages/utils pack
 
   tauri:
@@ -38,6 +38,6 @@ jobs:
           node-version: "24"
           cache: true
       - uses: dtolnay/rust-toolchain@stable
-      - run: vp -C apps/desktop run frontend:build
+      - run: vp -C apps/desktop build
       - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
       - run: cargo check --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "identifier": "blog.bikkuri.desktop",
   "build": {
-    "beforeDevCommand": "vp -C . run frontend:dev",
+    "beforeDevCommand": "vp -C . dev --host 127.0.0.1 --port 5174 --bypass-lock",
     "devUrl": "http://127.0.0.1:5174",
-    "beforeBuildCommand": "vp -C . run frontend:build",
+    "beforeBuildCommand": "vp -C . build",
     "frontendDist": "../dist"
   },
   "app": {
