@@ -43,7 +43,7 @@ watch(
 
 <template>
   <div class="account-row">
-    <span class="account-mark" :class="{ 'account-mark--avatar': avatar }">
+    <span class="account-mark">
       <img
         v-if="avatar"
         class="avatar"
@@ -55,6 +55,7 @@ watch(
         @error="avatar = undefined"
       />
       <img
+        v-else
         class="brand"
         :src="providers[provider].logo"
         :alt="providers[provider].name"
@@ -96,7 +97,6 @@ watch(
 }
 
 .account-mark {
-  position: relative;
   display: grid;
   place-items: center;
   width: 2.125rem;
@@ -107,18 +107,6 @@ watch(
 
 .brand {
   object-fit: contain;
-}
-
-.account-mark--avatar .brand {
-  position: absolute;
-  inset: auto -0.15rem -0.15rem auto;
-  box-sizing: content-box;
-  width: 0.9rem;
-  height: 0.9rem;
-  padding: 0.16rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
 }
 
 .avatar {

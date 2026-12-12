@@ -168,6 +168,8 @@ for (const provider of [
     await page.getByText("アカウント", { exact: true }).click();
     await expect(page.getByText(provider.account, { exact: true })).toBeVisible();
     await expect(page.locator('img[src="https://a.ppy.sh/1"]')).toBeVisible();
+    await expect(page.getByRole("img", { name: "osu!", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("img", { name: "ChatGPT", exact: true })).toBeVisible();
     if (provider.name === "osu!") await screenshot(page, "account-menu.png");
 
     const signOut = page.getByRole("button", { name: `${provider.name}からサインアウト` });
