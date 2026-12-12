@@ -6,8 +6,8 @@ test("退避された取得処理が失敗しても、同じ譜面の再取得�
   const download = vi.fn(async () => ({
     bytes: new Uint8Array(),
     contentType: "audio/mpeg",
-    timelines: [],
-    videos: [],
+    timeline: { previewMs: null, bookmarksMs: [], kiai: [], breaks: [], videoStartMs: null },
+    video: undefined,
   }));
   download.mockImplementationOnce(() => first.promise);
   const load = createMediaCache(download);

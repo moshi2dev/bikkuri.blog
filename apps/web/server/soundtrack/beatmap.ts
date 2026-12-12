@@ -16,16 +16,15 @@ function number(value: string | undefined) {
 
 export function parseBeatmap(filename: string, text: string) {
   const timeline: Timeline = {
-    filename,
-    difficulty: null,
     previewMs: null,
     bookmarksMs: [],
     kiai: [],
     breaks: [],
-    video: null,
+    videoStartMs: null,
   };
   const effects = new Map<number, boolean>();
   let section = "";
+  let video: string | undefined;
   let audio: string | undefined;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -42,7 +41,6 @@ export function parseBeatmap(filename: string, text: string) {
       const time = number(value);
       if (time !== null && time >= 0) timeline.previewMs = time;
     }
-    if (section === "[Metadata]" && key === "Version" && value) timeline.difficulty = value;
     if (section === "[Editor]" && key === "Bookmarks") {
       timeline.bookmarksMs = value.split(",").flatMap((item) => {
         const time = number(item);
@@ -62,13 +60,10 @@ export function parseBeatmap(filename: string, text: string) {
       if (start !== undefined && end !== undefined && Number(end) > Number(start)) {
         timeline.breaks.push({ startMs: Number(start), endMs: Number(end) });
       }
-      const video = /^(?:1|Video),(-?\d+),(?:"([^"]+)"|([^,]+))(?:,.*)?$/.exec(line);
-      if (video && !timeline.video) {
-        timeline.video = {
-          filename: relativePath(filename, video[2] ?? video[3]),
-          startMs: Number(video[1]),
-          asset: null,
-        };
+      const match = /^(?:1|Video),(-?\d+),(?:"([^"]+)"|([^,]+))(?:,.*)?$/.exec(line);
+      if (match && !video) {
+        video = relativePath(filename, match[2] ?? match[3]);
+        timeline.videoStartMs = Number(match[1]);
       }
     }
   }
@@ -83,5 +78,5 @@ export function parseBeatmap(filename: string, text: string) {
     }
   }
   if (!audio) throw new Error("No AudioFilename in beatmap");
-  return { audio, timeline };
+  return { audio, timeline, video };
 }

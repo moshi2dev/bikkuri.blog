@@ -15,11 +15,11 @@ test("extracts all bytes of the audio named in General, not the first audio entr
   expect(extractAudio(archive)).toMatchObject({
     bytes: track,
     contentType: "audio/ogg",
-    timelines: [{ filename: "map/difficulty.osu", previewMs: 1234 }],
+    timeline: { previewMs: 1234 },
   });
 });
 
-test("preserves per-difficulty sections and the actual declared video asset", () => {
+test("複数の譜面のKiaiを時刻順にまとめ、同じ開始位置では長い区間を残す", () => {
   const base = "[General]\nAudioFilename: audio.mp3\n";
   const video = new Uint8Array([4, 2, 6]);
   const archive = zipSync({
@@ -41,27 +41,27 @@ Video,-250,"clip with, comma.webm"
 9000,200,4,1,0,70,1,1
 `,
     ),
-    "hard.osu": strToU8(base + "[Metadata]\nVersion: Hard"),
+    "hard.osu": strToU8(
+      base +
+        "[TimingPoints]\n1000,200,4,1,0,70,1,1\n2000,200,4,1,0,70,1,0\n5000,200,4,1,0,70,1,1\n5800,200,4,1,0,70,1,0",
+    ),
     "audio.mp3": new Uint8Array([3, 7, 8]),
     "clip with, comma.webm": video,
   });
 
   expect(extractAudio(archive)).toMatchObject({
-    timelines: [
-      {
-        difficulty: "Normal",
-        previewMs: 5100,
-        bookmarksMs: [5000, 8000],
-        kiai: [
-          { startMs: 5000, endMs: 6000 },
-          { startMs: 9000, endMs: null },
-        ],
-        breaks: [{ startMs: 7000, endMs: 7800 }],
-        video: { filename: "clip with, comma.webm", startMs: -250, asset: 0 },
-      },
-      { difficulty: "Hard", previewMs: null, kiai: [], video: null },
-    ],
-    videos: [{ bytes: video, contentType: "video/webm" }],
+    timeline: {
+      previewMs: 5100,
+      bookmarksMs: [5000, 8000],
+      kiai: [
+        { startMs: 1000, endMs: 2000 },
+        { startMs: 5000, endMs: 6000 },
+        { startMs: 9000, endMs: null },
+      ],
+      breaks: [{ startMs: 7000, endMs: 7800 }],
+      videoStartMs: -250,
+    },
+    video: { bytes: video, contentType: "video/webm" },
   });
 });
 

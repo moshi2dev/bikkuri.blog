@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import type { Section, Timeline } from "../../shared/soundtrack/timeline";
 import { parseBeatmap } from "./beatmap";
 
 const maxArchiveBytes = 64 * 1024 * 1024;
@@ -32,6 +33,16 @@ function videoType(path: string) {
   }
 }
 
+function collectSections(sections: Section[]) {
+  const byStart = new Map<number, Section>();
+  for (const section of sections) {
+    const previous = byStart.get(section.startMs);
+    if (!previous || (section.endMs ?? Infinity) > (previous.endMs ?? Infinity))
+      byStart.set(section.startMs, section);
+  }
+  return [...byStart.values()].sort((left, right) => left.startMs - right.startMs);
+}
+
 export function extractAudio(archive: Uint8Array) {
   if (archive.length > maxArchiveBytes) throw new Error("Beatmap archive exceeds size limit");
   const assets = new Map<string, number>();
@@ -47,10 +58,10 @@ export function extractAudio(archive: Uint8Array) {
     },
   });
 
-  const difficulties = Object.entries(maps).map(([name, data]) =>
+  const beatmaps = Object.entries(maps).map(([name, data]) =>
     parseBeatmap(name, new TextDecoder().decode(data)),
   );
-  const referenced = new Set(difficulties.map(({ audio }) => audio));
+  const referenced = new Set(beatmaps.map(({ audio }) => audio));
   if (referenced.size !== 1) throw new Error("Beatmapset does not identify a single audio file");
   const [path] = referenced;
   const contentType = audioType(path);
@@ -58,38 +69,38 @@ export function extractAudio(archive: Uint8Array) {
   if (!contentType || !audioSize || audioSize > maxAudioBytes)
     throw new Error("Unsupported beatmap audio file");
 
-  const videos: MediaAsset[] = [];
-  const videoIds = new Map<string, number>();
-  let videoBytes = 0;
-  const timelines = difficulties.map(({ timeline }) => {
-    const video = timeline.video;
-    if (!video) return timeline;
-    const existing = videoIds.get(video.filename);
-    if (existing !== undefined) {
-      video.asset = existing;
-      return timeline;
-    }
-    const type = videoType(video.filename);
-    const size = assets.get(video.filename);
-    if (!type || !size || videoBytes + size > maxVideoBytes) return timeline;
+  const timelines = beatmaps.map(({ timeline }) => timeline);
+  const timeline: Timeline = {
+    previewMs: timelines.find(({ previewMs }) => previewMs !== null)?.previewMs ?? null,
+    bookmarksMs: [...new Set(timelines.flatMap(({ bookmarksMs }) => bookmarksMs))].sort(
+      (left, right) => left - right,
+    ),
+    kiai: collectSections(timelines.flatMap(({ kiai }) => kiai)),
+    breaks: collectSections(timelines.flatMap(({ breaks }) => breaks)),
+    videoStartMs: null,
+  };
+  let video: MediaAsset | undefined;
+  for (const map of beatmaps) {
+    const name = map.video;
+    if (!name) continue;
+    const type = videoType(name);
+    const size = assets.get(name);
+    if (!type || !size || size > maxVideoBytes) continue;
     const content = unzipSync(archive, {
-      filter: (entry) =>
-        entry.name === video.filename && Math.max(entry.size, entry.originalSize) === size,
-    })[video.filename];
-    if (!content.length) return timeline;
-    video.asset = videos.length;
-    videoIds.set(video.filename, video.asset);
-    videos.push({ bytes: content, contentType: type });
-    videoBytes += size;
-    return timeline;
-  });
+      filter: (entry) => entry.name === name && Math.max(entry.size, entry.originalSize) === size,
+    })[name];
+    if (!content.length) continue;
+    timeline.videoStartMs = map.timeline.videoStartMs;
+    video = { bytes: content, contentType: type };
+    break;
+  }
 
   const bytes = unzipSync(archive, {
     filter: (entry) =>
       entry.name === path && Math.max(entry.size, entry.originalSize) === audioSize,
   })[path];
   if (!bytes.length) throw new Error("Beatmap audio is empty");
-  return { bytes, contentType, timelines, videos };
+  return { bytes, contentType, timeline, video };
 }
 
 export async function downloadAudio(id: number) {

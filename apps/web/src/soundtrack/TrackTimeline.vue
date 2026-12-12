@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { Timeline } from "../../shared/soundtrack/timeline";
 
-defineProps<{ timelines: Timeline[] }>();
-const selected = defineModel<Timeline>("selected");
+defineProps<{ timeline: Timeline }>();
 const emit = defineEmits<{ seek: [seconds: number] }>();
 
 function time(ms: number) {
@@ -12,35 +11,27 @@ function time(ms: number) {
 </script>
 
 <template>
-  <details v-if="timelines.length && selected" class="timeline">
+  <details class="timeline">
     <summary>譜面の区間</summary>
-    <label>
-      難易度
-      <select v-model="selected">
-        <option v-for="item in timelines" :key="item.filename" :value="item">
-          {{ item.difficulty ?? item.filename }}
-        </option>
-      </select>
-    </label>
     <ul>
-      <li v-if="selected.previewMs !== null">
-        <button type="button" @click="emit('seek', selected.previewMs / 1000)">
-          試聴開始 {{ time(selected.previewMs) }}
+      <li v-if="timeline.previewMs !== null">
+        <button type="button" @click="emit('seek', timeline.previewMs / 1000)">
+          試聴開始 {{ time(timeline.previewMs) }}
         </button>
       </li>
-      <li v-for="(point, index) in selected.bookmarksMs" :key="`bookmark-${index}`">
+      <li v-for="(point, index) in timeline.bookmarksMs" :key="`bookmark-${index}`">
         <button type="button" @click="emit('seek', point / 1000)">
           ブックマーク {{ time(point) }}
         </button>
       </li>
-      <li v-for="(section, index) in selected.kiai" :key="`kiai-${index}`">
+      <li v-for="(section, index) in timeline.kiai" :key="`kiai-${index}`">
         <button type="button" @click="emit('seek', section.startMs / 1000)">
           Kiai {{ time(section.startMs) }}–{{
             section.endMs === null ? "曲の終わり" : time(section.endMs)
           }}
         </button>
       </li>
-      <li v-for="(section, index) in selected.breaks" :key="`break-${index}`">
+      <li v-for="(section, index) in timeline.breaks" :key="`break-${index}`">
         <button type="button" @click="emit('seek', section.startMs / 1000)">
           休憩 {{ time(section.startMs)
           }}{{ section.endMs === null ? "" : `–${time(section.endMs)}` }}

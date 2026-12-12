@@ -3,11 +3,13 @@ import { useTemplateRef } from "vue";
 import FixedPlayer from "./FixedPlayer.vue";
 import TrackTimeline from "./TrackTimeline.vue";
 import { usePlayback } from "./use-playback";
-import { useTrackTimeline } from "./use-track-timeline";
 
 const player = useTemplateRef<HTMLAudioElement>("player");
 const {
-  articleId,
+  timeline,
+  timelineError,
+  video,
+  seeked,
   playlist,
   index,
   track,
@@ -29,7 +31,6 @@ const {
   ended,
   playbackError,
 } = usePlayback(player);
-const { timelineError, timelines, timeline, video } = useTrackTimeline(articleId, track);
 
 defineExpose({ prepare, select, stop });
 </script>
@@ -65,7 +66,7 @@ defineExpose({ prepare, select, stop });
           </button>
         </li>
       </ol>
-      <TrackTimeline v-model:selected="timeline" :timelines="timelines" @seek="seek" />
+      <TrackTimeline v-if="timeline" :timeline="timeline" @seek="seek" />
       <p v-if="timelineError" role="alert">{{ timelineError }}</p>
     </template>
     <audio
@@ -78,6 +79,7 @@ defineExpose({ prepare, select, stop });
       @pause="setPlaying(false)"
       @timeupdate="syncTime"
       @loadedmetadata="syncTime"
+      @seeked="seeked"
       @ended="ended"
       @error="playbackError"
     />

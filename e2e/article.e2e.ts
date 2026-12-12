@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mediaResponse } from "../apps/web/server/soundtrack/media-response";
 
 const models = [
   { slug: "astra", displayName: "GPT-6.3-Astra" },
@@ -44,7 +45,7 @@ async function chooseMini(page: Page) {
 
 function sampleAudio() {
   const rate = 8000;
-  const audio = Buffer.alloc(44 + rate * 4, 128);
+  const audio = Buffer.alloc(44 + rate * 90, 128);
   audio.write("RIFF", 0);
   audio.writeUInt32LE(audio.length - 8, 4);
   audio.write("WAVEfmt ", 8);
@@ -79,10 +80,27 @@ test("選んだモデルで記事を生成し、プレイリストの再生を�
   await page.route(/\/api\/auth\/osu\/soundtrack\/articles\//, async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.endsWith("/select")) return route.fulfill({ json: { tracks } });
-    if (pathname.endsWith("/audio")) {
-      return route.fulfill({ contentType: "audio/wav", body: sampleAudio() });
+    if (pathname.endsWith("/audio") || pathname.endsWith("/audio/11")) {
+      const response = mediaResponse(
+        { bytes: sampleAudio(), contentType: "audio/wav" },
+        route.request().headers().range,
+      );
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()),
+      });
     }
-    if (pathname.endsWith("/timeline/10")) return route.fulfill({ json: { timelines: [] } });
+    if (pathname.includes("/timeline/"))
+      return route.fulfill({
+        json: {
+          previewMs: null,
+          bookmarksMs: [],
+          breaks: [],
+          videoStartMs: null,
+          kiai: [{ startMs: 30_000, endMs: 45_000 }],
+        },
+      });
     expect(route.request().postDataJSON()).toEqual({ topic: "季節の音楽", model: "mini" });
     await route.fulfill({
       contentType: "text/event-stream",
@@ -103,6 +121,15 @@ test("選んだモデルで記事を生成し、プレイリストの再生を�
   await expect(
     page.getByRole("region", { name: "再生プレーヤー" }).getByRole("button", { name: "一時停止" }),
   ).toBeVisible();
+  const position = () =>
+    page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime);
+  await expect.poll(position).toBeGreaterThanOrEqual(30);
+  await page.getByRole("button", { name: "次の曲" }).click();
+  await expect.poll(position).toBeLessThan(30);
+  await expect.poll(position).toBeGreaterThan(0);
+  await page.getByText("譜面の区間").click();
+  await page.getByRole("button", { name: /Kiai/ }).click();
+  await expect.poll(position).toBeGreaterThanOrEqual(30);
 });
 
 test("狭い画面でキーボードからモデルを選択して閉じる", async ({ page }) => {

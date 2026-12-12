@@ -1,9 +1,10 @@
 import { computed, onBeforeUnmount, ref, type Ref } from "vue";
 import { articleEndpoint } from "../../shared/soundtrack/article";
 
-import { useMediaSession } from "./media-session";
-
 import { isTrack, type Track } from "../../shared/soundtrack/track";
+import { useMediaSession } from "./media-session";
+import { useTrackTimeline } from "./use-track-timeline";
+import { useIntro } from "./use-intro";
 
 export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   const articleId = ref("");
@@ -16,6 +17,9 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   const position = ref(0);
   const duration = ref(0);
   const error = ref("");
+
+  const { timeline, timelineError, video } = useTrackTimeline(articleId, track);
+  const intro = useIntro(player, timeline, timelineError, duration, playing);
 
   function setPlaying(value: boolean) {
     playing.value = value;
@@ -33,6 +37,7 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   }
 
   function stop() {
+    intro.cancel();
     articleId.value = "";
     playlist.value = [];
     player.value?.pause();
@@ -49,6 +54,7 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   }
 
   function play(audio: HTMLAudioElement) {
+    intro.resume();
     const source = audio.src;
     audioLoading.value = audio.readyState < audio.HAVE_FUTURE_DATA;
     void audio.play().catch((cause: unknown) => {
@@ -72,6 +78,7 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
     error.value = "";
     const audio = player.value;
     if (!audio) return;
+    intro.prepare(audio);
     audio.src = `${articleEndpoint(id)}/audio`;
     play(audio);
   }
@@ -125,6 +132,7 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
     const audio = player.value;
     if (!nextTrack || !audio) return;
     if (next === index.value) return toggle();
+    intro.cancel();
     index.value = next;
     position.value = 0;
     duration.value = 0;
@@ -142,8 +150,9 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   }
 
   function seek(seconds: number) {
-    if (player.value && duration.value && Number.isFinite(seconds))
-      player.value.currentTime = Math.max(0, Math.min(seconds, duration.value));
+    if (!player.value || !duration.value || !Number.isFinite(seconds)) return;
+    intro.cancel();
+    player.value.currentTime = Math.max(0, Math.min(seconds, duration.value));
   }
 
   useMediaSession({
@@ -167,7 +176,9 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
   onBeforeUnmount(stop);
 
   return {
-    articleId,
+    timeline,
+    timelineError,
+    video,
     playlist,
     index,
     track,
@@ -186,6 +197,7 @@ export function usePlayback(player: Readonly<Ref<HTMLAudioElement | null>>) {
     syncTime,
     markBuffering,
     setPlaying,
+    seeked: intro.fadeIn,
     ended,
     playbackError,
   };

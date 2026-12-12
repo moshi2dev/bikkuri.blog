@@ -4,13 +4,11 @@ export interface Section {
 }
 
 export interface Timeline {
-  filename: string;
-  difficulty: string | null;
   previewMs: number | null;
   bookmarksMs: number[];
   kiai: Section[];
   breaks: Section[];
-  video: { filename: string; startMs: number; asset: number | null } | null;
+  videoStartMs: number | null;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -28,8 +26,6 @@ function section(value: unknown): value is Section {
 export function isTimeline(value: unknown): value is Timeline {
   return (
     record(value) &&
-    typeof value.filename === "string" &&
-    (value.difficulty === null || typeof value.difficulty === "string") &&
     (value.previewMs === null || finite(value.previewMs)) &&
     Array.isArray(value.bookmarksMs) &&
     value.bookmarksMs.every(finite) &&
@@ -37,10 +33,6 @@ export function isTimeline(value: unknown): value is Timeline {
     value.kiai.every(section) &&
     Array.isArray(value.breaks) &&
     value.breaks.every(section) &&
-    (value.video === null ||
-      (record(value.video) &&
-        typeof value.video.filename === "string" &&
-        finite(value.video.startMs) &&
-        (value.video.asset === null || finite(value.video.asset))))
+    (value.videoStartMs === null || finite(value.videoStartMs))
   );
 }

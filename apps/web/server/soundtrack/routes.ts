@@ -42,12 +42,11 @@ export function createSoundtrackRoutes(
 
       const route = url.pathname.slice(apiPath.length + 1);
       const match =
-        /^articles\/([0-9a-f-]{36})(?:\/(select|audio|timeline|video)(?:\/([1-9]\d*))?(?:\/(\d+))?)?$/.exec(
+        /^articles\/([0-9a-f-]{36})(?:\/(select|audio|timeline|video)(?:\/([1-9]\d*))?)?$/.exec(
           route,
         );
       if (!match) return json({ error: "not_found" }, 404);
-      const [, id, action, trackId, videoId] = match;
-      if (videoId !== undefined && action !== "video") return json({ error: "not_found" }, 404);
+      const [, id, action, trackId] = match;
 
       if (method === "POST" && action === undefined) {
         const entry = jobFor(id, owner, true);
@@ -89,9 +88,9 @@ export function createSoundtrackRoutes(
         signal.throwIfAborted();
         const media = await load(selected.id);
         signal.throwIfAborted();
-        if (action === "timeline") return json({ timelines: media.timelines });
+        if (action === "timeline") return json(media.timeline);
         if (action === "video") {
-          const video = videoId === undefined ? undefined : media.videos[Number(videoId)];
+          const { video } = media;
           if (!video) return json({ error: "no_video" }, 404);
           return mediaResponse(video, headers.range);
         }
