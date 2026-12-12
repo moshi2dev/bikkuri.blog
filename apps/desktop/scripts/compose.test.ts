@@ -1,18 +1,10 @@
-import { expect, test, vi } from "vite-plus/test";
-import { selectEngine } from "./compose";
+import { expect, test } from "vite-plus/test";
+import { isContainerEngine } from "./compose";
 
-test("prefers Docker and falls back to Podman when Docker is unavailable", () => {
-  expect(selectEngine(undefined, () => true)).toBe("docker");
-  expect(selectEngine(undefined, (name) => name === "podman")).toBe("podman");
-  expect(() => selectEngine(undefined, () => false)).toThrow(
-    "docker compose ps または podman compose ps",
-  );
+test.each(["docker", "podman"])("uses the explicitly selected engine %s", (engine) => {
+  expect(isContainerEngine(engine)).toBe(true);
 });
 
-test("uses only the requested engine", () => {
-  const available = vi.fn(() => true);
-  expect(selectEngine("podman", available)).toBe("podman");
-  expect(available).toHaveBeenCalledExactlyOnceWith("podman");
-  expect(() => selectEngine("docker", (name) => name === "podman")).toThrow("docker compose ps");
-  expect(() => selectEngine("unknown", available)).toThrow("CONTAINER_ENGINE");
+test.each([undefined, "", "unknown"])("rejects a missing or invalid engine (%s)", (engine) => {
+  expect(isContainerEngine(engine)).toBe(false);
 });

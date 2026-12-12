@@ -14,12 +14,15 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 
 1. Anvil を起動して模擬 JPYC を自動デプロイする。
 
+   使用するエンジンに合わせて、次のどちらかを実行する。
+
    ```bash
-   vp run desktop#anvil
+   CONTAINER_ENGINE=docker vp run desktop#anvil
    ```
 
-   `docker compose ps`、`podman compose ps` の順で接続を確認し、最初に成功した方を使う。
-   明示的に選ぶ場合は `CONTAINER_ENGINE=podman vp run desktop#anvil` のように `docker` または `podman` を指定する。
+   ```bash
+   CONTAINER_ENGINE=podman vp run desktop#anvil
+   ```
 
    タスクは `apps/desktop/compose.yaml` で指定した公式 Foundry イメージを使用し、RPC を `127.0.0.1:8545` に公開する。
    「Anvil と模擬 JPYC の準備ができました。」と表示されたら、ターミナルはそのままにする。

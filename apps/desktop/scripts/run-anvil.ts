@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { selectEngine } from "./compose.ts";
+import { isContainerEngine } from "./compose.ts";
 
-const engine = selectEngine(
-  process.env.CONTAINER_ENGINE,
-  (name) => spawnSync(name, ["compose", "ps"], { stdio: "ignore" }).status === 0,
-);
+const engine = process.env.CONTAINER_ENGINE;
+if (!isContainerEngine(engine)) {
+  console.error("CONTAINER_ENGINE に docker または podman を指定してください。");
+  process.exit(1);
+}
 console.info(`${engine} compose で Anvil を起動します。`);
 const result = spawnSync(
   engine,

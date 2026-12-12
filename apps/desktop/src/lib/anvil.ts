@@ -10,7 +10,7 @@ export async function connectAnvil() {
   const client = createWalletClient({ chain: anvil, transport: http() });
   const chainId = await client.getChainId().catch((cause) => {
     throw new Error(
-      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。別のターミナルで vp run desktop#anvil を実行し、準備完了後に再接続してください。`,
+      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。別のターミナルで CONTAINER_ENGINE に docker または podman を指定して vp run desktop#anvil を実行し、準備完了後に再接続してください。`,
       { cause },
     );
   });
