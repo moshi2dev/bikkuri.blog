@@ -201,7 +201,7 @@ defineExpose({ prepare, select, stop });
 
 <template>
   <section class="playlist" aria-labelledby="soundtrack-heading">
-    <h2 id="soundtrack-heading">この記事のプレイリスト</h2>
+    <h2 id="soundtrack-heading">プレイリスト</h2>
     <p v-if="pending" role="status">osu!の譜面を検索して選曲中…</p>
     <template v-if="track">
       <FixedPlayer
@@ -221,6 +221,7 @@ defineExpose({ prepare, select, stop });
       <ol class="tracks">
         <li v-for="(item, offset) in playlist" :key="item.id">
           <button type="button" :aria-pressed="offset === index" @click="choose(offset)">
+            <span class="track-number" aria-hidden="true">{{ offset + 1 }}</span>
             <img v-if="item.cover" :src="item.cover" alt="" width="54" height="36" loading="lazy" />
             <span>{{ item.title }}<small>{{ item.artist }}</small></span>
             <small v-if="item.maxPp !== null" class="pp" title="osu!standard・MODなしの最大計算値">
@@ -265,6 +266,16 @@ defineExpose({ prepare, select, stop });
 <style scoped>
 .playlist {
   margin-block: 2rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.playlist h2 {
+  font-size: 1.15rem;
+}
+.track-number {
+  width: 1.6em;
+  flex: none;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 .tracks small {
   display: block;
@@ -295,8 +306,8 @@ defineExpose({ prepare, select, stop });
   text-align: start;
 }
 .tracks button[aria-pressed="true"] {
-  box-shadow: inset 3px 0 #aa3975;
-  background: #f6e8f1;
+  box-shadow: inset 2px 0 var(--accent);
+  background: #faf2f6;
 }
 .tracks .pp {
   margin-inline-start: auto;

@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { loadChatGptModels, type ChatGptModel } from "../auth/chatgpt-models";
 import { articleEndpoint, type Article } from "./article";
 import { readArticleEvents } from "./article-events";
+import ArticleDocument from "./ArticleDocument.vue";
 import ArticlePlayer from "./ArticlePlayer.vue";
 import type { WebSource } from "./source";
 
@@ -104,70 +105,71 @@ async function generate() {
 </script>
 
 <template>
-  <div class="composer">
-    <form class="panel controls" @submit.prevent="generate">
-      <label for="article-model">モデル</label>
-      <select id="article-model" v-model="model" :disabled="pending || loadingModels" required>
-        <option value="" disabled>{{ loadingModels ? "取得中…" : "モデルを選択" }}</option>
-        <option v-for="option in models" :key="option.slug" :value="option.slug">
-          {{ option.displayName }}
-        </option>
-      </select>
-      <button type="button" :disabled="pending || loadingModels" @click="refreshModels">
-        モデル更新
-      </button>
+  <div>
+    <h1>記事を生成</h1>
+    <form class="composer" @submit.prevent="generate">
       <label for="topic">テーマ</label>
-      <input id="topic" v-model="topic" required />
-      <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
-        {{
-          pending
-            ? selecting
-              ? "選曲中…"
-              : sources.length
-                ? "生成中…"
-                : "Web調査中…"
-            : "ChatGPTで生成"
-        }}
-      </button>
-      <button v-if="pending" type="button" @click="cancel">生成中止</button>
+      <input id="topic" v-model="topic" :disabled="pending" required />
+      <div class="controls actions">
+        <label for="article-model">モデル</label>
+        <select id="article-model" v-model="model" :disabled="pending || loadingModels" required>
+          <option value="" disabled>{{ loadingModels ? "取得中…" : "モデルを選択" }}</option>
+          <option v-for="option in models" :key="option.slug" :value="option.slug">
+            {{ option.displayName }}
+          </option>
+        </select>
+        <button type="button" :disabled="pending || loadingModels" @click="refreshModels">
+          更新
+        </button>
+        <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
+          {{
+            pending
+              ? selecting
+                ? "選曲中…"
+                : sources.length
+                  ? "生成中…"
+                  : "Web調査中…"
+              : "ChatGPTで生成"
+          }}
+        </button>
+        <button v-if="pending" type="button" @click="cancel">生成中止</button>
+      </div>
     </form>
     <p v-if="modelError" role="alert">{{ modelError }}</p>
     <p v-if="signIn" role="alert">{{ signIn }}してください。</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <template v-if="result">
-      <article class="panel">
-        <h2>{{ result.title }}</h2>
-        <template v-for="(block, index) in result.blocks" :key="index">
-          <h3 v-if="block.kind === 'heading'">{{ block.text }}</h3>
-          <p v-else-if="block.kind === 'paragraph'">{{ block.text }}</p>
-          <ul v-else>
-            <li v-for="(item, itemIndex) in block.items" :key="itemIndex">{{ item }}</li>
-          </ul>
-        </template>
-        <footer v-if="sources.length">
-          <h3>出典</h3>
-          <ul>
-            <li v-for="source in sources" :key="source.url">
-              <a :href="source.url" target="_blank" rel="noopener noreferrer">{{
-                source.title || source.url
-              }}</a>
-            </li>
-          </ul>
-        </footer>
-      </article>
-    </template>
+    <ArticleDocument v-if="result" :article="result" :sources="sources" />
     <ArticlePlayer v-show="selecting" ref="player" />
   </div>
 </template>
 
 <style scoped>
 .composer {
-  text-align: start;
+  display: grid;
+  gap: 0.5rem;
 }
 
-input[type="text"],
-input:not([type]) {
-  flex: 1 1 12rem;
-  min-width: 0;
+h1 {
+  margin: 0 0 1.35rem;
+  font-size: clamp(1.45rem, 4vw, 1.95rem);
+  line-height: 1.3;
+}
+
+.composer > input {
+  width: 100%;
+}
+
+.actions {
+  margin-top: 0.25rem;
+}
+
+.actions .primary {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 30rem) {
+  .actions .primary {
+    flex-basis: 100%;
+  }
 }
 </style>

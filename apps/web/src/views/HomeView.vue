@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { isLocalBrowser } from "../auth/local-browser";
 import OsuSignIn from "../auth/OsuSignIn.vue";
 import ProviderButton from "../auth/ProviderButton.vue";
@@ -17,6 +17,7 @@ const pending = ref(false);
 const status = ref("");
 const error = ref("");
 const local = isLocalBrowser();
+const ready = computed(() => Boolean(session.value?.canRunPrompts && osuConnected.value));
 
 onMounted(async () => {
   if (!local) return;
@@ -92,58 +93,92 @@ async function signOut() {
 </script>
 
 <template>
-  <main class="page home">
-    <header class="masthead"><span class="wordmark">bikkuri.blog</span></header>
-    <div class="workspace" :class="{ 'workspace--ready': session?.canRunPrompts && osuConnected }">
-      <h1>{{ session?.canRunPrompts && osuConnected ? "記事を生成" : "アカウント" }}</h1>
-      <section v-if="local" class="accounts" aria-label="アカウント">
-        <section aria-label="ChatGPTアカウント">
-          <ProviderButton
-            v-if="!session?.connected"
-            provider="chatgpt"
-            :disabled="pending"
-            @click="signIn"
-          />
-          <div v-else class="controls">
-            <span>{{ session.email ?? "ChatGPTに接続済み" }}</span>
-            <button v-if="!session.canRunPrompts" type="button" :disabled="pending" @click="signIn">
-              プラン利用を許可して再接続
-            </button>
-            <button type="button" :disabled="pending" @click="signOut">サインアウト</button>
-          </div>
-          <p v-if="status" role="status">{{ status }}</p>
-        </section>
-        <OsuSignIn v-if="session?.canRunPrompts" @session="osuConnected = $event" />
-      </section>
+  <div class="page">
+    <header class="masthead">
+      <span class="wordmark">bikkuri.blog</span>
+      <details
+        v-if="local"
+        class="account-menu"
+        :class="{ 'account-menu--ready': ready }"
+        :open="!ready"
+      >
+        <summary>アカウント</summary>
+        <div class="accounts">
+          <section aria-label="ChatGPTアカウント">
+            <ProviderButton
+              v-if="!session?.connected"
+              provider="chatgpt"
+              :disabled="pending"
+              @click="signIn"
+            />
+            <div v-else class="controls">
+              <span>{{ session.email ?? "ChatGPTに接続済み" }}</span>
+              <button
+                v-if="!session.canRunPrompts"
+                type="button"
+                :disabled="pending"
+                @click="signIn"
+              >
+                プラン利用を許可して再接続
+              </button>
+              <button type="button" :disabled="pending" @click="signOut">サインアウト</button>
+            </div>
+            <p v-if="status" role="status">{{ status }}</p>
+          </section>
+          <OsuSignIn v-if="session?.canRunPrompts" @session="osuConnected = $event" />
+        </div>
+      </details>
+    </header>
+    <main class="workspace">
       <p v-if="error" role="alert">{{ error }}</p>
-      <ArticleComposer v-if="session?.canRunPrompts && osuConnected" />
-    </div>
-  </main>
+      <ArticleComposer v-if="ready" />
+    </main>
+  </div>
 </template>
 
 <style scoped>
-.home {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  min-height: 100svh;
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.workspace {
-  place-self: center;
-  width: min(100%, 44rem);
-  padding: 1.75rem 0 clamp(3rem, 10svh, 6rem);
-  text-align: center;
+.account-menu {
+  position: relative;
 }
 
-.workspace--ready {
-  place-self: start center;
+.account-menu summary {
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.account-menu:not(.account-menu--ready) {
+  width: 100%;
 }
 
 .accounts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 0.75rem;
-  margin: 1.25rem 0;
-  text-align: start;
+  max-width: 26rem;
+  padding-block: 0.75rem;
+}
+
+.account-menu--ready .accounts {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 0.65rem) 0 auto auto;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.workspace {
+  width: min(100%, 44rem);
+  margin: clamp(1.5rem, 5vw, 3rem) auto;
 }
 </style>
