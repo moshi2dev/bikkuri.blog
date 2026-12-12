@@ -64,6 +64,7 @@ async function sendTip() {
       throw new Error("金額の小数桁数が多すぎます。");
     const value = parseUnits(amount, decimals);
     if (value <= 0n) throw new Error("金額は 0 より大きくしてください。");
+    message.value = "ウォレットに接続しました。ウォレットで送金を承認してください。";
     const hash = await wallet.writeContract({
       account,
       address: token,
