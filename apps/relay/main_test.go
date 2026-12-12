@@ -3,16 +3,15 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"fiatjaf.com/nostr"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"github.com/fiatjaf/eventstore/badger"
-	"github.com/fiatjaf/khatru"
-	"github.com/nbd-wtf/go-nostr"
 )
 
 func TestPersistence(t *testing.T) {
@@ -22,12 +21,16 @@ func TestPersistence(t *testing.T) {
 
 	start := func(t *testing.T) *websocket.Conn {
 		t.Helper()
-		db := &badger.BadgerBackend{Path: path}
-		if err := db.Init(); err != nil {
+		db, err := openStore(path)
+		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(db.Close)
-		relay := newRelay(db)
+		t.Cleanup(func() {
+			if err := db.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		relay := newServer(db, newLogger(io.Discard, ""))
 		t.Cleanup(relay.Close)
 		server := httptest.NewServer(relay)
 		t.Cleanup(server.Close)
@@ -39,7 +42,7 @@ func TestPersistence(t *testing.T) {
 		return client
 	}
 
-	sign := func(key string, kind int, when nostr.Timestamp, content string, tags ...nostr.Tag) nostr.Event {
+	sign := func(key nostr.SecretKey, kind nostr.Kind, when nostr.Timestamp, content string, tags ...nostr.Tag) nostr.Event {
 		t.Helper()
 		event := nostr.Event{Kind: kind, CreatedAt: when, Content: content, Tags: tags}
 		if err := event.Sign(key); err != nil {
@@ -47,22 +50,22 @@ func TestPersistence(t *testing.T) {
 		}
 		return event
 	}
-	key := nostr.GeneratePrivateKey()
+	key := nostr.Generate()
 	now := nostr.Now()
 	d := nostr.Tag{"d", "first"}
 	old := sign(key, 30023, now-1, "初稿", d)
 	a := sign(key, 30023, now, "編集後\n本文", d)
 	b := sign(key, 30023, now, "同じ秒の編集", d)
-	if a.ID > b.ID {
+	if a.ID.Hex() > b.ID.Hex() {
 		a, b = b, a
 	}
 	other := sign(key, 30023, now, "別の記事", nostr.Tag{"d", "second"})
-	anotherAuthor := sign(nostr.GeneratePrivateKey(), 30023, now, "別の著者", d)
+	anotherAuthor := sign(nostr.Generate(), 30023, now, "別の著者", d)
 	note := sign(key, 1, now, "短文")
 	deleted := sign(key, 1, now-1, "削除対象")
-	deletion := sign(key, 5, now, "", nostr.Tag{"e", deleted.ID})
+	deletion := sign(key, 5, now, "", nostr.Tag{"e", deleted.ID.Hex()})
 	var extra []nostr.Event
-	want := map[string]bool{a.ID: true, other.ID: true, anotherAuthor.ID: true, note.ID: true}
+	want := map[nostr.ID]bool{a.ID: true, other.ID: true, anotherAuthor.ID: true, note.ID: true}
 	for _, slug := range []string{"post-long", "post", "", strings.Repeat("x", 101), "topic"} {
 		tags := nostr.Tags{{"d", slug}}
 		if slug == "post-long" {
@@ -84,14 +87,14 @@ func TestPersistence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	parser := nostr.NewMessageParser()
+
 	read := func(t *testing.T, client *websocket.Conn) nostr.Envelope {
 		t.Helper()
 		_, data, err := client.Read(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		msg, err := parser.ParseMessage(string(data))
+		msg, err := nostr.ParseMessage(string(data))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,6 +112,12 @@ func TestPersistence(t *testing.T) {
 				t.Errorf("publish %q: %v", event.Content, msg)
 			}
 		}
+		invalid := note
+		invalid.Sig[0] ^= 1
+		publish(invalid, false)
+		invalid = note
+		invalid.Content = "改変"
+		publish(invalid, false)
 		for _, event := range []nostr.Event{old, other, anotherAuthor, b, a, note} {
 			publish(event, true)
 		}
@@ -119,7 +128,7 @@ func TestPersistence(t *testing.T) {
 		publish(deletion, true)
 		publish(deleted, false)
 
-		send(t, client, "REQ", "articles", nostr.Filter{Kinds: []int{30023}, LimitZero: true})
+		send(t, client, "REQ", "articles", nostr.Filter{Kinds: []nostr.Kind{30023}, LimitZero: true})
 		if _, ok := read(t, client).(*nostr.EOSEEnvelope); !ok {
 			t.Fatal("expected EOSE")
 		}
@@ -127,30 +136,45 @@ func TestPersistence(t *testing.T) {
 			publish(event, true)
 		}
 
-		send(t, client, "REQ", "live", nostr.Filter{Kinds: []int{20001}})
+		send(t, client, "REQ", "live", nostr.Filter{Kinds: []nostr.Kind{20001}})
 		if _, ok := read(t, client).(*nostr.EOSEEnvelope); !ok {
 			t.Fatal("expected EOSE")
 		}
 		send(t, client, "EVENT", ephemeral)
+		var ack, received bool
 		for range 2 {
 			switch msg := read(t, client).(type) {
 			case *nostr.OKEnvelope:
-				if !msg.OK {
+				ack = msg.OK && msg.EventID == ephemeral.ID
+				if !ack {
 					t.Fatal(msg.Reason)
 				}
 			case *nostr.EventEnvelope:
-				if msg.ID != ephemeral.ID {
+				received = msg.ID == ephemeral.ID && msg.SubscriptionID != nil && *msg.SubscriptionID == "live"
+				if !received {
 					t.Fatal(msg)
 				}
 			default:
 				t.Fatalf("unexpected response: %v", msg)
 			}
 		}
+		if !ack || !received {
+			t.Fatal("expected OK and EVENT")
+		}
+		send(t, client, "CLOSE", "live")
+		publish(ephemeral, false)
+		send(t, client, "REQ", "single", nostr.Filter{Authors: []nostr.PubKey{a.PubKey}, Tags: nostr.TagMap{"d": {"first"}}}, nostr.Filter{IDs: []nostr.ID{a.ID}})
+		if got, ok := read(t, client).(*nostr.EventEnvelope); !ok || got.ID != a.ID {
+			t.Fatalf("article: %v", got)
+		}
+		if _, ok := read(t, client).(*nostr.EOSEEnvelope); !ok {
+			t.Fatal("expected exactly one match")
+		}
 	})
 
 	t.Run("reopen", func(t *testing.T) {
 		client := start(t)
-		send(t, client, "REQ", "saved", nostr.Filter{Kinds: []int{1, 30023, 20001}})
+		send(t, client, "REQ", "saved", nostr.Filter{Kinds: []nostr.Kind{1, 30023, 20001}})
 
 		for {
 			switch msg := read(t, client).(type) {
@@ -172,7 +196,12 @@ func TestPersistence(t *testing.T) {
 }
 
 func TestConcurrentSubscriptions(t *testing.T) {
-	relay := khatru.NewRelay()
+	db, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	relay := newServer(db, newLogger(io.Discard, ""))
 	defer relay.Close()
 	server := httptest.NewServer(relay)
 	defer server.Close()
@@ -183,22 +212,32 @@ func TestConcurrentSubscriptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.CloseNow()
+	event := nostr.Event{Kind: 20001, CreatedAt: nostr.Now()}
+	if err := event.Sign(nostr.Generate()); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for ctx.Err() == nil {
-			relay.BroadcastEvent(&nostr.Event{Kind: 1})
+			relay.relay.publish(ctx, event)
 			time.Sleep(time.Microsecond)
 		}
 	}()
 	defer func() { cancel(); <-done }()
 	for i := range 50 {
 		id := fmt.Sprint(i)
-		if err := wsjson.Write(ctx, client, []any{"REQ", id, nostr.Filter{Kinds: []int{30023}}}); err != nil {
+		if err := wsjson.Write(ctx, client, []any{"REQ", id, nostr.Filter{Kinds: []nostr.Kind{20001}}}); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := client.Read(ctx); err != nil {
-			t.Fatal(err)
+		for {
+			var reply []any
+			if err := wsjson.Read(ctx, client, &reply); err != nil {
+				t.Fatal(err)
+			}
+			if reply[0] == "EOSE" && reply[1] == id {
+				break
+			}
 		}
 		if err := wsjson.Write(ctx, client, []any{"CLOSE", id}); err != nil {
 			t.Fatal(err)
@@ -206,14 +245,20 @@ func TestConcurrentSubscriptions(t *testing.T) {
 	}
 }
 
+type blockedStore struct {
+	Repository
+	entered, release chan struct{}
+}
+
+func (s blockedStore) Save(context.Context, nostr.Event) error {
+	close(s.entered)
+	<-s.release
+	return nil
+}
+
 func TestCloseWaitsForStorage(t *testing.T) {
-	relay := khatru.NewRelay()
 	entered, release := make(chan struct{}), make(chan struct{})
-	relay.StoreEvent = append(relay.StoreEvent, func(context.Context, *nostr.Event) error {
-		close(entered)
-		<-release
-		return nil
-	})
+	relay := newServer(blockedStore{entered: entered, release: release}, newLogger(io.Discard, ""))
 	server := httptest.NewServer(relay)
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -224,7 +269,7 @@ func TestCloseWaitsForStorage(t *testing.T) {
 	}
 	defer client.CloseNow()
 	event := nostr.Event{Kind: 1, CreatedAt: nostr.Now()}
-	if err := event.Sign(nostr.GeneratePrivateKey()); err != nil {
+	if err := event.Sign(nostr.Generate()); err != nil {
 		t.Fatal(err)
 	}
 	if err := wsjson.Write(ctx, client, []any{"EVENT", event}); err != nil {
