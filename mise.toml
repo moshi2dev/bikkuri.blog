@@ -1,2 +1,3 @@
 [tools]
 viteplus = "1.10.0"
+rust = "stable"
