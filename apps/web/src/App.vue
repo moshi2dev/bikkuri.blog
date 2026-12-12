@@ -10,6 +10,7 @@
   --ink: #222125;
   --accent: #8b2c59;
   --line: #dedade;
+  --focus-line: #625568;
   --radius-control: 0.8rem;
   --radius-surface: 1.35rem;
   --elevation: 0 2px 5px #29242d0a, 0 14px 34px #29242d12;
@@ -101,6 +102,16 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+:is(button, select, input, textarea):focus-visible {
+  outline: none;
+  border-color: var(--focus-line);
+}
+
+.primary:focus-visible {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 [role="alert"] {

@@ -104,6 +104,10 @@ function time(seconds: number) {
   outline-color: #ffd3ea;
 }
 
+.player-dock :is(button, input):focus-visible {
+  border-color: #ffd3ea;
+}
+
 .dock-content,
 .now,
 .transport {

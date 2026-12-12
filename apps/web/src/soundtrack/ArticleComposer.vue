@@ -5,6 +5,7 @@ import { articleEndpoint, type Article } from "./article";
 import { readArticleEvents } from "./article-events";
 import ArticleDocument from "./ArticleDocument.vue";
 import ArticlePlayer from "./ArticlePlayer.vue";
+import ModelPicker from "./ModelPicker.vue";
 import type { WebSource } from "./source";
 
 const topic = ref("");
@@ -108,31 +109,37 @@ async function generate() {
   <div>
     <h1>記事を生成</h1>
     <form class="composer" @submit.prevent="generate">
-      <label for="topic">テーマ</label>
-      <input id="topic" v-model="topic" :disabled="pending" required />
+      <textarea
+        id="topic"
+        v-model="topic"
+        aria-label="テーマ"
+        placeholder="記事のテーマを入力"
+        :disabled="pending"
+        required
+      />
       <div class="controls actions">
-        <label for="article-model">モデル</label>
-        <select id="article-model" v-model="model" :disabled="pending || loadingModels" required>
-          <option value="" disabled>{{ loadingModels ? "取得中…" : "モデルを選択" }}</option>
-          <option v-for="option in models" :key="option.slug" :value="option.slug">
-            {{ option.displayName }}
-          </option>
-        </select>
-        <button type="button" :disabled="pending || loadingModels" @click="refreshModels">
-          更新
+        <ModelPicker
+          v-model="model"
+          :models="models"
+          :loading="loadingModels"
+          :disabled="pending"
+          @refresh="refreshModels"
+        />
+        <span v-if="pending" role="status">{{
+          selecting ? "選曲中…" : sources.length ? "生成中…" : "Web調査中…"
+        }}</span>
+        <button v-if="pending" class="composer-action" type="button" @click="cancel">
+          生成中止
         </button>
-        <button class="primary" type="submit" :disabled="pending || !model || !topic.trim()">
-          {{
-            pending
-              ? selecting
-                ? "選曲中…"
-                : sources.length
-                  ? "生成中…"
-                  : "Web調査中…"
-              : "ChatGPTで生成"
-          }}
+        <button
+          v-else
+          class="primary composer-action"
+          type="submit"
+          aria-label="記事を生成"
+          :disabled="!model || !topic.trim()"
+        >
+          <span aria-hidden="true">↑</span>
         </button>
-        <button v-if="pending" type="button" @click="cancel">生成中止</button>
       </div>
     </form>
     <p v-if="modelError" role="alert">{{ modelError }}</p>
@@ -146,8 +153,8 @@ async function generate() {
 <style scoped>
 .composer {
   display: grid;
-  gap: 0.65rem;
-  padding: clamp(0.95rem, 3vw, 1.35rem);
+  gap: 0.5rem;
+  padding: clamp(0.65rem, 2vw, 0.9rem);
   border: 1px solid #e9e5eb;
   border-radius: var(--radius-surface);
   background: var(--surface);
@@ -160,22 +167,38 @@ h1 {
   line-height: 1.3;
 }
 
-.composer > input {
+.composer > textarea {
   width: 100%;
-  background: #faf9fb;
+  min-height: 4.35rem;
+  max-height: 16rem;
+  resize: none;
+  field-sizing: content;
+  border: 0;
+  background: transparent;
+}
+
+.composer > textarea:focus {
+  outline: none;
 }
 
 .actions {
-  margin-top: 0.25rem;
+  justify-content: end;
 }
 
-.actions .primary {
-  margin-inline-start: auto;
+.actions [role="status"] {
+  font-size: 0.875rem;
 }
 
-@media (max-width: 30rem) {
-  .actions .primary {
-    flex-basis: 100%;
-  }
+.composer-action {
+  border-radius: 999px;
+}
+
+.composer-action.primary {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 </style>
