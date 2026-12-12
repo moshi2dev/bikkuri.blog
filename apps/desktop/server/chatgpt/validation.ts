@@ -1,3 +1,5 @@
+import { ERROR_CODES } from "../../src/lib/errors.ts";
+
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
@@ -28,9 +30,9 @@ export function isAllowedOrigin(
 export function validateChatMessages(
   value: unknown,
 ): { ok: true; messages: ChatMessage[] } | { ok: false; error: string } {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 40) {
-    return { ok: false, error: "メッセージは 1 件以上 40 件以下で送信してください。" };
-  }
+  if (!Array.isArray(value)) return { ok: false, error: ERROR_CODES.MESSAGE_COUNT_INVALID };
+  if (value.length === 0) return { ok: false, error: ERROR_CODES.MESSAGE_COUNT_INVALID };
+  if (value.length > 40) return { ok: false, error: ERROR_CODES.MESSAGE_COUNT_INVALID };
 
   const messages = value.map((item): ChatMessage | null => {
     if (
@@ -46,14 +48,14 @@ export function validateChatMessages(
     return { role: item.role, content: item.content };
   });
   if (messages.some((message) => message === null)) {
-    return { ok: false, error: "各メッセージの role と本文の長さを確認してください。" };
+    return { ok: false, error: ERROR_CODES.INVALID_MESSAGE };
   }
   const validMessages = messages.filter((message): message is ChatMessage => message !== null);
   if (validMessages.reduce((total, message) => total + message.content.length, 0) > 48_000) {
-    return { ok: false, error: "会話が長すぎます。新しい会話を始めてください。" };
+    return { ok: false, error: ERROR_CODES.CONVERSATION_TOO_LONG };
   }
   if (validMessages.at(-1)?.role !== "user") {
-    return { ok: false, error: "最後のメッセージは user から送信してください。" };
+    return { ok: false, error: ERROR_CODES.INVALID_MESSAGE };
   }
   return { ok: true, messages: validMessages };
 }

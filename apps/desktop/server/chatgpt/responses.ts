@@ -1,6 +1,7 @@
 import { getUsableCredential } from "./credentials.ts";
 import { resource } from "./token.ts";
 import type { ChatMessage } from "./validation.ts";
+import { ERROR_CODES } from "../../src/lib/errors.ts";
 
 export type ResponseCitation = {
   startIndex: number;
@@ -19,7 +20,7 @@ export async function listModels() {
   });
   const data = (await response.json().catch(() => null)) as { models?: unknown[] } | null;
   if (!response.ok || !Array.isArray(data?.models)) {
-    throw new Error(`ChatGPT のモデルを取得できませんでした（${response.status}）。`);
+    throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
   }
   return data.models.flatMap((item) => {
     if (typeof item !== "object" || item === null) return [];
@@ -102,7 +103,7 @@ export async function readResponseStream(
       event.type === "response.incomplete" ||
       event.type === "error"
     ) {
-      throw new Error(event.response?.error?.message ?? "ChatGPT が応答を完了できませんでした。");
+      throw new Error(ERROR_CODES.RESPONSE_FAILED);
     }
   };
   try {
@@ -118,7 +119,7 @@ export async function readResponseStream(
   } finally {
     reader.releaseLock();
   }
-  if (!state.completed) throw new Error("ChatGPT の応答が完了する前に終了しました。");
+  if (!state.completed) throw new Error(ERROR_CODES.RESPONSE_FAILED);
   return { text: state.result, citations: state.citations };
 }
 
@@ -144,10 +145,7 @@ export async function runPrompt(model: string, messages: ChatMessage[], webSearc
     signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok || !response.body) {
-    const detail = (await response.text()).slice(0, 500);
-    throw new Error(
-      `ChatGPT のリクエストに失敗しました（${response.status}）${detail ? `: ${detail}` : ""}`,
-    );
+    throw new Error(ERROR_CODES.REQUEST_FAILED);
   }
 
   return readResponseStream(response.body);

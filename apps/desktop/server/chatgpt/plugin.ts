@@ -6,6 +6,7 @@ import { readJson, RequestError, respondError, respondJson } from "./http.ts";
 import { createAuthorizationUrl, handleCallback } from "./oauth.ts";
 import { listModels, runPrompt } from "./responses.ts";
 import { isAllowedOrigin, isTauriOrigin, validateChatMessages } from "./validation.ts";
+import { ERROR_CODES, isErrorCode } from "../../src/lib/errors.ts";
 
 function getBoundPort(address: AddressInfo | string | null, fallbackPort: number) {
   return typeof address === "object" && address ? address.port : fallbackPort;
@@ -44,11 +45,7 @@ function createMiddleware(getPort: () => number) {
       return;
     }
     if (!isAllowedOrigin(request.headers.host, request.headers.origin, request.method, port)) {
-      respondError(
-        response,
-        403,
-        "この bikkuri.blog ウィンドウからのリクエストだけを許可しています。",
-      );
+      respondError(response, 403, ERROR_CODES.REQUEST_FAILED);
       return;
     }
 
@@ -65,7 +62,7 @@ function createMiddleware(getPort: () => number) {
       if (url.pathname === "/api/chatgpt/sign-in" && request.method === "POST") {
         const body = await readJson(request);
         if (body.returnToDesktop !== undefined && typeof body.returnToDesktop !== "boolean") {
-          respondError(response, 400, "サインイン後の戻り先を指定してください。");
+          respondError(response, 400, ERROR_CODES.INVALID_REQUEST);
           return;
         }
         respondJson(response, 200, {
@@ -87,11 +84,11 @@ function createMiddleware(getPort: () => number) {
       if (url.pathname === "/api/chatgpt/responses" && request.method === "POST") {
         const body = await readJson(request);
         if (typeof body.model !== "string" || body.model.length > 200) {
-          respondError(response, 400, "有効なモデルを選択してください。");
+          respondError(response, 400, ERROR_CODES.INVALID_REQUEST);
           return;
         }
         if (body.webSearch !== undefined && typeof body.webSearch !== "boolean") {
-          respondError(response, 400, "Web 検索を使うか指定してください。");
+          respondError(response, 400, ERROR_CODES.INVALID_REQUEST);
           return;
         }
         const validation = validateChatMessages(body.messages);
@@ -104,15 +101,17 @@ function createMiddleware(getPort: () => number) {
         });
         return;
       }
-      respondError(response, 404, "ChatGPT の操作が見つかりません。");
+      respondError(response, 404, ERROR_CODES.INVALID_REQUEST);
     } catch (error) {
       if (error instanceof RequestError) {
         respondError(response, error.status, error.message);
         return;
       }
-      const message =
-        error instanceof Error ? error.message : "ChatGPT のリクエストに失敗しました。";
-      respondError(response, 502, message);
+      const code =
+        error instanceof Error && isErrorCode(error.message)
+          ? error.message
+          : ERROR_CODES.REQUEST_FAILED;
+      respondError(response, 502, code);
     }
   };
 }

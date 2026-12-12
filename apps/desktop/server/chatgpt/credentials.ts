@@ -5,6 +5,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { AsyncEntry } from "@napi-rs/keyring";
 import { createSingleFlight } from "./single-flight.ts";
 import { exchangeToken, resource } from "./token.ts";
+import { ERROR_CODES } from "../../src/lib/errors.ts";
 
 export type Credential = {
   clientId: string;
@@ -120,9 +121,7 @@ export async function revokeCredential(credential: Credential): Promise<boolean>
 
 function ensurePromptAccess(credential: Credential | null): asserts credential is Credential {
   if (!credential || !credential.scopes.includes("chatgpt.tokens.use.direct")) {
-    throw new Error(
-      "ChatGPT のプラン利用が許可されていません。接続し直してプラン利用を許可してください。",
-    );
+    throw new Error(ERROR_CODES.PROMPT_ACCESS_REQUIRED);
   }
 }
 
@@ -149,9 +148,7 @@ export async function getUsableCredential(): Promise<Credential> {
       typeof token.refresh_token !== "string" ||
       typeof token.expires_in !== "number"
     ) {
-      throw new Error(
-        "ChatGPT の資格情報を更新できませんでした。アカウントを接続し直してください。",
-      );
+      throw new Error(ERROR_CODES.CREDENTIAL_REFRESH_FAILED);
     }
     const refreshed: Credential = {
       ...latest,

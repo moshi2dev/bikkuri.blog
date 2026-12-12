@@ -122,11 +122,11 @@ test("preview server に local API middleware を登録する", async () => {
     },
   } as unknown as ServerResponse;
   await middleware[0](request, response, () => {
-    throw new Error("API middleware がこのリクエストを処理する必要があります。");
+    throw new Error("API middleware should handle this request");
   });
 
   expect(captured.status).toBe(404);
-  expect(captured.body).toBe(JSON.stringify({ error: "ChatGPT の操作が見つかりません。" }));
+  expect(captured.body).toBe(JSON.stringify({ error: "INVALID_REQUEST" }));
 });
 
 test("不正な JSON body を 400 で返す", async () => {
@@ -148,7 +148,7 @@ test("不正な JSON body を 400 で返す", async () => {
   await createChatgptRequestHandler(4173)(request, response);
 
   expect(captured.status).toBe(400);
-  expect(captured.body).toContain("正しい JSON ではありません。");
+  expect(captured.body).toBe(JSON.stringify({ error: "INVALID_REQUEST" }));
 });
 
 test("大きすぎる request body を 413 で返す", async () => {
@@ -231,7 +231,7 @@ test("分割された UTF-8 response event を解析し、完了 event を要求
       controller.close();
     },
   });
-  await expect(readResponseStream(failedStream)).rejects.toThrow("応答に失敗しました");
+  await expect(readResponseStream(failedStream)).rejects.toThrow("RESPONSE_FAILED");
 });
 
 test("Responses API のリクエストで web search を任意に有効化する", () => {

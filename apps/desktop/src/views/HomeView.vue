@@ -5,6 +5,7 @@ import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
+import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 
 type Session = {
   connected: boolean;
@@ -35,7 +36,7 @@ const apiBaseUrl = ref("");
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiBaseUrl.value}${url}`, init);
   const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? "リクエストに失敗しました。");
+  if (!response.ok) throw new Error(data.error ?? ERROR_CODES.REQUEST_FAILED);
   return data;
 }
 
@@ -54,7 +55,7 @@ async function refreshModels() {
       selectedModel.value = data.models[0]?.slug ?? "";
     }
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "モデルを取得できませんでした。";
+    errorMessage.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
   } finally {
     loadingModels.value = false;
   }
@@ -79,8 +80,7 @@ async function signIn() {
     statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
   } catch (error) {
     statusMessage.value = "";
-    errorMessage.value =
-      error instanceof Error ? error.message : "ChatGPT に接続できませんでした。";
+    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
     signingIn.value = false;
   }
@@ -146,7 +146,7 @@ async function signOut() {
       ? "サインアウトしました。"
       : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "接続を解除できませんでした。";
+    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
     signingOut.value = false;
   }
@@ -176,8 +176,7 @@ async function sendMessage() {
     );
     messageInput.value = "";
   } catch (error) {
-    errorMessage.value =
-      error instanceof Error ? error.message : "メッセージを送信できませんでした。";
+    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
     running.value = false;
   }
@@ -196,7 +195,7 @@ onMounted(async () => {
   if (isTauri()) {
     removeDeepLinkListener.value = await onOpenUrl((urls) => {
       void handleDesktopCallback(urls).catch((error) => {
-        errorMessage.value = error instanceof Error ? error.message : "認証状態を取得できません。";
+        errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
       });
     });
     const currentUrls = await getCurrent();
@@ -210,8 +209,7 @@ onMounted(async () => {
   try {
     await refreshSession();
   } catch (error) {
-    errorMessage.value =
-      error instanceof Error ? error.message : "ローカルの実行環境に接続できません。";
+    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   }
 });
 

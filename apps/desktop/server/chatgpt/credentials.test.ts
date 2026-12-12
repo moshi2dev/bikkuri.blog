@@ -111,6 +111,6 @@ test("プラン利用 scope のない資格情報では prompt を実行でき�
     scopes: ["openid"],
   } satisfies Credential);
 
-  await expect(getUsableCredential()).rejects.toThrow("ChatGPT のプラン利用が許可されていません。");
+  await expect(getUsableCredential()).rejects.toThrow("PROMPT_ACCESS_REQUIRED");
   expect(mocks.exchangeToken).not.toHaveBeenCalled();
 });
