@@ -25,6 +25,8 @@
     自動生成ファイルなどは行数に含めない。
 - PR 作成
   - 指示を受けてから PR を作成する。
+  - PR のタイトルは、コミットメッセージと同じく、スコープ付きの Conventional Commits 形式で日本語の要約を書く。
+    例 `docs(github): PR テンプレートを追加`
   - レビュー指摘などへの対応を判断するときは、資料や議論を優先する。
     不明な場合は質問する。
   - Stacked PR には `gh stack link`、`gh stack sync`、`gh stack merge` を使う。
