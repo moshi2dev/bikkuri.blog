@@ -7,7 +7,7 @@ Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する�
 
 ## Anvil で送金を検証する
 
-Podman を起動し、`podman compose version` が使えることを確認する。
+Docker Compose または Podman Compose が使える環境で、コンテナエンジンを起動する。
 リポジトリのルートから以下のコマンドを実行する。
 Foundry と Solidity コンパイラはコンテナ内で動作する。
 実資金、WalletConnect、`.env.local` は不要。
@@ -17,6 +17,9 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
    ```bash
    vp run desktop#anvil
    ```
+
+   `docker compose ps`、`podman compose ps` の順で接続を確認し、最初に成功した方を使う。
+   明示的に選ぶ場合は `CONTAINER_ENGINE=podman vp run desktop#anvil` のように `docker` または `podman` を指定する。
 
    タスクは `apps/desktop/compose.yaml` で指定した公式 Foundry イメージを使用し、RPC を `127.0.0.1:8545` に公開する。
    「Anvil と模擬 JPYC の準備ができました。」と表示されたら、ターミナルはそのままにする。
@@ -35,11 +38,12 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 3. 送金成功の表示とトランザクションハッシュを確認し、別のターミナルで受取残高を確認する。
 
    ```bash
-   podman exec bikkuri-anvil cast call --rpc-url http://127.0.0.1:8545 \
+   docker exec bikkuri-anvil cast call --rpc-url http://127.0.0.1:8545 \
      0x5FbDB2315678afecb367f032d93F642f64180aa3 'balanceOf(address)(uint256)' \
      0x70997970c51812dc3a010c7d01b50e0d17dc79c8
    ```
 
+   手順 1 で Podman を使った場合は、先頭の `docker` を `podman` に置き換える。
    初回に 10 送ると、最小単位で `10000000000000000000`（小数 18 桁）になる。
    残高不足を試すには、手順 2 で `VITE_TIP_AMOUNT_JPYC=10001` も指定して起動する。
 

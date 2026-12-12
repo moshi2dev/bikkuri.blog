@@ -5,7 +5,7 @@ export default defineConfig(
     run: {
       tasks: {
         anvil: {
-          command: "podman compose run --rm -T --service-ports --name bikkuri-anvil anvil",
+          command: "vpx scripts/run-anvil.ts",
           cache: false,
         },
       },
