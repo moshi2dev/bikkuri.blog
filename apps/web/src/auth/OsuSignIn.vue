@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { isOsuProfile, type OsuProfile } from "./osu-profile";
+import ProviderButton from "./ProviderButton.vue";
 
 const profile = ref<OsuProfile | null>(null);
 const pending = ref(true);
@@ -73,11 +74,11 @@ async function signOut() {
 
 <template>
   <section aria-label="osu!アカウント">
-    <template v-if="profile">
+    <div v-if="profile" class="controls">
       <a :href="`https://osu.ppy.sh/users/${profile.id}`">{{ profile.username }}</a>
       <button type="button" :disabled="pending" @click="signOut">osu!からサインアウト</button>
-    </template>
-    <button v-else type="button" :disabled="pending" @click="signIn">Sign in with osu!</button>
+    </div>
+    <ProviderButton v-else provider="osu" :disabled="pending" @click="signIn" />
     <p v-if="error" role="alert">{{ error }}</p>
   </section>
 </template>

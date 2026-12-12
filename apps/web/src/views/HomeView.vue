@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import OsuSignIn from "../auth/OsuSignIn.vue";
+import ProviderButton from "../auth/ProviderButton.vue";
 
 type Session = {
   connected: boolean;
@@ -27,6 +28,7 @@ const statusMessage = ref("");
 const errorMessage = ref("");
 const loadingModels = ref(false);
 const running = ref(false);
+const signingIn = ref(false);
 const signingOut = ref(false);
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -58,7 +60,8 @@ async function refreshModels() {
 }
 
 async function signIn() {
-  statusMessage.value = "ChatGPT の認証ページへ移動します。";
+  signingIn.value = true;
+  statusMessage.value = "";
   errorMessage.value = "";
   try {
     const data = await requestJson<{ authorizationUrl: string }>("/api/chatgpt/sign-in", {
@@ -66,7 +69,7 @@ async function signIn() {
     });
     window.location.assign(data.authorizationUrl);
   } catch (error) {
-    statusMessage.value = "";
+    signingIn.value = false;
     errorMessage.value =
       error instanceof Error ? error.message : "ChatGPT に接続できませんでした。";
   }
@@ -163,60 +166,71 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main>
-    <h1>bikkuri.blog</h1>
+  <main class="page">
+    <header class="controls page-heading">
+      <h1>bikkuri.blog</h1>
+      <RouterLink to="/soundtrack">記事の選曲デモ</RouterLink>
+    </header>
 
-    <section>
-      <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
-      <button v-if="!session.connected" type="button" :disabled="signingOut" @click="signIn">
-        Sign in with ChatGPT
-      </button>
-      <template v-else>
-        <button v-if="!session.canRunPrompts" type="button" :disabled="signingOut" @click="signIn">
-          再接続
-        </button>
-        <button type="button" :disabled="running || signingOut" @click="signOut">
-          サインアウト
-        </button>
-      </template>
-      <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
+    <section class="accounts" aria-label="アカウント">
+      <section aria-label="ChatGPTアカウント">
+        <ProviderButton
+          v-if="!session.connected"
+          provider="chatgpt"
+          :disabled="signingIn"
+          @click="signIn"
+        />
+        <div v-else class="controls">
+          <span>{{ session.email ?? "ChatGPTに接続済み" }}</span>
+          <button
+            v-if="!session.canRunPrompts"
+            type="button"
+            :disabled="signingIn || signingOut"
+            @click="signIn"
+          >
+            プラン利用を許可して再接続
+          </button>
+          <button type="button" :disabled="running || signingOut" @click="signOut">
+            サインアウト
+          </button>
+        </div>
+        <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+      </section>
+      <OsuSignIn />
     </section>
-    <OsuSignIn />
-    <RouterLink to="/soundtrack">記事の選曲デモ</RouterLink>
+    <section v-if="session.canRunPrompts" class="panel">
+      <h2>ChatGPT</h2>
+      <div class="controls">
+        <label for="model">モデル</label>
+        <select
+          id="model"
+          v-model="selectedModel"
+          :disabled="
+            !session.canRunPrompts || loadingModels || running || signingOut || models.length === 0
+          "
+        >
+          <option v-for="model in models" :key="model.slug" :value="model.slug">
+            {{ model.displayName }}
+          </option>
+        </select>
+        <button
+          type="button"
+          :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
+          @click="refreshModels"
+        >
+          {{ loadingModels ? "取得中…" : "モデル更新" }}
+        </button>
+        <button
+          v-if="messages.length"
+          type="button"
+          :disabled="running || signingOut"
+          @click="clearConversation"
+        >
+          会話をクリア
+        </button>
+      </div>
 
-    <section>
-      <p v-if="session.connected && !session.canRunPrompts">
-        プラン利用を許可して再接続してください。
-      </p>
-      <label for="model">モデル</label>
-      <select
-        id="model"
-        v-model="selectedModel"
-        :disabled="
-          !session.canRunPrompts || loadingModels || running || signingOut || models.length === 0
-        "
-      >
-        <option v-for="model in models" :key="model.slug" :value="model.slug">
-          {{ model.displayName }}
-        </option>
-      </select>
-      <button
-        type="button"
-        :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
-        @click="refreshModels"
-      >
-        {{ loadingModels ? "取得中…" : "モデル更新" }}
-      </button>
-      <button
-        v-if="messages.length"
-        type="button"
-        :disabled="running || signingOut"
-        @click="clearConversation"
-      >
-        会話をクリア
-      </button>
-
-      <ol aria-live="polite">
+      <ol v-if="messages.length" class="messages" aria-live="polite">
         <li v-for="(message, index) in messages" :key="index">
           <p>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</p>
           <pre>{{ message.content }}</pre>
@@ -241,7 +255,42 @@ onMounted(async () => {
         </button>
       </form>
     </section>
-
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
   </main>
 </template>
+
+<style scoped>
+.accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+}
+
+.messages {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.messages li {
+  padding: 0 0.875rem;
+  background: var(--paper);
+  border-radius: 0.75rem;
+}
+
+.messages pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+form button {
+  justify-self: end;
+}
+</style>

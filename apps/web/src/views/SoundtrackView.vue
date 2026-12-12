@@ -7,16 +7,19 @@ const article = ref(demoArticles[0]);
 </script>
 
 <template>
-  <main>
-    <RouterLink to="/">ホーム</RouterLink>
-    <label>
+  <main class="page">
+    <header class="controls page-heading">
+      <h1>記事の選曲デモ</h1>
+      <RouterLink to="/">ホーム</RouterLink>
+    </header>
+    <label class="controls">
       記事
       <select v-model="article">
         <option v-for="demo in demoArticles" :key="demo.id" :value="demo">{{ demo.title }}</option>
       </select>
     </label>
-    <article>
-      <h1>{{ article.title }}</h1>
+    <article class="panel">
+      <h2>{{ article.title }}</h2>
       <p v-for="paragraph in article.paragraphs" :key="paragraph">{{ paragraph }}</p>
     </article>
     <ArticlePlayer
@@ -26,17 +29,3 @@ const article = ref(demoArticles[0]);
     />
   </main>
 </template>
-
-<style scoped>
-main {
-  max-width: 42rem;
-  margin: 3rem auto;
-  padding: 0 1rem;
-  line-height: 1.7;
-}
-
-label {
-  display: block;
-  margin-top: 0.75rem;
-}
-</style>
