@@ -16,3 +16,7 @@ catalog:
   vue-router: ^5.7.0
 overrides:
   "vite:peer": "*"
+
+permissions:
+  esbuild:
+    build: true

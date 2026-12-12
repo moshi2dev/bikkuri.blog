@@ -10,6 +10,10 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+target
+apps/desktop/.sidecar-build/
+apps/desktop/src-tauri/binaries/
+apps/desktop/src-tauri/gen/
 *.local
 
 # dotenv environment variable files
