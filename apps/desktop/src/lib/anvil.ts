@@ -10,13 +10,13 @@ export async function connectAnvil() {
   const client = createWalletClient({ chain: anvil, transport: http() });
   const chainId = await client.getChainId().catch((cause) => {
     throw new Error(
-      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。別のターミナルで vp run desktop#anvil（Podman の場合は CONTAINER_ENGINE=podman vp run desktop#anvil） を実行し、準備完了後に再接続してください。`,
+      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。apps/desktop で docker compose up -d または podman compose up -d を実行し、準備完了後に再接続してください。`,
       { cause },
     );
   });
   if (chainId !== anvil.id) throw new Error("Anvil のチェーン ID は 31337 にしてください。");
   const code = await getCode(client, { address: mockJpyc });
-  if (!code) throw new Error("Anvil に模擬 JPYC をデプロイしてください。");
+  if (!code) throw new Error("模擬 JPYC のデプロイ完了後に再接続してください。");
   if (!(await client.getAddresses()).length) throw new Error("Anvil のテスト口座がありません。");
   return client;
 }
