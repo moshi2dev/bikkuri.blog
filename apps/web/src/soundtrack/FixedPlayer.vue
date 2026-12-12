@@ -5,6 +5,7 @@ import BeatmapVideo from "./BeatmapVideo.vue";
 defineProps<{
   track: Track;
   playing: boolean;
+  loading: boolean;
   position: number;
   duration: number;
   previous: boolean;
@@ -50,10 +51,12 @@ function time(seconds: number) {
           <button
             class="toggle"
             type="button"
-            :aria-label="playing ? '一時停止' : '再生'"
+            :aria-label="loading ? '読み込み中・一時停止' : playing ? '一時停止' : '再生'"
+            :aria-busy="loading"
             @click="emit('toggle')"
           >
-            {{ playing ? "Ⅱ" : "▶" }}
+            <span v-if="loading" class="spinner" aria-hidden="true" />
+            <span v-else aria-hidden="true">{{ playing ? "Ⅱ" : "▶" }}</span>
           </button>
           <button type="button" :disabled="!next" aria-label="次の曲" @click="emit('next')">
             ⏭
@@ -143,8 +146,30 @@ function time(seconds: number) {
   color: inherit;
 }
 .transport .toggle {
+  display: grid;
+  place-items: center;
   background: #fff;
   color: #211e24;
+}
+.spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #d8d1da;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }
 .transport input {
   flex: 1;

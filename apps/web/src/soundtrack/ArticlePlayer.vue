@@ -13,6 +13,7 @@ const index = ref(0);
 const track = computed(() => playlist.value[index.value]);
 const pending = ref(false);
 const playing = ref(false);
+const audioLoading = ref(false);
 const position = ref(0);
 const duration = ref(0);
 const error = ref("");
@@ -68,15 +69,26 @@ function stop() {
   player.value?.removeAttribute("src");
   player.value?.load();
   playing.value = false;
+  audioLoading.value = false;
+}
+
+function markBuffering() {
+  const audio = player.value;
+  if (audio && !audio.paused && !audio.ended && audio.readyState < audio.HAVE_FUTURE_DATA) {
+    audioLoading.value = true;
+  }
 }
 
 function play(audio: HTMLAudioElement) {
   const source = audio.src;
+  audioLoading.value = audio.readyState < audio.HAVE_FUTURE_DATA;
   void audio.play().catch((cause: unknown) => {
     if (!articleId.value || source !== audio.src) return;
+    if (cause instanceof DOMException && cause.name === "AbortError") return;
+    audioLoading.value = false;
     if (cause instanceof DOMException && cause.name === "NotAllowedError") {
       error.value = "ブラウザーが自動再生を止めました。「再生」を押してください。";
-    } else if (!(cause instanceof DOMException && cause.name === "AbortError")) {
+    } else {
       error.value = "この曲を再生できませんでした。";
     }
   });
@@ -195,6 +207,7 @@ defineExpose({ prepare, select, stop });
       <FixedPlayer
         :track="track"
         :playing="playing"
+        :loading="audioLoading"
         :position="position"
         :duration="duration"
         :previous="index > 0"
@@ -222,15 +235,28 @@ defineExpose({ prepare, select, stop });
     <audio
       ref="player"
       preload="none"
-      @playing="playing = true"
-      @pause="playing = false"
+      @loadstart="markBuffering"
+      @waiting="markBuffering"
+      @stalled="markBuffering"
+      @playing="
+        playing = true;
+        audioLoading = false;
+      "
+      @pause="
+        playing = false;
+        audioLoading = false;
+      "
       @timeupdate="syncTime"
       @loadedmetadata="syncTime"
       @ended="
         playing = false;
+        audioLoading = false;
         choose(index + 1);
       "
-      @error="track && (error = 'この曲を再生できませんでした。')"
+      @error="
+        audioLoading = false;
+        track && (error = 'この曲を再生できませんでした。');
+      "
     />
     <p v-if="error" role="alert">{{ error }}</p>
   </section>
