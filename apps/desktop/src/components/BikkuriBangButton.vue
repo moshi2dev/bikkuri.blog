@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onUnmounted, ref } from "vue";
 import {
   createPublicClient,
   createWalletClient,
@@ -24,14 +24,54 @@ const transaction = ref("");
 const connected = ref(false);
 let provider: EthereumProvider | undefined;
 
+function handleDisconnect() {
+  connected.value = false;
+  if (!pending.value) message.value = "ウォレットの接続が切れました。";
+}
+
+onUnmounted(() => provider?.removeListener("disconnect", handleDisconnect));
+
+async function connectWallet() {
+  if (pending.value || connected.value) return;
+  pending.value = true;
+  message.value = "ウォレットに接続しています。";
+  try {
+    if (!projectId) {
+      message.value = "WalletConnect の Project ID を確認してください。";
+      return;
+    }
+    const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
+    provider ??= await EthereumProvider.init({
+      projectId,
+      chains: [polygon.id],
+      showQrModal: true,
+    });
+    if (!provider.session) await provider.connect();
+    if (!provider.session) {
+      message.value = "ウォレットに接続できませんでした。";
+      return;
+    }
+    provider.once("disconnect", handleDisconnect);
+    connected.value = true;
+    message.value = "ウォレットに接続しました。";
+  } catch {
+    message.value = "ウォレットに接続できませんでした。";
+  } finally {
+    pending.value = false;
+  }
+}
+
 async function sendTip() {
-  if (pending.value) return;
+  if (pending.value || !connected.value) return;
+  if (!provider?.session) {
+    handleDisconnect();
+    return;
+  }
   pending.value = true;
   message.value = "";
   transaction.value = "";
   try {
     if (
-      !projectId ||
       !isAddress(recipient ?? "") ||
       recipient === zeroAddress ||
       !isAddress(token ?? "") ||
@@ -41,14 +81,6 @@ async function sendTip() {
     ) {
       throw new Error("投げ銭の設定を確認してください。");
     }
-    const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
-    provider ??= await EthereumProvider.init({
-      projectId,
-      chains: [polygon.id],
-      showQrModal: true,
-    });
-    if (!provider.session) await provider.connect();
-    connected.value = !!provider.session;
     const wallet = createWalletClient({ chain: polygon, transport: custom(provider) });
     const client = createPublicClient({ chain: polygon, transport: http() });
     const [account] = await wallet.getAddresses();
@@ -64,7 +96,7 @@ async function sendTip() {
       throw new Error("金額の小数桁数が多すぎます。");
     const value = parseUnits(amount, decimals);
     if (value <= 0n) throw new Error("金額は 0 より大きくしてください。");
-    message.value = "ウォレットに接続しました。ウォレットで送金を承認してください。";
+    message.value = "ウォレットで送金を承認してください。";
     const hash = await wallet.writeContract({
       account,
       address: token,
@@ -113,10 +145,13 @@ async function disconnectWallet() {
 <template>
   <section>
     <p v-if="recipient && amount">Polygon で {{ amount }} JPYC を {{ recipient }} に送金します。</p>
-    <button type="button" :disabled="pending" @click="sendTip">びっくりバン</button>
-    <button v-if="connected" type="button" :disabled="pending" @click="disconnectWallet">
+    <button v-if="!connected" type="button" :disabled="pending" @click="connectWallet">
+      ウォレットを接続
+    </button>
+    <button v-else type="button" :disabled="pending" @click="disconnectWallet">
       ウォレットを変更
     </button>
+    <button type="button" :disabled="pending || !connected" @click="sendTip">びっくりバン</button>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
   </section>
