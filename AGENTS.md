@@ -13,7 +13,10 @@
     - 未マージのブランチに修正を加える場合は、そのブランチで作業する。
   - コミットは、人間が読みやすいように、意味のあるひとまとまりでこまめに行う。
     - テストが通っていない状態や作りかけの状態でもコミットしてよい。
-  - コミットメッセージは日本語で書き、スコープ付きの Conventional Commits 形式にする。
+  - コミットメッセージは日本語で書き、Conventional Commits 形式にする。
+    - 変更対象が `apps/<name>/` または `packages/<name>/` の中にある場合は、その `<name>` を scope にする。
+    - ルート直下のファイルだけを変更する場合は、scope を付けない。
+    - 例: `feat(web): 記事一覧を追加`、`fix(utils): 型定義を修正`、`fix: mise の tool 名を修正`
 - PR にコミットハッシュを記載するときは、省略せずに載せる。
   GitHub が自動で省略表示し、該当コミットへのリンクを貼る。
 
@@ -27,8 +30,9 @@
     自動生成ファイルなどは行数に含めない。
 - PR 作成
   - 指示を受けてから PR を作成する。
-  - PR のタイトルは、コミットメッセージと同じく、スコープ付きの Conventional Commits 形式で日本語の要約を書く。
-    例 `docs(github): PR テンプレートを追加`
+  - PR のタイトルは、コミットメッセージと同じ scope の規則に従い、Conventional Commits 形式で日本語の要約を書く。
+    - `apps/<name>/` または `packages/<name>/` の変更には `<name>` を scope にし、ルート直下の変更には scope を付けない。
+    - 例 `feat(web): 記事一覧を追加`、`fix(utils): 型定義を修正`、`fix: mise の tool 名を修正`
   - レビュー指摘などへの対応を判断するときは、資料や議論を優先する。
     不明な場合は質問する。
   - Stacked PR には `gh stack link`、`gh stack sync`、`gh stack merge` を使う。
