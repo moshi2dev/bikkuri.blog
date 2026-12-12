@@ -11,7 +11,7 @@ import {
   zeroAddress,
 } from "viem";
 import { polygon } from "viem/chains";
-import { hasTipTransfer } from "../lib/tip";
+import { hasTipTransfer, isWalletRejection } from "../lib/tip";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 const recipient = import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
@@ -85,9 +85,11 @@ async function sendTip() {
   } catch (error) {
     message.value = transaction.value
       ? "送金の状態を確認してください。"
-      : error instanceof Error
-        ? error.message
-        : "送金に失敗しました。";
+      : isWalletRejection(error)
+        ? "ウォレットでリクエストがキャンセルされました。"
+        : error instanceof Error
+          ? error.message
+          : "送金に失敗しました。";
   } finally {
     pending.value = false;
   }

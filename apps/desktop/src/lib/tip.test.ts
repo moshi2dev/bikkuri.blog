@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "viem";
-import { hasTipTransfer } from "./tip";
+import { hasTipTransfer, isWalletRejection } from "./tip";
 
 const token = "0x1111111111111111111111111111111111111111";
 const from = "0x2222222222222222222222222222222222222222";
@@ -21,4 +21,10 @@ test("verifies the confirmed token transfer and its details", () => {
   expect(hasTipTransfer(receipt, token, from, to, value)).toBe(true);
   expect(hasTipTransfer(receipt, token, from, to, value + 1n)).toBe(false);
   expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, from, to, value)).toBe(false);
+});
+
+test("recognizes wallet rejections wrapped by contract errors", () => {
+  expect(isWalletRejection({ cause: { cause: { code: 4001 } } })).toBe(true);
+  expect(isWalletRejection({ code: 5000 })).toBe(true);
+  expect(isWalletRejection({ cause: { code: -32603 } })).toBe(false);
 });

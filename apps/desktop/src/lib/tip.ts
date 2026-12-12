@@ -16,3 +16,17 @@ export function hasTipTransfer(
       log.args.value === value,
   );
 }
+
+export function isWalletRejection(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current = error;
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+    const value = current as { code?: unknown; name?: unknown; cause?: unknown };
+    if (value.code === 4001 || value.code === 5000 || value.name === "UserRejectedRequestError") {
+      return true;
+    }
+    current = value.cause;
+  }
+  return false;
+}
