@@ -36,8 +36,8 @@ func (rl *Relay) handleNormal(ctx context.Context, evt *nostr.Event) (skipBroadc
 	// Check to see if the event has been deleted by ID
 	for _, query := range rl.QueryEvents {
 		ch, err := query(ctx, nostr.Filter{
-			Kinds: []int{5},
-			Tags:  nostr.TagMap{"#e": []string{evt.ID}},
+			Kinds: []int{5}, Authors: []string{evt.PubKey}, Limit: 1,
+			Tags: nostr.TagMap{"e": []string{evt.ID}},
 		})
 		if err != nil {
 			continue
@@ -76,9 +76,9 @@ func (rl *Relay) handleNormal(ctx context.Context, evt *nostr.Event) (skipBroadc
 
 			address := fmt.Sprintf("%d:%s:%s", evt.Kind, evt.PubKey, dTagValue)
 			ch, err := query(ctx, nostr.Filter{
-				Kinds: []int{5},
+				Kinds: []int{5}, Authors: []string{evt.PubKey}, Limit: 1,
 				Since: &evt.CreatedAt,
-				Tags:  nostr.TagMap{"#a": []string{address}},
+				Tags:  nostr.TagMap{"a": []string{address}},
 			})
 			if err != nil {
 				continue

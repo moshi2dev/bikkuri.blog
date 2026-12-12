@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 	"github.com/fiatjaf/eventstore/badger"
+	"github.com/fiatjaf/khatru"
 	"github.com/nbd-wtf/go-nostr"
 )
 
@@ -25,7 +27,8 @@ func TestPersistence(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(db.Close)
-		server := httptest.NewServer(newRelay(db))
+		relay := newRelay(db)
+		server := httptest.NewServer(relay)
 		t.Cleanup(server.Close)
 		client, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
 		if err != nil {
@@ -55,6 +58,23 @@ func TestPersistence(t *testing.T) {
 	other := sign(key, 30023, now, "別の記事", nostr.Tag{"d", "second"})
 	anotherAuthor := sign(nostr.GeneratePrivateKey(), 30023, now, "別の著者", d)
 	note := sign(key, 1, now, "短文")
+	deleted := sign(key, 1, now-1, "削除対象")
+	deletion := sign(key, 5, now, "", nostr.Tag{"e", deleted.ID})
+	var extra []nostr.Event
+	want := map[string]bool{a.ID: true, other.ID: true, anotherAuthor.ID: true, note.ID: true}
+	for _, slug := range []string{"post-long", "post", "", strings.Repeat("x", 101), "topic"} {
+		tags := nostr.Tags{{"d", slug}}
+		if slug == "post-long" {
+			tags = append(tags, nostr.Tag{"t", "topic"})
+		}
+		first := sign(key, 30023, now-2, "旧版"+slug, tags...)
+		if slug == "" {
+			first = sign(key, 30023, now-2, "識別子なし")
+		}
+		last := sign(key, 30023, now-1, "新版"+slug, tags...)
+		extra = append(extra, first, last)
+		want[last.ID] = true
+	}
 	ephemeral := sign(key, 20001, now, "一時イベント")
 
 	send := func(t *testing.T, client *websocket.Conn, msg ...any) {
@@ -79,12 +99,31 @@ func TestPersistence(t *testing.T) {
 
 	t.Run("publish", func(t *testing.T) {
 		client := start(t)
-		for _, event := range []nostr.Event{old, other, anotherAuthor, b, a, b, old, note} {
+		publish := func(event nostr.Event, accepted bool) {
+			t.Helper()
 			send(t, client, "EVENT", event)
-			reply, ok := read(t, client).(*nostr.OKEnvelope)
-			if !ok || !reply.OK || reply.EventID != event.ID {
-				t.Fatalf("publish %q: %v", event.Content, reply)
+			msg := read(t, client)
+			reply, ok := msg.(*nostr.OKEnvelope)
+			if !ok || reply.OK != accepted || reply.EventID != event.ID {
+				t.Errorf("publish %q: %v", event.Content, msg)
 			}
+		}
+		for _, event := range []nostr.Event{old, other, anotherAuthor, b, a, note} {
+			publish(event, true)
+		}
+		for _, event := range extra {
+			publish(event, true)
+		}
+		publish(deleted, true)
+		publish(deletion, true)
+		publish(deleted, false)
+
+		send(t, client, "REQ", "articles", nostr.Filter{Kinds: []int{30023}, LimitZero: true})
+		if _, ok := read(t, client).(*nostr.EOSEEnvelope); !ok {
+			t.Fatal("expected EOSE")
+		}
+		for _, event := range []nostr.Event{b, old, a} {
+			publish(event, true)
 		}
 
 		send(t, client, "REQ", "live", nostr.Filter{Kinds: []int{20001}})
@@ -111,7 +150,7 @@ func TestPersistence(t *testing.T) {
 	t.Run("reopen", func(t *testing.T) {
 		client := start(t)
 		send(t, client, "REQ", "saved", nostr.Filter{Kinds: []int{1, 30023, 20001}})
-		want := map[string]bool{a.ID: true, other.ID: true, anotherAuthor.ID: true, note.ID: true}
+
 		for {
 			switch msg := read(t, client).(type) {
 			case *nostr.EventEnvelope:
@@ -129,4 +168,38 @@ func TestPersistence(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestConcurrentSubscriptions(t *testing.T) {
+	relay := khatru.NewRelay()
+	server := httptest.NewServer(relay)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	client, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseNow()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ctx.Err() == nil {
+			relay.BroadcastEvent(&nostr.Event{Kind: 1})
+			time.Sleep(time.Microsecond)
+		}
+	}()
+	defer func() { cancel(); <-done }()
+	for i := range 50 {
+		id := fmt.Sprint(i)
+		if err := wsjson.Write(ctx, client, []any{"REQ", id, nostr.Filter{Kinds: []int{30023}}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := client.Read(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := wsjson.Write(ctx, client, []any{"CLOSE", id}); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

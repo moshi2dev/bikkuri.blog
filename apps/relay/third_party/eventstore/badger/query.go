@@ -47,25 +47,25 @@ func (b *BadgerBackend) QueryEvents(ctx context.Context, filter nostr.Filter) (c
 
 	// fmt.Println("limit", limit)
 
-	go b.View(func(txn *badger.Txn) error {
-		defer close(ch)
-
-		results, err := b.query(txn, filter, limit)
+	err := b.View(func(txn *badger.Txn) error {
+		results, err := b.query(txn, filter, limit, nil)
 		if err != nil {
 			return err
 		}
 
+		// 呼び出し側が最初の 1 件だけを読む場合もトランザクションを終了する。
+		ch = make(chan *nostr.Event, len(results))
 		for _, evt := range results {
 			ch <- evt.Event
 		}
 
 		return nil
 	})
-
-	return ch, nil
+	close(ch)
+	return ch, err
 }
 
-func (b *BadgerBackend) query(txn *badger.Txn, filter nostr.Filter, limit int) ([]internal.IterEvent, error) {
+func (b *BadgerBackend) query(txn *badger.Txn, filter nostr.Filter, limit int, identifier *string) ([]internal.IterEvent, error) {
 	queries, extraFilter, since, err := prepareQueries(filter)
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ func (b *BadgerBackend) query(txn *badger.Txn, filter nostr.Filter, limit int) (
 					}
 
 					// check if this matches the other filters that were not part of the index
-					if extraFilter != nil && !filterMatchesTags(extraFilter, event) {
+					if !filter.Matches(event) || (identifier != nil && event.Tags.GetD() != *identifier) {
 						// fmt.Println("        skipped (filter)", extraFilter, event)
 						return nil
 					}

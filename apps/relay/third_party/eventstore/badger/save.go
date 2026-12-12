@@ -13,6 +13,8 @@ import (
 )
 
 func (b *BadgerBackend) SaveEvent(ctx context.Context, evt *nostr.Event) error {
+	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
 	// sanity checking
 	if evt.CreatedAt > math.MaxUint32 || evt.Kind > math.MaxUint16 {
 		return fmt.Errorf("event with values out of expected boundaries")

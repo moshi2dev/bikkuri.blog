@@ -3,6 +3,7 @@ package badger
 import (
 	"encoding/binary"
 	"fmt"
+	"sync"
 	"sync/atomic"
 
 	"github.com/dgraph-io/badger/v4"
@@ -38,7 +39,8 @@ type BadgerBackend struct {
 
 	*badger.DB
 
-	serial atomic.Uint32
+	serial  atomic.Uint32
+	writeMu sync.Mutex
 }
 
 func (b *BadgerBackend) Init() error {

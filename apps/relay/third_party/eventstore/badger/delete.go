@@ -12,6 +12,8 @@ import (
 var serialDelete uint32 = 0
 
 func (b *BadgerBackend) DeleteEvent(ctx context.Context, evt *nostr.Event) error {
+	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
 	deletionHappened := false
 
 	err := b.Update(func(txn *badger.Txn) error {

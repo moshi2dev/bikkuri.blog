@@ -69,6 +69,10 @@ func prepareQueries(filter nostr.Filter) (
 		tagKey, tagValues, goodness := internal.ChooseNarrowestTag(filter)
 
 		// we won't use a tag index for this as long as we have something else to match with
+		// d と a は空文字や長い値が索引にない場合もあるため、候補を本文で照合する。
+		if tagKey == "d" || tagKey == "a" {
+			goto pubkeyMatching
+		}
 		if goodness < 3 && (len(filter.Authors) > 0 || len(filter.Kinds) > 0) {
 			goto pubkeyMatching
 		}

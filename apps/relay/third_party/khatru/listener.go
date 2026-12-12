@@ -24,6 +24,8 @@ type listener struct {
 }
 
 func (rl *Relay) GetListeningFilters() []nostr.Filter {
+	rl.clientsMutex.Lock()
+	defer rl.clientsMutex.Unlock()
 	respfilters := make([]nostr.Filter, len(rl.listeners))
 	for i, l := range rl.listeners {
 		respfilters[i] = l.filter
@@ -134,9 +136,13 @@ func (rl *Relay) removeClientAndListeners(ws *WebSocket) {
 
 // returns how many listeners were notified
 func (rl *Relay) notifyListeners(event *nostr.Event) int {
+	// 送信中にほかの接続の購読変更を止めないよう、一覧だけをロック中に複製する。
+	rl.clientsMutex.Lock()
+	listeners := slices.Clone(rl.listeners)
+	rl.clientsMutex.Unlock()
 	count := 0
 listenersloop:
-	for _, listener := range rl.listeners {
+	for _, listener := range listeners {
 		if listener.filter.Matches(event) {
 			for _, pb := range rl.PreventBroadcast {
 				if pb(listener.ws, event) {
