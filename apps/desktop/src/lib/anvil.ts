@@ -8,8 +8,13 @@ export const testRecipient = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
 
 export async function connectAnvil() {
   const client = createWalletClient({ chain: anvil, transport: http() });
-  if ((await client.getChainId()) !== anvil.id)
-    throw new Error("Anvil のチェーン ID は 31337 にしてください。");
+  const chainId = await client.getChainId().catch((cause) => {
+    throw new Error(
+      `Anvil（${anvil.rpcUrls.default.http[0]}）に接続できません。起動状態を確認してください。再起動した場合は模擬 JPYC を再デプロイしてください。`,
+      { cause },
+    );
+  });
+  if (chainId !== anvil.id) throw new Error("Anvil のチェーン ID は 31337 にしてください。");
   const code = await getCode(client, { address: mockJpyc });
   if (!code) throw new Error("Anvil に模擬 JPYC をデプロイしてください。");
   if (!(await client.getAddresses()).length) throw new Error("Anvil のテスト口座がありません。");

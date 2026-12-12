@@ -8,6 +8,15 @@ test("uses the first contract deployed by Anvil's first account", () => {
   expect(mockJpyc).toBe(getContractAddress({ from: sender, nonce: 0n }));
 });
 
+test("explains how to recover when Anvil is offline", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
+  try {
+    await expect(connectAnvil()).rejects.toThrow(/127\.0\.0\.1:8545.*起動状態.*再デプロイ/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("checks the local chain, deployment and unlocked accounts before connecting", async () => {
   const fetch = vi.fn(async (_url: string, { body }: { body: string }) => {
     const { id, method } = JSON.parse(body);
