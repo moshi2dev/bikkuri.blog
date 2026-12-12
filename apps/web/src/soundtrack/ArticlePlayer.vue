@@ -301,7 +301,7 @@ defineExpose({ prepare, select, stop });
   gap: 0.65rem;
   border: 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 0.6rem;
   background: transparent;
   text-align: start;
 }

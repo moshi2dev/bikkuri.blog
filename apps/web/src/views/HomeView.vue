@@ -156,6 +156,13 @@ async function signOut() {
   cursor: pointer;
 }
 
+.account-menu--ready summary {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
 .account-menu:not(.account-menu--ready) {
   width: 100%;
 }
@@ -172,9 +179,11 @@ async function signOut() {
   z-index: 2;
   inset: calc(100% + 0.65rem) 0 auto auto;
   width: min(22rem, calc(100vw - 2rem));
-  padding: 0.85rem;
+  padding: 1rem;
   border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
   background: var(--surface);
+  box-shadow: var(--elevation);
 }
 
 .workspace {

@@ -80,18 +80,28 @@ function time(seconds: number) {
 
 <style scoped>
 :global(body:has(.player-dock)) {
-  padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(9.75rem + env(safe-area-inset-bottom));
 }
 
 .player-dock {
   position: fixed;
-  inset: auto 0 0;
-  z-index: 10;
-  padding: 0.6rem max(0.75rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom))
+  inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.65rem, env(safe-area-inset-bottom))
     max(0.75rem, env(safe-area-inset-left));
-  border-top: 1px solid #454049;
+  z-index: 10;
+  max-width: 60rem;
+  margin-inline: auto;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #49434d;
+  border-radius: var(--radius-surface);
   background: #211e24;
   color: #fff;
+  box-shadow:
+    0 3px 7px #23202730,
+    0 17px 38px #23202744;
+}
+
+.player-dock :focus-visible {
+  outline-color: #ffd3ea;
 }
 
 .dock-content,
@@ -104,8 +114,6 @@ function time(seconds: number) {
 }
 
 .dock-content {
-  max-width: 70rem;
-  margin: auto;
   gap: 1.25rem;
 }
 
@@ -115,6 +123,7 @@ function time(seconds: number) {
 .now img {
   flex: none;
   object-fit: cover;
+  border-radius: 0.55rem;
 }
 .identity {
   flex: 1;
@@ -148,6 +157,7 @@ function time(seconds: number) {
 .transport .toggle {
   display: grid;
   place-items: center;
+  border-radius: 50%;
   background: #fff;
   color: #211e24;
 }
@@ -183,6 +193,9 @@ function time(seconds: number) {
 }
 
 @media (max-width: 42rem) {
+  .player-dock {
+    padding-inline: 0.65rem;
+  }
   .dock-content {
     display: grid;
     gap: 0.4rem;

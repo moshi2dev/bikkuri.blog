@@ -146,7 +146,12 @@ async function generate() {
 <style scoped>
 .composer {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.65rem;
+  padding: clamp(0.95rem, 3vw, 1.35rem);
+  border: 1px solid #e9e5eb;
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--elevation);
 }
 
 h1 {
@@ -157,6 +162,7 @@ h1 {
 
 .composer > input {
   width: 100%;
+  background: #faf9fb;
 }
 
 .actions {

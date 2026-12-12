@@ -5,10 +5,14 @@
 <style>
 :root {
   color-scheme: light;
+  --canvas: #f7f6f8;
   --surface: #fff;
   --ink: #222125;
   --accent: #8b2c59;
   --line: #dedade;
+  --radius-control: 0.8rem;
+  --radius-surface: 1.35rem;
+  --elevation: 0 2px 5px #29242d0a, 0 14px 34px #29242d12;
 }
 
 * {
@@ -17,7 +21,7 @@
 
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--canvas);
   color: var(--ink);
   font:
     1rem/1.6 system-ui,
@@ -54,7 +58,7 @@ textarea {
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--line);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: inherit;
   font: inherit;

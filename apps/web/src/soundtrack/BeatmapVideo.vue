@@ -43,6 +43,7 @@ watch(() => [props.position, props.playing], sync);
 video {
   width: clamp(5.5rem, 20vw, 11rem);
   aspect-ratio: 16 / 9;
+  border-radius: 0.55rem;
   object-fit: contain;
   background: #121014;
 }
