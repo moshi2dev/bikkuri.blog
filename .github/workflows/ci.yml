@@ -14,8 +14,60 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      check: ${{ steps.diff.outputs.check }}
+      desktop: ${{ steps.diff.outputs.desktop }}
+      utils: ${{ steps.diff.outputs.utils }}
+      tauri: ${{ steps.diff.outputs.tauri }}
+      relay: ${{ steps.diff.outputs.relay }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          check=false desktop=false utils=false tauri=false relay=false
+          # Compare the PR merge commit with its base, or the push with the previous main.
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only --no-renames -z "$BASE" HEAD > "$RUNNER_TEMP/paths"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                *.md) check=true ;;
+                apps/relay/*) relay=true ;;
+                apps/desktop/src-tauri/*)
+                  tauri=true
+                  case "$path" in *.json|*.html) check=true ;; esac
+                  ;;
+                apps/desktop/*) check=true desktop=true ;;
+                packages/utils/*) check=true utils=true ;;
+                package.json|pnpm-*|tsconfig.json|vite.config.ts)
+                  check=true desktop=true utils=true tauri=true ;;
+                *)
+                  check=true desktop=true utils=true tauri=true relay=true ;;
+              esac
+            done < "$RUNNER_TEMP/paths"
+          else
+            # A new branch or force push may have no reachable previous commit.
+            check=true desktop=true utils=true tauri=true relay=true
+          fi
+          {
+            echo "check=$check"
+            echo "desktop=$desktop"
+            echo "utils=$utils"
+            echo "tauri=$tauri"
+            echo "relay=$relay"
+          } >> "$GITHUB_OUTPUT"
+
   check:
     name: Check
+    needs: changes
+    if: needs.changes.outputs.check == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +76,17 @@ jobs:
           node-version: "24"
           cache: true
       - run: vp check
-      - run: vp test
-      - run: vp -C apps/desktop build
-      - run: vp -C packages/utils pack
+      - if: needs.changes.outputs.desktop == 'true' || needs.changes.outputs.utils == 'true'
+        run: vp test
+      - if: needs.changes.outputs.desktop == 'true'
+        run: vp -C apps/desktop build
+      - if: needs.changes.outputs.utils == 'true'
+        run: vp -C packages/utils pack
 
   tauri:
     name: Tauri
+    needs: changes
+    if: needs.changes.outputs.tauri == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +101,8 @@ jobs:
 
   relay:
     name: Relay
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
