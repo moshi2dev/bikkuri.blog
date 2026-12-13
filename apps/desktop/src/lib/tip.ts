@@ -40,7 +40,7 @@ export function createTipBatch(send: (count: number) => void) {
       const total = count;
       cancel();
       send(total);
-    }, 500);
+    }, 1500);
     return count;
   }
 
