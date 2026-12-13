@@ -23,14 +23,38 @@ export const tipSettings = v.object({
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
 
-export function tipAmount(decimals: number) {
+export function createTipBatch(send: (count: number) => void) {
+  let count = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancel() {
+    clearTimeout(timer);
+    timer = undefined;
+    count = 0;
+  }
+
+  function add() {
+    count++;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const total = count;
+      cancel();
+      send(total);
+    }, 500);
+    return count;
+  }
+
+  return { add, cancel };
+}
+
+export function tipAmount(decimals: number, count = 1) {
   return v.pipe(
     decimalAmount,
     v.check(
       (value) => (value.split(".")[1]?.length ?? 0) <= decimals,
       "金額の小数桁数が多すぎます。",
     ),
-    v.transform((value) => parseUnits(value, decimals)),
+    v.transform((value) => parseUnits(value, decimals) * BigInt(count)),
     v.minValue(1n, "金額は 0 より大きくしてください。"),
   );
 }
