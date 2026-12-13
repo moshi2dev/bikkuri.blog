@@ -2,7 +2,6 @@ import { expect, test, vi } from "vite-plus/test";
 import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "viem";
 import * as v from "valibot";
 import {
-  createTipBatch,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
@@ -15,47 +14,6 @@ const token = "0x1111111111111111111111111111111111111111";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
-
-test("最後に押してから 1.5 秒後に合計額を一度だけ送り、次の送金は 1 回分から始める", () => {
-  vi.useFakeTimers();
-  try {
-    const send = vi.fn();
-    const batch = createTipBatch((count) => send(v.parse(tipAmount(2), "10.25") * BigInt(count)));
-    expect(batch.add()).toBe(1);
-    vi.advanceTimersByTime(400);
-    expect(batch.add()).toBe(2);
-    vi.advanceTimersByTime(400);
-    expect(batch.add()).toBe(3);
-    vi.advanceTimersByTime(1499);
-    expect(send).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(send.mock.calls).toEqual([[3075n]]);
-
-    expect(batch.add()).toBe(1);
-    vi.advanceTimersByTime(1500);
-    expect(send.mock.calls).toEqual([[3075n], [1025n]]);
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("取り消した分は送金せず、次の連打にも含めない", () => {
-  vi.useFakeTimers();
-  try {
-    const send = vi.fn();
-    const batch = createTipBatch(send);
-    batch.add();
-    batch.add();
-    batch.cancel();
-    vi.advanceTimersByTime(1500);
-    expect(send).not.toHaveBeenCalled();
-    expect(batch.add()).toBe(1);
-    vi.advanceTimersByTime(1500);
-    expect(send.mock.calls).toEqual([[1]]);
-  } finally {
-    vi.useRealTimers();
-  }
-});
 
 test("連打中の合計金額を小数の丸め誤差なく表示する", () => {
   expect(formatTipTotal("0.1", 3)).toBe("0.3");

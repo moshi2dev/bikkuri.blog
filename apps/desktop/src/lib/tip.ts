@@ -24,30 +24,6 @@ export const tipSettings = v.object({
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
 
-export function createTipBatch(send: (count: number) => void) {
-  let count = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  function cancel() {
-    clearTimeout(timer);
-    timer = undefined;
-    count = 0;
-  }
-
-  function add() {
-    count++;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const total = count;
-      cancel();
-      send(total);
-    }, 1500);
-    return count;
-  }
-
-  return { add, cancel };
-}
-
 export function formatTipTotal(amount: string, count: number) {
   // 連打中はコントラクトを照会せず、設定金額の小数桁数で計算する。
   const decimals = amount.split(".")[1]?.length ?? 0;
@@ -84,7 +60,7 @@ export function hasTipTransfer(
   );
 }
 
-function walletRejectionCode(error: unknown) {
+export function walletRejectionCode(error: unknown) {
   const seen = new Set<object>();
   let current = error;
   while (typeof current === "object" && current !== null && !seen.has(current)) {
