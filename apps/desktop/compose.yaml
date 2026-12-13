@@ -1,0 +1,15 @@
+name: bikkuri-desktop
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:v1.10.1
+    network_mode: bridge
+    init: true
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - ./scripts/anvil.sh:/tmp/anvil.sh:ro
+      - ./dev/MockJPYC.sol:/tmp/MockJPYC.sol:ro
+    working_dir: /tmp
+    environment:
+      ETH_RPC_URL: http://127.0.0.1:8545
+    entrypoint: ["/bin/sh", "anvil.sh"]

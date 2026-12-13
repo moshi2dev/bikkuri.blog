@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { recentConversation, type Message } from "./conversation";
 
-test("keeps the latest 19 turns and includes the next message", () => {
+test("直近 19 往復の会話に次のメッセージを加える", () => {
   const history = Array.from({ length: 24 }, (_, index) => [
     { role: "user" as const, content: `質問 ${index}` },
     { role: "assistant" as const, content: `回答 ${index}` },
@@ -14,7 +14,7 @@ test("keeps the latest 19 turns and includes the next message", () => {
   expect(conversation.at(-1)).toEqual({ role: "user", content: "次の質問" });
 });
 
-test("omits older turns that exceed the character limit", () => {
+test("文字数の上限を超える古い会話を省く", () => {
   const history: Message[] = [
     { role: "user", content: "古い質問" },
     { role: "assistant", content: "古い回答" },

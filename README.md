@@ -10,6 +10,30 @@ Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシス
 vp run dev
 ```
 
+### Anvil でびっくりバンを試す
+
+実資金や WalletConnect を使わず、模擬 JPYC で送金を試せます。
+リポジトリのルートで Anvil をバックグラウンド起動し、同じターミナルで開発アプリを起動します。
+起動と停止には既定で Docker を使います。
+Podman を使う場合は、同じターミナルで事前に `export CONTAINER_ENGINE=podman` を実行してください。
+
+```bash
+vp run desktop#anvil:up
+VITE_TIP_NETWORK=anvil vp run dev
+```
+
+画面に「Anvil（開発用）」と表示されたら、「テスト口座に接続」→「びっくりバン」の順に押します。
+残高の確認方法や接続できないときの対処は、[デスクトップ版の README](apps/desktop/README.md#anvil-で送金を検証する) を参照してください。
+
+アプリを終了したら、次のコマンドで Anvil を停止します。
+コンテナを削除すると、テスト用の取引と残高は消えます。
+
+```bash
+vp run desktop#anvil:down
+```
+
+### ビルドとインストール
+
 アプリをビルドします。
 
 ```bash
@@ -22,7 +46,10 @@ macOS アプリをビルドして `/Applications` に配置します。
 vp run desktop#install:macos
 ```
 
-コードの確認とテストには `vp check` と `vp test` を使います。Rust のテストとチェックは `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` と `cargo check --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml` を実行します。
+### チェックとテスト
+
+コードの確認とテストには `vp check` と `vp test` を使います。
+Rust のテストとチェックは `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` と `cargo check --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml` を実行します。
 
 ## リレーのローカル起動
 
