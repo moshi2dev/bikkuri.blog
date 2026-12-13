@@ -40,10 +40,8 @@ jobs:
               case "$path" in
                 *.md) check=true ;;
                 apps/relay/*) relay=true ;;
-                apps/desktop/src-tauri/*)
-                  tauri=true
-                  case "$path" in *.json|*.html) check=true ;; esac
-                  ;;
+                apps/desktop/src-tauri/*.rs|apps/desktop/src-tauri/Cargo.lock) tauri=true ;;
+                apps/desktop/src-tauri/*) check=true tauri=true ;;
                 apps/desktop/*) check=true desktop=true ;;
                 packages/utils/*) check=true utils=true ;;
                 package.json|pnpm-*|tsconfig.json|vite.config.ts)
