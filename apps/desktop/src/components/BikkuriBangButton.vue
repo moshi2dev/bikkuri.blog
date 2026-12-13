@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import { useTipBatch } from "../composables/useTipBatch";
-import { createPublicClient, createWalletClient, custom, erc20Abi, formatUnits, http } from "viem";
-import { anvil, polygon } from "viem/chains";
-import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
 import {
+  createPublicClient,
+  createWalletClient,
+  custom,
+  isAddressEqual,
+  erc20Abi,
+  formatUnits,
+  http,
+} from "viem";
+import { anvil, polygon } from "viem/chains";
+import { connectAnvil, testBang, mockJpyc, testRecipient } from "../lib/anvil";
+import {
+  tipCalls,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
@@ -13,7 +22,9 @@ import {
   walletConnectProjectId,
   walletRejectionCode,
 } from "../lib/tip";
+import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
 import * as v from "valibot";
+import type { WalletClient, Transport, Chain } from "viem";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 const local = import.meta.env.DEV && import.meta.env.VITE_TIP_NETWORK === "anvil";
@@ -22,24 +33,35 @@ const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADD
 const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
 const currency = local ? "模擬 JPYC" : "JPYC";
 const token = local ? mockJpyc : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
+const bang = local ? testBang : import.meta.env.VITE_BIKKURI_BANG_ADDRESS;
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 const pending = ref(false);
 const message = ref("");
 const transaction = ref("");
 const connected = ref(false);
 let testWallet: Awaited<ReturnType<typeof connectAnvil>> | undefined;
-let provider: EthereumProvider | undefined;
+let provider: Awaited<ReturnType<typeof EthereumProvider.init>> | undefined;
 const { count, sending, add, cancel } = useTipBatch(sendTip);
 const queuedTotal = computed(() => formatTipTotal(amount, count.value));
 
+let revision = 0;
+function walletChanged() {
+  revision++;
+  cancel();
+  message.value = "ウォレットの口座またはチェーンが変わりました。";
+}
+
 function handleDisconnect() {
+  revision++;
+  provider?.removeListener("accountsChanged", walletChanged);
+  provider?.removeListener("chainChanged", walletChanged);
   cancel();
   connected.value = false;
   if (!pending.value) message.value = "ウォレットの接続が切れました。";
 }
 
 onUnmounted(() => {
-  connected.value = false;
+  handleDisconnect();
   provider?.removeListener("disconnect", handleDisconnect);
 });
 
@@ -70,6 +92,8 @@ async function connectWallet() {
       message.value = "ウォレットに接続できませんでした。";
       return;
     }
+    provider.on("accountsChanged", walletChanged);
+    provider.on("chainChanged", walletChanged);
     provider.once("disconnect", handleDisconnect);
     connected.value = true;
     message.value = "ウォレットに接続しました。";
@@ -83,7 +107,7 @@ async function connectWallet() {
 
 async function sendTip(times: number) {
   if (pending.value || !connected.value) return;
-  const wallet = local
+  const wallet: WalletClient<Transport, Chain> | undefined = local
     ? testWallet
     : provider?.session
       ? createWalletClient({ chain: polygon, transport: custom(provider) })
@@ -94,18 +118,41 @@ async function sendTip(times: number) {
   }
   transaction.value = "";
   message.value = `${times} 回分の送金を準備しています。`;
+  const start = revision;
   let outcomeUnknown = false;
+  let approvalPending = false;
+  let requesting = false;
   try {
-    const settings = v.safeParse(tipSettings, { recipient, token, amount });
+    const settings = v.safeParse(tipSettings, { recipient, token, bang, amount });
     if (!settings.success) {
       throw new Error("投げ銭の設定を確認してください。");
     }
-    const { recipient: recipientAddress, token: tokenAddress } = settings.output;
+    const { recipient: recipientAddress, token: tokenAddress, bang: contract } = settings.output;
     const client = createPublicClient({ chain, transport: http() });
     const [account] = await wallet.getAddresses();
     if (!account) throw new Error("ウォレットのアカウントを選択してください。");
-    if ((await wallet.getChainId()) !== chain.id)
-      throw new Error(`${chain.name} に切り替えてください。`);
+    const checkWallet = async () => {
+      const [current] = await wallet.getAddresses();
+      const network = await wallet.getChainId();
+      if (
+        !connected.value ||
+        start !== revision ||
+        !current ||
+        !isAddressEqual(account, current) ||
+        network !== chain.id
+      ) {
+        cancel();
+        throw new Error(`接続口座と ${chain.name} への接続を確認してください。`);
+      }
+    };
+    await checkWallet();
+    if (isAddressEqual(account, recipientAddress)) throw new Error("自分には送金できません。");
+    const configured = await client.readContract({
+      address: contract,
+      abi: bikkuriBangAbi,
+      functionName: "token",
+    });
+    if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
     const decimals = await client.readContract({
       address: tokenAddress,
       abi: erc20Abi,
@@ -114,47 +161,104 @@ async function sendTip(times: number) {
     if (!connected.value) return;
     const value = v.parse(tipAmount(decimals), settings.output.amount) * BigInt(times);
     const total = `${times} 回分（${formatUnits(value, decimals)} ${currency}）`;
-    message.value = local
-      ? `Anvil で${total}を送金しています。`
-      : `ウォレットで${total}の送金を承認してください。`;
-    outcomeUnknown = true;
-    const hash = await wallet
-      .writeContract({
-        account,
+    const allowance = () =>
+      client.readContract({
         address: tokenAddress,
         abi: erc20Abi,
-        functionName: "transfer",
-        args: [recipientAddress, value],
-      })
-      .catch(async (error: unknown) => {
-        outcomeUnknown = !walletRejectionCode(error);
-        if (local) throw error;
-        message.value = await tipRequestError(error, () => {
-          message.value = "送金依頼が拒否されました。手数料用の POL 残高を確認しています。";
-          return client.getBalance({ address: account });
-        });
+        functionName: "allowance",
+        args: [account, contract],
       });
-    if (!hash) return;
+    const calls = tipCalls(tokenAddress, contract, recipientAddress, value, await allowance());
+    const methods = provider?.session?.namespaces.eip155?.methods ?? [];
+    const canBatch =
+      calls.length > 1 &&
+      ["wallet_getCapabilities", "wallet_sendCalls", "wallet_getCallsStatus"].every((m) =>
+        methods.includes(m),
+      );
+    const capabilities = canBatch
+      ? await wallet.getCapabilities({ account, chainId: chain.id }).catch(() => undefined)
+      : undefined;
+    let hash;
+    if (capabilities?.atomic?.status === "supported") {
+      await checkWallet();
+      message.value = `${total}の利用枠変更と送金をまとめて承認してください。`;
+      outcomeUnknown = true;
+      requesting = true;
+      const { id } = await wallet.sendCalls({ account, calls, forceAtomic: true });
+      requesting = false;
+      message.value = `${total}の一括処理の確定を待っています。`;
+      const result = await wallet.waitForCallsStatus({ id });
+      if (result.status === "failure" && result.statusCode < 600) {
+        outcomeUnknown = false;
+        throw new Error("一括処理に失敗しました。");
+      }
+      hash = result.receipts?.at(-1)?.transactionHash;
+      if (!hash || result.status !== "success")
+        throw new Error("一括処理の結果を確認できませんでした。");
+    } else {
+      for (const [index, call] of calls.entries()) {
+        await checkWallet();
+        const approve = index < calls.length - 1;
+        const action = !approve
+          ? `${total}の送金`
+          : index === calls.length - 2
+            ? `${total}の利用枠設定`
+            : "利用枠のゼロへの変更";
+        message.value = local
+          ? `Anvil で${action}を実行しています。`
+          : `ウォレットで${action}を承認してください。`;
+        transaction.value = "";
+        outcomeUnknown = true;
+        requesting = true;
+        hash = await wallet.sendTransaction({ ...call, account, chain });
+        requesting = false;
+        transaction.value = hash;
+        message.value = `${action}の確定を待っています。`;
+        if (!approve) break;
+        const receipt = await client.waitForTransactionReceipt({ hash });
+        outcomeUnknown = false;
+        if (receipt.status !== "success") throw new Error("利用枠を変更できませんでした。");
+        approvalPending = index === calls.length - 2;
+        if ((await allowance()) !== (approvalPending ? value : 0n))
+          throw new Error("利用枠が依頼と一致しません。");
+      }
+    }
+    if (!hash) throw new Error("送金を確認できませんでした。");
     transaction.value = hash;
-    message.value = "送金の確定を待っています。";
     const receipt = await client.waitForTransactionReceipt({ hash });
     if (receipt.status === "reverted") {
       outcomeUnknown = false;
-      message.value = "送金に失敗しました。";
-      return;
+      throw new Error("送金に失敗しました。");
     }
-    const transferred = hasTipTransfer(receipt, tokenAddress, account, recipientAddress, value);
+    const transferred = hasTipTransfer(
+      receipt,
+      tokenAddress,
+      contract,
+      account,
+      recipientAddress,
+      value,
+    );
     outcomeUnknown = !transferred;
+    if (transferred) approvalPending = false;
     message.value = transferred
       ? `びっくりバン ${total}を送金しました。`
       : "送金を確認できませんでした。トランザクションを確認してください。";
   } catch (error) {
-    message.value = transaction.value
-      ? "送金の状態を確認してください。"
-      : error instanceof Error
-        ? error.message
-        : "送金に失敗しました。";
+    if (requesting && walletRejectionCode(error)) {
+      outcomeUnknown = false;
+      message.value = await tipRequestError(error, async () => {
+        const [account] = await wallet.getAddresses();
+        return createPublicClient({ chain, transport: http() }).getBalance({ address: account });
+      });
+    } else {
+      message.value = outcomeUnknown
+        ? "取引結果を確認できませんでした。ウォレットの履歴を確認してください。"
+        : error instanceof Error
+          ? error.message
+          : "送金に失敗しました。";
+    }
   } finally {
+    if (approvalPending) message.value += " 承認済みの利用枠が残っている可能性があります。";
     if (outcomeUnknown && count.value) {
       message.value += ` 送金結果が不明なため、待機中の ${count.value} 回分は取り消しました。`;
       cancel();
@@ -167,8 +271,9 @@ async function disconnectWallet() {
   pending.value = true;
   try {
     if (provider?.session) await provider.disconnect();
+    handleDisconnect();
+    provider?.removeListener("disconnect", handleDisconnect);
     testWallet = undefined;
-    connected.value = false;
     message.value = "ウォレットの接続を解除しました。";
   } catch {
     message.value = "ウォレットの接続を解除できませんでした。";

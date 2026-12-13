@@ -18,17 +18,41 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 # びっくりバンの設定
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
+Polygon では `VITE_TIP_NETWORK=anvil` を外す。
+`contracts/BikkuriBang.sol` のデプロイ時に JPYC のアドレスをコンストラクタに渡し、デプロイした契約のアドレスを `VITE_BIKKURI_BANG_ADDRESS` に設定する。
+送金前に `token()` が返すアドレスと `VITE_JPYC_CONTRACT_ADDRESS` を照合する。
+照合だけでは契約の実装を確認できないため、利用枠を承認する前にデプロイ先とコードを確認する。
 Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する。
 設定はフロントエンドのビルド時に取り込まれ、アプリ内に公開されるため、秘密情報を設定しない。
 送金には WalletConnect 対応ウォレットと、Polygon 上の JPYC および手数料用の POL が必要。
 
 「びっくりバン」を押すと、送金待ちの回数と合計金額が表示される。
 最後に押してから 1 秒後に、設定金額 × 回数分をまとめてウォレットに依頼する。
+利用枠が足りない場合、必要に応じて既存の枠をゼロに戻し、合計額だけを承認してから送金する。
+ウォレットが一括実行に対応済み（`atomic.status = supported`）なら承認と送金をまとめて依頼し、それ以外は順番に依頼する。
+承認後に中断すると利用枠が残ることがある。
 送金中に押した分は、間隔が空いても次の 1 件にまとめる。
 前の送金結果が確定し、最後に押してから 1 秒以上経過すると、次の依頼を送る。
 
 拒否や失敗が確定した分は再送せず、待機中の分だけを次に依頼する。
 送金結果が不明な場合や、ウォレットを切断したとき、画面を離れたときは、待機中の分を破棄する。
+
+## 送金コントラクト
+
+`tip` は呼び出し元から指定された受取人に JPYC を直接移す。
+記事機能との連携までは `VITE_TIP_RECIPIENT_ADDRESS` を受取人とし、送金者の nostr 公開鍵と記事のイベント ID は両方とも 32 バイトのゼロを渡す。
+片方だけがゼロの場合は失敗する。
+公開鍵と記事 ID は自己申告で、署名や著者と受取人の対応は検証しない。
+両方の値はウォレットアドレスや金額とともに公開される。
+送金成功は JPYC の `Transfer` と送金コントラクトの `Tipped` の内容で確認する。
+
+リポジトリのルートで順に Solidity のテスト、ABI の再生成、生成済み ABI との照合を実行できる。
+
+```bash
+docker compose -f apps/desktop/compose.yaml run --rm --entrypoint forge anvil test --root . --contracts contracts
+vpx apps/desktop/scripts/bikkuri-abi.ts
+vpx apps/desktop/scripts/bikkuri-abi.ts --check
+```
 
 ## Anvil で送金を検証する
 
@@ -40,7 +64,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 実資金、WalletConnect、`.env.local` は不要。
 
 1. Anvil をバックグラウンドで起動する。
-   模擬 JPYC は自動でデプロイされ、先頭のテスト口座に 10,000 模擬 JPYC が発行される。
+   模擬 JPYC と送金コントラクトが順に自動でデプロイされ、先頭のテスト口座に 10,000 模擬 JPYC が発行される。
 
    ```bash
    vp run desktop#anvil:up

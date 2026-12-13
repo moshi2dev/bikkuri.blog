@@ -1,5 +1,8 @@
 import {
   erc20Abi,
+  encodeFunctionData,
+  isAddressEqual,
+  zeroHash,
   formatUnits,
   isAddress,
   parseEventLogs,
@@ -8,6 +11,7 @@ import {
   type Address,
   type TransactionReceipt,
 } from "viem";
+import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 
 const tipAddress = v.custom<Address>(
@@ -19,6 +23,7 @@ const decimalAmount = v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/));
 export const tipSettings = v.object({
   recipient: tipAddress,
   token: tipAddress,
+  bang: tipAddress,
   amount: decimalAmount,
 });
 
@@ -43,20 +48,64 @@ export function tipAmount(decimals: number) {
   );
 }
 
+// 記事機能と連携するまでは公開鍵と記事 ID をともに未指定とする。
+export const placeholder = { senderPubkey: zeroHash, articleEventId: zeroHash };
+
+export function tipCalls(
+  token: Address,
+  bang: Address,
+  recipient: Address,
+  amount: bigint,
+  allowance: bigint,
+) {
+  const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
+  return [
+    ...approvals.map((value) => ({
+      to: token,
+      data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [bang, value] }),
+    })),
+    {
+      to: bang,
+      data: encodeFunctionData({
+        abi: bikkuriBangAbi,
+        functionName: "tip",
+        args: [recipient, amount, placeholder.senderPubkey, placeholder.articleEventId],
+      }),
+    },
+  ];
+}
+
 export function hasTipTransfer(
   receipt: TransactionReceipt,
   token: Address,
+  bang: Address,
   from: Address,
   to: Address,
   value: bigint,
 ): boolean {
   if (receipt.status !== "success") return false;
-  return parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
-    (log) =>
-      log.address.toLowerCase() === token.toLowerCase() &&
-      log.args.from.toLowerCase() === from.toLowerCase() &&
-      log.args.to.toLowerCase() === to.toLowerCase() &&
-      log.args.value === value,
+  const tipped = parseEventLogs({
+    abi: bikkuriBangAbi,
+    eventName: "Tipped",
+    logs: receipt.logs,
+  }).some(
+    ({ address, args }) =>
+      isAddressEqual(address, bang) &&
+      isAddressEqual(args.sender, from) &&
+      isAddressEqual(args.recipient, to) &&
+      args.amount === value &&
+      args.senderPubkey === placeholder.senderPubkey &&
+      args.articleEventId === placeholder.articleEventId,
+  );
+  return (
+    tipped &&
+    parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
+      (log) =>
+        log.address.toLowerCase() === token.toLowerCase() &&
+        log.args.from.toLowerCase() === from.toLowerCase() &&
+        log.args.to.toLowerCase() === to.toLowerCase() &&
+        log.args.value === value,
+    )
   );
 }
 

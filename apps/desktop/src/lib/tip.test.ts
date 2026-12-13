@@ -1,5 +1,14 @@
 import { expect, test, vi } from "vite-plus/test";
-import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "viem";
+import {
+  decodeFunctionData,
+  zeroHash,
+  encodeAbiParameters,
+  encodeEventTopics,
+  erc20Abi,
+  toHex,
+  type TransactionReceipt,
+} from "viem";
+import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 import {
   formatTipTotal,
@@ -7,10 +16,12 @@ import {
   tipAmount,
   tipRequestError,
   tipSettings,
+  tipCalls,
   walletConnectProjectId,
 } from "./tip";
 
 const token = "0x1111111111111111111111111111111111111111";
+const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
@@ -23,7 +34,7 @@ test("連打中の合計金額を小数の丸め誤差なく表示する", () =>
 });
 
 test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
-  const settings = { token, recipient: to, amount: "10.25" };
+  const settings = { token, bang, recipient: to, amount: "10.25" };
   expect(v.safeParse(tipSettings, settings).success).toBe(true);
   for (const invalid of ["", "01", "00.1", "-1", "+1", ".5", "1.", "1e2"]) {
     expect(v.safeParse(tipSettings, { ...settings, amount: invalid }).success).toBe(false);
@@ -32,6 +43,7 @@ test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
     expect(v.safeParse(tipSettings, { ...settings, amount }).success).toBe(true);
   }
   for (const invalid of [undefined, "invalid", "0x0000000000000000000000000000000000000000"]) {
+    expect(v.safeParse(tipSettings, { ...settings, bang: invalid }).success).toBe(false);
     expect(v.safeParse(tipSettings, { ...settings, token: invalid }).success).toBe(false);
     expect(v.safeParse(tipSettings, { ...settings, recipient: invalid }).success).toBe(false);
   }
@@ -47,6 +59,26 @@ test("小数桁数を検証して投げ銭の金額を最小単位に変換す�
   expect(() => v.parse(schema, "0.00")).toThrow("金額は 0 より大きくしてください。");
 });
 
+test("既存の枠が不足した場合だけ合計額を承認し、送金に未連携の値を渡す", () => {
+  for (const [limit, expected] of [
+    [0n, [value]],
+    [1n, [0n, value]],
+    [value, []],
+    [value + 1n, []],
+  ] as const) {
+    const calls = tipCalls(token, bang, to, value, limit);
+    const tip = calls.pop()!;
+    expect(tip.to).toBe(bang);
+    expect(decodeFunctionData({ abi: bikkuriBangAbi, data: tip.data })).toEqual({
+      functionName: "tip",
+      args: [to, value, zeroHash, zeroHash],
+    });
+    expect(calls.map((call) => decodeFunctionData({ abi: erc20Abi, data: call.data }))).toEqual(
+      expected.map((amount) => ({ functionName: "approve", args: [bang, amount] })),
+    );
+  }
+});
+
 test("確定したトークン送金の内容が依頼と一致するか確認する", () => {
   const receipt = {
     status: "success",
@@ -56,11 +88,25 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
         topics: encodeEventTopics({ abi: erc20Abi, eventName: "Transfer", args: { from, to } }),
         data: toHex(value, { size: 32 }),
       },
+      {
+        address: bang,
+        topics: encodeEventTopics({
+          abi: bikkuriBangAbi,
+          eventName: "Tipped",
+          args: { sender: from, recipient: to, articleEventId: zeroHash },
+        }),
+        data: encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [value, zeroHash]),
+      },
     ],
   } as unknown as TransactionReceipt;
-  expect(hasTipTransfer(receipt, token, from, to, value)).toBe(true);
-  expect(hasTipTransfer(receipt, token, from, to, value + 1n)).toBe(false);
-  expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, from, to, value)).toBe(false);
+  expect(hasTipTransfer(receipt, token, bang, from, to, value)).toBe(true);
+  for (const log of receipt.logs)
+    expect(hasTipTransfer({ ...receipt, logs: [log] }, token, bang, from, to, value)).toBe(false);
+  expect(hasTipTransfer(receipt, token, token, from, to, value)).toBe(false);
+  expect(hasTipTransfer(receipt, token, bang, from, to, value + 1n)).toBe(false);
+  expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, bang, from, to, value)).toBe(
+    false,
+  );
 });
 
 test("送金拒否後に POL 残高がゼロなら原因を断定せずに残高を伝える", async () => {
