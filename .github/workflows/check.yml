@@ -1,0 +1,44 @@
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/check.yml"
+      - "apps/desktop/**"
+      - "!apps/desktop/src-tauri/**"
+      - "apps/desktop/src-tauri/**/*.json"
+      - "apps/desktop/src-tauri/**/*.html"
+      - "apps/desktop/src-tauri/**/*.toml"
+      - "packages/utils/**"
+      - "**/*.md"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "tsconfig.json"
+      - "vite.config.ts"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp check
+      - run: vp test
+      - run: vp -C apps/desktop build
+      - run: vp -C packages/utils pack
