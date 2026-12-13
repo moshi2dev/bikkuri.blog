@@ -4,11 +4,11 @@ import { connectAnvil, mockJpyc } from "./anvil";
 
 const sender = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
 
-test("uses the first contract deployed by Anvil's first account", () => {
+test("Anvil の最初のアカウントが最初にデプロイしたコントラクトを使う", () => {
   expect(mockJpyc).toBe(getContractAddress({ from: sender, nonce: 0n }));
 });
 
-test("explains how to recover when Anvil is offline", async () => {
+test("Anvil が停止しているときに復旧手順を案内する", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
   try {
     await expect(connectAnvil()).rejects.toThrow(
@@ -19,7 +19,7 @@ test("explains how to recover when Anvil is offline", async () => {
   }
 });
 
-test("checks the local chain, deployment and unlocked accounts before connecting", async () => {
+test("接続前にローカルチェーン、デプロイ状況、ロック解除済みのアカウントを確認する", async () => {
   const fetch = vi.fn(async (_url: string, { body }: { body: string }) => {
     const { id, method } = JSON.parse(body);
     return Response.json({ jsonrpc: "2.0", id, result: replies[method] });

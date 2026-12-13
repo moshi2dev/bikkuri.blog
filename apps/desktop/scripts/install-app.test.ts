@@ -1,6 +1,6 @@
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
 import { installAppBundle, resolveAppBundlePaths } from "./install-app.ts";
 
@@ -9,16 +9,16 @@ async function createBundle(path: string, value: string) {
   await writeFile(path, value);
 }
 
-test("resolves the app bundle relative to the installer script", () => {
+test("インストールスクリプトを基準にアプリバンドルのパスを解決する", () => {
   expect(
     resolveAppBundlePaths("/repo/apps/desktop/scripts/install-macos.ts", "/Applications"),
   ).toEqual({
-    source: "/repo/apps/desktop/src-tauri/target/release/bundle/macos/bikkuri.blog.app",
-    destination: "/Applications/bikkuri.blog.app",
+    source: resolve("/repo/apps/desktop/src-tauri/target/release/bundle/macos/bikkuri.blog.app"),
+    destination: join("/Applications", "bikkuri.blog.app"),
   });
 });
 
-test("installs a new app bundle and replaces an existing bundle", async () => {
+test("アプリバンドルを新規インストールし、既存のバンドルを置き換える", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const source = join(directory, "source.app");
   const destination = join(directory, "Applications", "bikkuri.blog.app");
@@ -41,7 +41,7 @@ test("installs a new app bundle and replaces an existing bundle", async () => {
   }
 });
 
-test("restores the existing app bundle when replacement fails", async () => {
+test("置き換えに失敗したら元のアプリバンドルを復元する", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const source = join(directory, "source.app");
   const destination = join(directory, "Applications", "bikkuri.blog.app");
@@ -68,7 +68,7 @@ test("restores the existing app bundle when replacement fails", async () => {
   }
 });
 
-test("leaves the installed app bundle unchanged when the source is missing", async () => {
+test("インストール元が見つからない場合は既存のアプリバンドルを変更しない", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bikkuri-install-test-"));
   const destination = join(directory, "Applications", "bikkuri.blog.app");
   await createBundle(destination, "old bundle");

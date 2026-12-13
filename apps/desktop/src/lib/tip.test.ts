@@ -15,7 +15,7 @@ const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
 
-test("validates tip addresses and decimal amounts", () => {
+test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
   const settings = { token, recipient: to, amount: "10.25" };
   expect(v.safeParse(tipSettings, settings).success).toBe(true);
   for (const invalid of ["", "01", "00.1", "-1", "+1", ".5", "1.", "1e2"]) {
@@ -36,7 +36,7 @@ test("validates tip addresses and decimal amounts", () => {
   expect(v.safeParse(walletConnectProjectId, "project-id").success).toBe(true);
 });
 
-test("verifies the confirmed token transfer and its details", () => {
+test("確定したトークン送金の内容が依頼と一致するか確認する", () => {
   const receipt = {
     status: "success",
     logs: [
@@ -52,14 +52,14 @@ test("verifies the confirmed token transfer and its details", () => {
   expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, from, to, value)).toBe(false);
 });
 
-test("reports zero POL after a rejected transfer without assuming the reason", async () => {
+test("送金拒否後に POL 残高がゼロなら原因を断定せずに残高を伝える", async () => {
   const message = await tipRequestError({ cause: { cause: { code: 4001 } } }, async () => 0n);
   expect(message).toContain("4001");
   expect(message).toContain("0 POL");
   expect(message).toContain("取引履歴");
 });
 
-test("preserves the rejection when POL is available or the balance lookup fails", async () => {
+test("POL 残高がある場合や残高の取得に失敗した場合は元の拒否内容を伝える", async () => {
   for (const balance of [
     async () => 1n,
     async () => {
@@ -73,7 +73,7 @@ test("preserves the rejection when POL is available or the balance lookup fails"
   }
 });
 
-test("passes through other errors without checking the balance", async () => {
+test("送金拒否以外のエラーは残高を確認せずにそのまま返す", async () => {
   const balance = vi.fn(async () => 0n);
   expect(await tipRequestError(new Error("offline"), balance)).toBe("offline");
   expect(balance).not.toHaveBeenCalled();
