@@ -9,7 +9,8 @@ Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する�
 
 以下のコマンドはリポジトリのルートから実行する。
 起動と停止には既定で Docker を使う。
-Podman を使う場合は、事前に `export CONTAINER_ENGINE=podman` を実行し、残高とログの確認では `docker compose` を `podman compose` に置き換える。
+Windows では Docker Desktop を Linux コンテナモードで起動しておく。
+Podman を使う場合は、事前に PowerShell では `$env:CONTAINER_ENGINE = "podman"`、Bash では `export CONTAINER_ENGINE=podman` を実行し、残高とログの確認では `docker compose` を `podman compose` に置き換える。
 Foundry と Solidity コンパイラはコンテナ内で動作する。
 実資金、WalletConnect、`.env.local` は不要。
 
@@ -22,6 +23,15 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 
 2. 同じターミナルで開発アプリを起動する。
 
+   PowerShell ではアプリ終了時に Anvil の指定を解除する。
+
+   ```powershell
+   $env:VITE_TIP_NETWORK = "anvil"
+   try { vp run dev } finally { Remove-Item Env:VITE_TIP_NETWORK }
+   ```
+
+   Bash では次のように実行する。
+
    ```bash
    VITE_TIP_NETWORK=anvil vp run dev
    ```
@@ -33,9 +43,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 3. 送金成功の表示とトランザクションハッシュを確認し、アプリを終了してから受取残高を確認する。
 
    ```bash
-   docker compose -f apps/desktop/compose.yaml exec anvil cast call --rpc-url http://127.0.0.1:8545 \
-     0x5FbDB2315678afecb367f032d93F642f64180aa3 'balanceOf(address)(uint256)' \
-     0x70997970c51812dc3a010c7d01b50e0d17dc79c8
+   docker compose -f apps/desktop/compose.yaml exec anvil cast call --rpc-url http://127.0.0.1:8545 0x5FbDB2315678afecb367f032d93F642f64180aa3 'balanceOf(address)(uint256)' 0x70997970c51812dc3a010c7d01b50e0d17dc79c8
    ```
 
    初回に 10 送ると、最小単位で `10000000000000000000`（小数 18 桁）になる。
@@ -49,4 +57,5 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
    ```
 
 接続できない場合は `docker compose -f apps/desktop/compose.yaml logs anvil` で「Anvil と模擬 JPYC の準備ができました。」と表示されているか確認する。
+以前から使っている作業ディレクトリで `anvil.sh: 2: set: Illegal option` が出る場合は、`apps/desktop/scripts/anvil.sh` の改行コードをエディターで LF に変更して保存し、手順 1 を再実行する。
 通常の `vp run dev` と本番ビルドでは Polygon と WalletConnect を使う。
