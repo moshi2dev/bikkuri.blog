@@ -41,7 +41,7 @@ func TestExpiration(t *testing.T) {
 		t.Fatal("accepted event at expiration")
 	}
 
-	// 投稿時の検証を通さず、保存後に期限が切れた状態を作る。
+	// 投稿時の検証を通さず、保存後に期限が切れた状態を作る
 	store, err := openStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

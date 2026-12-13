@@ -37,8 +37,10 @@ func (s *server) Close() {
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	// NIP-11: WebSocket と同じ URL で Accept ヘッダーに応じてリレー情報を返す
 	if req.Header.Get("Accept") == "application/nostr+json" {
 		w.Header().Set("Content-Type", "application/nostr+json")
+		// NIP-11: 別オリジンのクライアントからもリレー情報を取得できるようにする
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		json.NewEncoder(w).Encode(map[string]any{
 			"name":           "びっくりブログ",

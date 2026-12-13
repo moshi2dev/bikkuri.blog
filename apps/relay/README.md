@@ -39,6 +39,8 @@ WebSocket で次の JSON を送ると、最新の長文記事を最大 10 件取
 
 ## 実装の構成
 
+コードコメントの NIP 番号は [Nostr の仕様書リポジトリ](https://github.com/nostr-protocol/nips) にある各仕様の番号に対応します。
+
 - `websocket.go` は接続ごとの送受信と終了処理を担当します。
 - `relay.go` は `EVENT`（投稿）、`REQ`（購読）、`CLOSE`（購読解除）を処理します。
 - `event.go` は署名と有効期限を検証し、記事の置換・削除や重複の判定を行います。

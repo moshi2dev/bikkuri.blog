@@ -14,7 +14,7 @@ type session struct {
 	cancel context.CancelFunc
 }
 
-// 遅い接続への送信待ちでほかの購読者を止めない。
+// 遅い接続への送信待ちでほかの購読者を止めない
 func (c *session) send(fields ...any) {
 	select {
 	case c.out <- fields:
@@ -23,6 +23,7 @@ func (c *session) send(fields ...any) {
 	}
 }
 
+// NIP-01: 購読 ID は接続ごとに独立しているため、接続と ID の組で管理する
 type subscription struct {
 	client *session
 	id     string
@@ -31,7 +32,7 @@ type subscription struct {
 type relay struct {
 	store Repository
 	log   Logger
-	// 履歴取得から購読登録までの間に投稿が抜けないよう、保存と配信も同じ順序で処理する。
+	// 履歴取得から購読登録までの間に投稿が抜けないよう、保存と配信も同じ順序で処理する
 	mu            sync.Mutex
 	subscriptions map[subscription][]nostr.Filter
 }
@@ -73,6 +74,7 @@ func (r *relay) handle(ctx context.Context, c *session, msg nostr.Envelope) {
 func (r *relay) subscribe(ctx context.Context, sub subscription, filters []nostr.Filter) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// NIP-01: 同じ購読 ID の REQ は既存の購読を置き換える
 	delete(r.subscriptions, sub)
 	if sub.id == "" || len(sub.id) > 64 {
 		sub.client.send("CLOSED", sub.id, "invalid: subscription id")
@@ -93,6 +95,7 @@ func (r *relay) subscribe(ctx context.Context, sub subscription, filters []nostr
 	for _, e := range events {
 		sub.client.send("EVENT", sub.id, e)
 	}
+	// NIP-01: 履歴が 0 件でも EOSE を送り、新着の購読は継続する
 	sub.client.send("EOSE", sub.id)
 	r.subscriptions[sub] = filters
 }
@@ -103,6 +106,7 @@ func (r *relay) publish(ctx context.Context, e nostr.Event) (bool, string) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// NIP-01: 一時イベントは保存せず、現在の購読者にだけ配信する
 	if !e.Kind.IsEphemeral() {
 		err := r.store.Save(ctx, e)
 		switch {

@@ -20,7 +20,7 @@ func openStore(path string) (*badgerStore, error) {
 
 func (s *badgerStore) Close() error { return s.db.Close() }
 
-// キーの昇順で新しい投稿から読み、同じ秒では ID の小さい順にする。
+// NIP-01: キーの昇順で投稿を新しい順に取得し、同じ秒では ID の辞書順に並べる
 func put(tx *badger.Txn, e nostr.Event) error {
 	key := binary.BigEndian.AppendUint64([]byte("event/"), ^uint64(e.CreatedAt))
 	data, err := e.MarshalJSON()
@@ -89,6 +89,7 @@ func (s *badgerStore) Query(ctx context.Context, filters []nostr.Filter) ([]nost
 				if limit <= 0 {
 					limit = defaultLimit
 				}
+				// NIP-01: limit は履歴にだけ適用し、0 の場合はそのフィルターの履歴を返さない
 				if !f.LimitZero && counts[i] < limit && f.Matches(e) {
 					counts[i]++
 					matched = true
