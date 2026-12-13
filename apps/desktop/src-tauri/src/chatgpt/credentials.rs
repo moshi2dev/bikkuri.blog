@@ -55,8 +55,8 @@ fn credential_entry() -> Result<Entry, String> {
     Entry::new(SERVICE_NAME, ACCOUNT_NAME).map_err(|_| "REQUEST_FAILED".to_owned())
 }
 
-pub fn read_credential() -> Result<Option<Credential>, String> {
-    match credential_entry()?.get_password() {
+fn load_credential(entry: &Entry) -> Result<Option<Credential>, String> {
+    match entry.get_password() {
         Ok(value) => serde_json::from_str(&value)
             .map(Some)
             .map_err(|_| "REQUEST_FAILED".to_owned()),
@@ -65,16 +65,73 @@ pub fn read_credential() -> Result<Option<Credential>, String> {
     }
 }
 
+#[cfg(windows)]
+static SESSION: Mutex<Option<Credential>> = Mutex::new(None);
+
+pub fn read_credential() -> Result<Option<Credential>, String> {
+    #[cfg(windows)]
+    let session = SESSION.lock().map_err(|_| "REQUEST_FAILED".to_owned())?;
+    let stored = load_credential(&credential_entry()?)?;
+    #[cfg(windows)]
+    if let (Some(saved), Some(active)) = (&stored, session.as_ref()) {
+        if saved.access_token.is_empty() && saved.refresh_token == active.refresh_token {
+            return Ok(Some(active.clone()));
+        }
+    }
+    Ok(stored)
+}
+
+fn save_credential(entry: &Entry, credential: &Credential) -> Result<(), KeyringError> {
+    let value = serde_json::to_string(credential)
+        .map_err(|e| KeyringError::PlatformFailure(Box::new(e)))?;
+    entry.set_password(&value)
+}
+
+#[cfg(windows)]
+fn save_windows_credential(
+    entry: &Entry,
+    credential: &Credential,
+) -> Result<Option<Credential>, KeyringError> {
+    match save_credential(entry, credential) {
+        // Windows limits the UTF-16 password size. Keep a large access token
+        // in memory and force a refresh on first use after a restart.
+        Err(KeyringError::TooLong(..)) => {
+            let saved = Credential {
+                access_token: String::new(),
+                expires_at: 0,
+                ..credential.clone()
+            };
+            save_credential(entry, &saved)?;
+            Ok(Some(credential.clone()))
+        }
+        result => result.map(|()| None),
+    }
+}
+
 pub fn write_credential(credential: &Credential) -> Result<(), String> {
-    let value = serde_json::to_string(credential).map_err(|_| "REQUEST_FAILED".to_owned())?;
-    credential_entry()?
-        .set_password(&value)
-        .map_err(|_| "REQUEST_FAILED".to_owned())
+    let entry = credential_entry()?;
+    #[cfg(windows)]
+    {
+        let mut session = SESSION.lock().map_err(|_| "REQUEST_FAILED".to_owned())?;
+        *session =
+            save_windows_credential(&entry, credential).map_err(|_| "REQUEST_FAILED".to_owned())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    save_credential(&entry, credential).map_err(|_| "REQUEST_FAILED".to_owned())
 }
 
 pub fn delete_credential() -> Result<(), String> {
+    #[cfg(windows)]
+    let mut session = SESSION.lock().map_err(|_| "REQUEST_FAILED".to_owned())?;
     match credential_entry()?.delete_credential() {
-        Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
+        Ok(()) | Err(KeyringError::NoEntry) => {
+            #[cfg(windows)]
+            {
+                *session = None;
+            }
+            Ok(())
+        }
         Err(_) => Err("REQUEST_FAILED".to_owned()),
     }
 }
@@ -221,4 +278,34 @@ pub fn revoke_credential(credential: &Credential) -> bool {
         }
     }
     false
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn oversized_windows_credential_keeps_access_token_only_in_memory() {
+    let entry = Entry::new("bikkuri.blog.test", &Uuid::new_v4().to_string()).unwrap();
+    let credential = Credential {
+        client_id: "client".into(),
+        subject: "subject".into(),
+        email: None,
+        access_token: "a".repeat(5000),
+        refresh_token: "refresh".into(),
+        expires_at: 123456,
+        scopes: vec!["chatgpt.tokens.use.direct".into()],
+    };
+    assert!(matches!(
+        save_credential(&entry, &credential),
+        Err(KeyringError::TooLong(..))
+    ));
+    let active = save_windows_credential(&entry, &credential)
+        .unwrap()
+        .unwrap();
+    let stored = load_credential(&entry);
+    entry.delete_credential().unwrap();
+    let stored = stored.unwrap().unwrap();
+    assert_eq!(active.access_token, credential.access_token);
+    assert!(stored.access_token.is_empty());
+    assert_eq!(stored.expires_at, 0);
+    assert_eq!(stored.refresh_token, credential.refresh_token);
+    assert!(has_prompt_access(&stored));
 }
