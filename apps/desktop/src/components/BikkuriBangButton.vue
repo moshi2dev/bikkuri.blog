@@ -107,23 +107,22 @@ async function sendTip() {
     if (!v.safeParse(positiveTipValue, value).success)
       throw new Error("金額は 0 より大きくしてください。");
     message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
-    let hash;
-    try {
-      hash = await wallet.writeContract({
+    const hash = await wallet
+      .writeContract({
         account,
         address: tokenAddress,
         abi: erc20Abi,
         functionName: "transfer",
         args: [recipientAddress, value],
+      })
+      .catch(async (error: unknown) => {
+        if (local) throw error;
+        message.value = await tipRequestError(error, () => {
+          message.value = "送金依頼が拒否されました。手数料用の POL 残高を確認しています。";
+          return client.getBalance({ address: account });
+        });
       });
-    } catch (error) {
-      if (local) throw error;
-      message.value = await tipRequestError(error, () => {
-        message.value = "送金依頼が拒否されました。手数料用の POL 残高を確認しています。";
-        return client.getBalance({ address: account });
-      });
-      return;
-    }
+    if (!hash) return;
     transaction.value = hash;
     message.value = "送金の確定を待っています。";
     const receipt = await client.waitForTransactionReceipt({ hash });
