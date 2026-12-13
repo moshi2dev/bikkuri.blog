@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue";
-import { createPublicClient, createWalletClient, custom, erc20Abi, http, parseUnits } from "viem";
+import { createPublicClient, createWalletClient, custom, erc20Abi, http } from "viem";
 import { anvil, polygon } from "viem/chains";
 import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
 import {
   hasTipTransfer,
-  positiveTipValue,
   tipAmount,
   tipRequestError,
   tipSettings,
@@ -102,10 +101,7 @@ async function sendTip() {
       abi: erc20Abi,
       functionName: "decimals",
     });
-    if (!tipAmount(amount, decimals)) throw new Error("金額の小数桁数が多すぎます。");
-    const value = parseUnits(amount, decimals);
-    if (!v.safeParse(positiveTipValue, value).success)
-      throw new Error("金額は 0 より大きくしてください。");
+    const value = v.parse(tipAmount(decimals), settings.output.amount);
     message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
     const hash = await wallet
       .writeContract({

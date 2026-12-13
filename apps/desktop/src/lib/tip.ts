@@ -2,6 +2,7 @@ import {
   erc20Abi,
   isAddress,
   parseEventLogs,
+  parseUnits,
   zeroAddress,
   type Address,
   type TransactionReceipt,
@@ -12,33 +13,26 @@ const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
 );
 
-const integerPart = v.pipe(
-  v.string(),
-  v.digits(),
-  v.check((value) => value.length === 1 || !value.startsWith("0")),
-);
+const decimalAmount = v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/));
 
 export const tipSettings = v.object({
   recipient: tipAddress,
   token: tipAddress,
-  amount: v.pipe(
-    v.string(),
-    v.decimal(),
-    v.check((value) => v.safeParse(integerPart, value.split(".")[0]).success),
-  ),
+  amount: decimalAmount,
 });
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
-export const positiveTipValue = v.pipe(v.bigint(), v.minValue(1n));
 
-export function tipAmount(amount: string, decimals: number) {
-  return v.safeParse(
-    v.pipe(
-      v.string(),
-      v.check((value) => (value.split(".")[1]?.length ?? 0) <= decimals),
+export function tipAmount(decimals: number) {
+  return v.pipe(
+    decimalAmount,
+    v.check(
+      (value) => (value.split(".")[1]?.length ?? 0) <= decimals,
+      "金額の小数桁数が多すぎます。",
     ),
-    amount,
-  ).success;
+    v.transform((value) => parseUnits(value, decimals)),
+    v.minValue(1n, "金額は 0 より大きくしてください。"),
+  );
 }
 
 export function hasTipTransfer(

@@ -3,7 +3,6 @@ import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "vie
 import * as v from "valibot";
 import {
   hasTipTransfer,
-  positiveTipValue,
   tipAmount,
   tipRequestError,
   tipSettings,
@@ -28,12 +27,16 @@ test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
     expect(v.safeParse(tipSettings, { ...settings, token: invalid }).success).toBe(false);
     expect(v.safeParse(tipSettings, { ...settings, recipient: invalid }).success).toBe(false);
   }
-  expect(tipAmount("10.25", 2)).toBe(true);
-  expect(tipAmount("10.25", 1)).toBe(false);
-  expect(v.safeParse(positiveTipValue, 0n).success).toBe(false);
-  expect(v.safeParse(positiveTipValue, 1n).success).toBe(true);
   expect(v.safeParse(walletConnectProjectId, "").success).toBe(false);
   expect(v.safeParse(walletConnectProjectId, "project-id").success).toBe(true);
+});
+
+test("小数桁数を検証して投げ銭の金額を最小単位に変換する", () => {
+  const schema = tipAmount(2);
+  expect(v.parse(schema, "10.25")).toBe(1025n);
+  expect(v.parse(schema, "0.01")).toBe(1n);
+  expect(() => v.parse(schema, "0.001")).toThrow("金額の小数桁数が多すぎます。");
+  expect(() => v.parse(schema, "0.00")).toThrow("金額は 0 より大きくしてください。");
 });
 
 test("確定したトークン送金の内容が依頼と一致するか確認する", () => {
