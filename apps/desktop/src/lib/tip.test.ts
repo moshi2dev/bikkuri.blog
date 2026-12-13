@@ -3,6 +3,7 @@ import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "vie
 import * as v from "valibot";
 import {
   createTipBatch,
+  formatTipTotal,
   hasTipTransfer,
   tipAmount,
   tipRequestError,
@@ -19,7 +20,7 @@ test("最後に押してから 1.5 秒後に合計額を一度だけ送り、次
   vi.useFakeTimers();
   try {
     const send = vi.fn();
-    const batch = createTipBatch((count) => send(v.parse(tipAmount(2, count), "10.25")));
+    const batch = createTipBatch((count) => send(v.parse(tipAmount(2), "10.25") * BigInt(count)));
     expect(batch.add()).toBe(1);
     vi.advanceTimersByTime(400);
     expect(batch.add()).toBe(2);
@@ -54,6 +55,13 @@ test("取り消した分は送金せず、次の連打にも含めない", () =>
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("連打中の合計金額を小数の丸め誤差なく表示する", () => {
+  expect(formatTipTotal("0.1", 3)).toBe("0.3");
+  expect(formatTipTotal("10", 12)).toBe("120");
+  expect(formatTipTotal("0.000000000000000001", 3)).toBe("0.000000000000000003");
+  expect(formatTipTotal("invalid", 2)).toBeUndefined();
 });
 
 test("投げ銭のアドレスと金額の小数桁数を検証する", () => {

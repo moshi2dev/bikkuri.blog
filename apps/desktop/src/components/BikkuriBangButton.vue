@@ -5,6 +5,7 @@ import { anvil, polygon } from "viem/chains";
 import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
 import {
   createTipBatch,
+  formatTipTotal,
   hasTipTransfer,
   tipAmount,
   tipRequestError,
@@ -18,6 +19,7 @@ const local = import.meta.env.DEV && import.meta.env.VITE_TIP_NETWORK === "anvil
 const chain = local ? anvil : polygon;
 const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
 const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
+const currency = local ? "模擬 JPYC" : "JPYC";
 const token = local ? mockJpyc : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 const pending = ref(false);
@@ -80,7 +82,11 @@ async function connectWallet() {
 function queueTip() {
   if (pending.value || !connected.value) return;
   transaction.value = "";
-  message.value = `びっくりバン ${batch.add()} 回分をまとめて送金します。`;
+  const count = batch.add();
+  const total = formatTipTotal(amount, count);
+  message.value = total
+    ? `びっくりバン ${count} 回分（${total} ${currency}）をまとめて送金します。`
+    : "投げ銭の設定を確認してください。";
 }
 
 async function sendTip(count: number) {
@@ -112,8 +118,8 @@ async function sendTip(count: number) {
       abi: erc20Abi,
       functionName: "decimals",
     });
-    const value = v.parse(tipAmount(decimals, count), settings.output.amount);
-    const total = `${count} 回分（${formatUnits(value, decimals)} ${local ? "模擬 JPYC" : "JPYC"}）`;
+    const value = v.parse(tipAmount(decimals), settings.output.amount) * BigInt(count);
+    const total = `${count} 回分（${formatUnits(value, decimals)} ${currency}）`;
     message.value = local
       ? `Anvil で${total}を送金しています。`
       : `ウォレットで${total}の送金を承認してください。`;

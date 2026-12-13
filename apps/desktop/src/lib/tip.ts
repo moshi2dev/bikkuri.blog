@@ -1,5 +1,6 @@
 import {
   erc20Abi,
+  formatUnits,
   isAddress,
   parseEventLogs,
   parseUnits,
@@ -47,14 +48,21 @@ export function createTipBatch(send: (count: number) => void) {
   return { add, cancel };
 }
 
-export function tipAmount(decimals: number, count = 1) {
+export function formatTipTotal(amount: string, count: number) {
+  // 連打中はコントラクトを照会せず、設定金額の小数桁数で計算する。
+  const decimals = amount.split(".")[1]?.length ?? 0;
+  const unit = v.safeParse(tipAmount(decimals), amount);
+  return unit.success ? formatUnits(unit.output * BigInt(count), decimals) : undefined;
+}
+
+export function tipAmount(decimals: number) {
   return v.pipe(
     decimalAmount,
     v.check(
       (value) => (value.split(".")[1]?.length ?? 0) <= decimals,
       "金額の小数桁数が多すぎます。",
     ),
-    v.transform((value) => parseUnits(value, decimals) * BigInt(count)),
+    v.transform((value) => parseUnits(value, decimals)),
     v.minValue(1n, "金額は 0 より大きくしてください。"),
   );
 }
