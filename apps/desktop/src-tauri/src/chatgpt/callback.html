@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{message}} | びっくりブログ</title>
+    <meta name="theme-color" content="#ffffff" />
+  </head>
+  <body>
+    <main>
+      <h1>{{message}}</h1>
+      <p>アプリに戻ったら、このタブを閉じてください。</p>
+      <a href="bikkuri://auth/callback?chatgpt={{status}}">びっくりブログを開く</a>
+    </main>
+    <script>
+      history.replaceState(null, "", location.pathname);
+      location.href = document.querySelector("a").href;
+    </script>
+  </body>
+</html>
