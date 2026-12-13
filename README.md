@@ -15,7 +15,17 @@ vp run dev
 実資金や WalletConnect を使わず、模擬 JPYC で送金を試せます。
 リポジトリのルートで Anvil をバックグラウンド起動し、同じターミナルで開発アプリを起動します。
 起動と停止には既定で Docker を使います。
-Podman を使う場合は、同じターミナルで事前に `export CONTAINER_ENGINE=podman` を実行してください。
+Podman を使う場合は、事前に PowerShell では `$env:CONTAINER_ENGINE = "podman"`、Bash では `export CONTAINER_ENGINE=podman` を実行してください。
+
+Windows の PowerShell では、Docker Desktop を Linux コンテナモードで起動してから実行します。
+
+```powershell
+vp run desktop#anvil:up
+$env:VITE_TIP_NETWORK = "anvil"
+try { vp run dev } finally { Remove-Item Env:VITE_TIP_NETWORK }
+```
+
+Bash では次のように実行します。
 
 ```bash
 vp run desktop#anvil:up
