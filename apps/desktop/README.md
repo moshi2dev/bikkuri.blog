@@ -59,3 +59,44 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 接続できない場合は `docker compose -f apps/desktop/compose.yaml logs anvil` で「Anvil と模擬 JPYC の準備ができました。」と表示されているか確認する。
 以前から使っている作業ディレクトリで `anvil.sh: 2: set: Illegal option` が出る場合は、`apps/desktop/scripts/anvil.sh` の改行コードをエディターで LF に変更して保存し、手順 1 を再実行する。
 通常の `vp run dev` と本番ビルドでは Polygon と WalletConnect を使う。
+
+# Nostr の記事投稿を確認する
+
+リポジトリのルートで `mise i` と `vp install` を実行する。
+開発用の Tauri アプリと同梱リレーを使う。
+ChatGPT のサインインやウォレットは不要。
+初回投稿時に OS の資格情報ストア（サービス `bikkuri.blog`、アカウント `nostr`）に秘密鍵を作成する。
+鍵を削除すると次の投稿から著者が変わる。
+
+1. 端末 A で `cd apps/relay && go run .` を実行し、待ち受け開始のログを確認する。
+2. 端末 B で `vp run dev` を実行する。
+   「記事を書く」でタイトルを「投稿テスト」、本文を「確認用の本文」にする。
+   空白だけの欄があると投稿できないことも確認する。
+3. 「ローカルリレーに投稿」を押す。
+   入力欄が空になり、イベント ID が表示されることを確認する。
+4. 端末 C で次のコマンドの `EVENT_ID` を表示された 64 桁の ID に置き換えて実行する（Bash、Node.js 24）。
+   `kind` が 30023、`tags` の `title` と `content` が入力どおりであることを確認する。
+
+   ```bash
+   node --input-type=module -e '
+   const ws = new WebSocket("ws://127.0.0.1:8080/");
+   ws.onopen = () => ws.send(JSON.stringify(["REQ", "check", {ids: [process.argv[1]]}]));
+   ws.onmessage = ({data}) => {
+     const [type, , event] = JSON.parse(data);
+     if (type === "EVENT") console.log(event);
+     if (type === "EOSE") ws.close();
+   };' EVENT_ID
+   ```
+
+5. アプリを終了し、手順 2〜4 を繰り返す。
+   2 件の `pubkey` が同じで、`d` タグとイベント ID がそれぞれ異なることを確認する。
+6. 端末 A で Ctrl+C を押し、リレーの停止後に投稿する。
+   エラーが表示され、タイトルと本文が残ることを確認する。
+   同じ端末で `go run .` を実行し、再投稿できることを確認する。
+
+リレーを起動した状態で次のコマンドを実行すると、テスト記事の投稿・再取得と、OS に一時保存したテスト鍵の再読み込みを検証できる。
+テスト鍵は検証後に削除され、記事はリレーに残る。
+
+```bash
+cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml article::tests -- --include-ignored
+```

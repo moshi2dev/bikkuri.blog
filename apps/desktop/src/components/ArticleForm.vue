@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { invoke } from "@tauri-apps/api/core";
+import { computed, ref } from "vue";
+import { ERROR_CODES, getErrorMessage } from "../lib/errors";
+
+const title = ref("");
+const content = ref("");
+const pending = ref(false);
+const eventId = ref("");
+const error = ref("");
+const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
+
+async function publish() {
+  if (!canPublish.value) return;
+  pending.value = true;
+  eventId.value = "";
+  error.value = "";
+  try {
+    eventId.value = await invoke<string>("publish_article", {
+      title: title.value,
+      content: content.value,
+    });
+    title.value = "";
+    content.value = "";
+  } catch (cause) {
+    error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
+  } finally {
+    pending.value = false;
+  }
+}
+</script>
+
+<template>
+  <form aria-labelledby="article-heading" @submit.prevent="publish">
+    <h2 id="article-heading">記事を書く</h2>
+    <label for="article-title">タイトル</label>
+    <input id="article-title" v-model="title" required :disabled="pending" />
+    <label for="article-content">本文（Markdown）</label>
+    <textarea id="article-content" v-model="content" rows="5" required :disabled="pending" />
+    <button type="submit" :disabled="!canPublish">
+      {{ pending ? "投稿中…" : "ローカルリレーに投稿" }}
+    </button>
+    <output v-if="eventId">投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output>
+    <p v-if="error" role="alert">{{ error }}</p>
+  </form>
+</template>
+
+<style scoped>
+form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin: 1.5rem 0;
+}
+h2,
+p {
+  margin: 0;
+}
+input,
+textarea {
+  min-width: 0;
+  padding: 0.5rem;
+  font: inherit;
+}
+button {
+  justify-self: start;
+  padding: 0.4rem 0.8rem;
+}
+output {
+  overflow-wrap: anywhere;
+}
+</style>

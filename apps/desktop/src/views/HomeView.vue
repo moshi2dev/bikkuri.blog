@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
+import ArticleForm from "../components/ArticleForm.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
@@ -199,6 +200,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
   <main>
     <h1>bikkuri.blog</h1>
     <BikkuriBangButton />
+    <ArticleForm />
 
     <section>
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
