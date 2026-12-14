@@ -32,7 +32,7 @@ export function useTipBatch(send: (count: number) => Promise<void>) {
     timer = setTimeout(() => {
       timer = undefined;
       void sendIfReady();
-    }, 1500);
+    }, 1000);
   }
 
   onScopeDispose(cancel);
