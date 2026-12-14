@@ -1,3 +1,4 @@
+mod article;
 mod chatgpt;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
