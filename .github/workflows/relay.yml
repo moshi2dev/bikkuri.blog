@@ -1,0 +1,34 @@
+name: Relay
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/relay.yml"
+      - "apps/relay/**"
+      - "!apps/relay/**/*.md"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    name: Relay
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/relay
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/relay/go.mod
+          cache-dependency-path: apps/relay/go.sum
+      - run: go test -race ./...
