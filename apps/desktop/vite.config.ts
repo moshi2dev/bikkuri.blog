@@ -37,6 +37,7 @@ export default defineConfig(
         "anvil:up": compose("up -d"),
         "anvil:down": compose("down"),
         "nostr:articles": { command: "vpx scripts/fetch-articles.ts", cache: false },
+        "amoy:deploy": { command: "vpx scripts/deploy-amoy.ts", cache: false },
       },
     },
     server: {

@@ -58,30 +58,43 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 
 ## Polygon Amoy で送金を検証する
 
-開発時も配布ビルドも、起動またはビルド前に `apps/desktop/.env.local` で接続先を指定する。
-送金先、単価、WalletConnect の Project ID は本番と共用し、コントラクトのアドレスは Amoy 専用のものを使う。
+開発時も配布ビルドも `apps/desktop/.env.local` に `VITE_TIP_NETWORK=amoy` を指定する。
+受取人、単価、WalletConnect の Project ID は本番と共用する。
+Amoy の公開アドレス 2 件は共有ファイル `apps/desktop/.env` から読み込む。
+`.env.local` に同名の変数があると空欄でも優先されるため、共有の値を使う場合はその 2 行を削除する。
 
-1. ウォレットに [Polygon Amoy](https://docs.polygon.technology/pos/reference/rpc-endpoints)（チェーン ID `80002`、RPC `https://polygon-amoy.drpc.org`）を追加する。
-   デプロイと送金の手数料用にテスト用の POL を用意する。
-2. [Remix](https://remix.ethereum.org/) の同じフォルダに `dev/MockJPYC.sol`、`contracts/IBikkuriBang.sol`、`contracts/BikkuriBang.sol` をコピーする。
-   Solidity Compiler で `0.8.30` を選び、`MockJPYC.sol` と `BikkuriBang.sol` をコンパイルする。
-3. Deploy & Run Transactions で Browser Extension を選び、ウォレットが Amoy に接続していることを確認する。
-   Value は 0 のまま、まず `MockJPYC` をデプロイする。
-   この口座に 10,000 模擬 JPYC が発行される。
-4. `BikkuriBang` を選び、コンストラクタの `jpyc` に手順 3 のアドレスを渡してデプロイする。
-   `token()` が手順 3 のアドレスを返すことを確認する。
-5. 以下の設定に手順 3 と 4 で取得したアドレスを順に記入する。
+### Amoy にデプロイする
 
-   ```dotenv
-   VITE_TIP_NETWORK=amoy
-   VITE_AMOY_MOCK_JPYC_ADDRESS=
-   VITE_AMOY_BIKKURI_BANG_ADDRESS=
+共有済みの契約を使う場合はこの手順を省略する。
+コマンドは毎回 2 件を新しく作成し、以前の契約や残高は移行しない。
+
+1. Docker を起動し、ブラウザの MetaMask などで [Polygon Amoy](https://docs.polygon.technology/pos/reference/rpc-endpoints)（チェーン ID `80002`、RPC `https://polygon-amoy.drpc.org`）に切り替える。
+   送金テストに使う口座に手数料用のテスト POL を用意する。
+2. リポジトリのルートで次のコマンドを実行する。
+
+   ```bash
+   vp run desktop#amoy:deploy
    ```
 
-6. 受取人が送金元と異なることを確認し、リポジトリのルートで `vp run dev` を実行する。
-   「Polygon Amoy（テストネット）」と「模擬 JPYC」の表示を確認し、手順 3 の口座を WalletConnect で接続する。
-   「びっくりバン」を押し、ウォレットでネットワーク・金額・アドレスを確認して承認する。
-7. 表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引に模擬 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
+3. Foundry でのコンパイル後に開くローカルページで「ウォレットを接続」を押す。
+   自動で開かない場合はターミナルの URL を拡張機能のあるブラウザで開く。
+4. 口座を確認して「2 件を順にデプロイ」を押し、ウォレットで Amoy の取引を 1 件ずつ承認する。
+   `MockJPYC` は接続口座に 10,000 模擬 JPYC を発行する。
+   `BikkuriBang` はその `MockJPYC` のアドレスを使用する。
+5. 両方の取引と `token()` の照合後に `.env` の `VITE_AMOY_MOCK_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` が更新される。
+   コミットと push は自動では行わない。
+   共有時は `git diff -- apps/desktop/.env` で公開アドレスだけが含まれることを確認する。
+
+途中で拒否した場合や結果を確認できない場合は自動再送せず、ファイルも更新しない。
+送信済みの取引は取り消されないので、再実行前にターミナルのリンクから取引履歴を確認する。
+
+### アプリから送金する
+
+受取人が送金元と異なることを確認し、リポジトリのルートで `vp run dev` を実行する。
+設定を変えた場合は開発アプリを再起動し、配布する場合は再ビルドする。
+「Polygon Amoy（テストネット）」と「模擬 JPYC」の表示を確認し、模擬 JPYC を持つ口座を WalletConnect で接続する。
+「びっくりバン」を押し、ウォレットでネットワーク・金額・アドレスを確認して承認する。
+表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引に模擬 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
 
 ## Anvil で送金を検証する
 
