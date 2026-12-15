@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+
+	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 )
 
 // Run はリレーを起動し、ctx がキャンセルされると停止します。
-func Run(ctx context.Context, cfg Config, logger Logger) error {
+func Run(ctx context.Context, cfg config.Config, logger Logger) error {
 	db, err := openStore(cfg.DataDir)
 	if err != nil {
 		return fmt.Errorf("Badger の初期化に失敗しました: %w", err)

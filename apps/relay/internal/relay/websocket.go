@@ -10,12 +10,14 @@ import (
 	"fiatjaf.com/nostr"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
+	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 )
 
 const maxMessageSize = 512000
 
 type server struct {
-	cfg     Config
+	cfg     config.Config
 	relay   *relay
 	ctx     context.Context
 	stop    context.CancelFunc
@@ -23,7 +25,7 @@ type server struct {
 	clients sync.WaitGroup
 }
 
-func newServer(core *relay, cfg Config) *server {
+func newServer(core *relay, cfg config.Config) *server {
 	ctx, stop := context.WithCancel(context.Background())
 	return &server{
 		ctx: ctx, stop: stop, relay: core, cfg: cfg,

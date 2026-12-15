@@ -1,4 +1,4 @@
-package relay
+package config
 
 import (
 	"cmp"
@@ -20,7 +20,7 @@ type Config struct {
 	ShutdownTimeout   time.Duration
 }
 
-func DefaultConfig() Config {
+func Default() Config {
 	return Config{
 		Addr:              "127.0.0.1:8080",
 		DataDir:           "./data",
@@ -31,9 +31,9 @@ func DefaultConfig() Config {
 	}
 }
 
-// LoadConfig は空の環境変数には既定値を使います。
-func LoadConfig() (Config, error) {
-	cfg := DefaultConfig()
+// Load は空の環境変数には既定値を使います。
+func Load() (Config, error) {
+	cfg := Default()
 	cfg.AppEnv = os.Getenv("APP_ENV")
 	cfg.Addr = cmp.Or(os.Getenv("RELAY_ADDR"), cfg.Addr)
 	if _, _, err := net.SplitHostPort(cfg.Addr); err != nil {

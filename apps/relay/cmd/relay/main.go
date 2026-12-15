@@ -7,11 +7,12 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/relay"
 )
 
 func main() {
-	cfg, err := relay.LoadConfig()
+	cfg, err := config.Load()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

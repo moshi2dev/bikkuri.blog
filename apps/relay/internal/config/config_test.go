@@ -1,4 +1,4 @@
-package relay
+package config
 
 import (
 	"reflect"
@@ -17,9 +17,9 @@ func clearConfigEnv(t *testing.T) {
 	}
 }
 
-func TestLoadConfigDefaults(t *testing.T) {
+func TestLoadDefaults(t *testing.T) {
 	clearConfigEnv(t)
-	got, err := LoadConfig()
+	got, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 }
 
-func TestLoadConfigOverrides(t *testing.T) {
+func TestLoadOverrides(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("RELAY_ADDR", "127.0.0.1:9090")
 	t.Setenv("RELAY_DATA_DIR", "./testdata")
@@ -41,7 +41,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 	t.Setenv("RELAY_READ_HEADER_TIMEOUT", "500ms")
 	t.Setenv("RELAY_WRITE_TIMEOUT", "2s")
 	t.Setenv("RELAY_SHUTDOWN_TIMEOUT", "1m")
-	got, err := LoadConfig()
+	got, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 	}
 }
 
-func TestLoadConfigInvalid(t *testing.T) {
+func TestLoadInvalid(t *testing.T) {
 	clearConfigEnv(t)
 	for _, tc := range []struct{ key, value string }{
 		{"RELAY_ADDR", "localhost"},
@@ -68,7 +68,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 	} {
 		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
 			t.Setenv(tc.key, tc.value)
-			_, err := LoadConfig()
+			_, err := Load()
 			if err == nil || !strings.Contains(err.Error(), tc.key) {
 				t.Errorf("expected error containing %s, got %v", tc.key, err)
 			}
