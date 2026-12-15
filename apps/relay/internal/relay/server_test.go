@@ -16,32 +16,38 @@ import (
 	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 )
 
-func TestPersistence(t *testing.T) {
+func TestServer(t *testing.T) {
+	t.Run("再起動後は最新の未削除の投稿だけを返し、一時イベントは残さない", testPersistence)
+	t.Run("イベント配信中も購読と解除を繰り返せる", testConcurrentSubscriptions)
+	t.Run("終了時は接続を切断してから保存処理の完了を待つ", testCloseWaitsForStorage)
+}
+
+func testPersistence(t *testing.T) {
 	path := t.TempDir()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
-	start := func(t *testing.T) *websocket.Conn {
+	withClient := func(check func(*websocket.Conn)) {
 		t.Helper()
 		db, err := openStore(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() {
+		defer func() {
 			if err := db.Close(); err != nil {
 				t.Error(err)
 			}
-		})
+		}()
 		relay := newServer(newRelay(db, NewLogger(io.Discard, "")), config.Default())
-		t.Cleanup(relay.Close)
+		defer relay.Close()
 		server := httptest.NewServer(relay)
-		t.Cleanup(server.Close)
+		defer server.Close()
 		client, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { client.CloseNow() })
-		return client
+		defer client.CloseNow()
+		check(client)
 	}
 
 	sign := func(key nostr.SecretKey, kind nostr.Kind, when nostr.Timestamp, content string, tags ...nostr.Tag) nostr.Event {
@@ -103,8 +109,7 @@ func TestPersistence(t *testing.T) {
 		return msg
 	}
 
-	t.Run("publish", func(t *testing.T) {
-		client := start(t)
+	withClient(func(client *websocket.Conn) {
 		publish := func(event nostr.Event, accepted bool) {
 			t.Helper()
 			send(t, client, "EVENT", event)
@@ -174,8 +179,7 @@ func TestPersistence(t *testing.T) {
 		}
 	})
 
-	t.Run("reopen", func(t *testing.T) {
-		client := start(t)
+	withClient(func(client *websocket.Conn) {
 		send(t, client, "REQ", "saved", nostr.Filter{Kinds: []nostr.Kind{1, 30023, 20001}})
 
 		for {
@@ -197,7 +201,7 @@ func TestPersistence(t *testing.T) {
 	})
 }
 
-func TestConcurrentSubscriptions(t *testing.T) {
+func testConcurrentSubscriptions(t *testing.T) {
 	db, err := openStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -259,7 +263,7 @@ func (s blockedStore) Save(context.Context, nostr.Event) error {
 	return nil
 }
 
-func TestCloseWaitsForStorage(t *testing.T) {
+func testCloseWaitsForStorage(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	relay := newServer(newRelay(blockedStore{entered: entered, release: release}, NewLogger(io.Discard, "")), config.Default())
 	server := httptest.NewServer(relay)
