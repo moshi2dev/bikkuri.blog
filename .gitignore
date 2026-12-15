@@ -21,7 +21,6 @@ apps/desktop/src-tauri/gen/
 .env.*
 !.env.example
 !.env.local.example
-# Public Amoy contract addresses only
 !/apps/desktop/.env
 
 # Editor directories and files

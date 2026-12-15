@@ -7,10 +7,13 @@ const bang = "0x2222222222222222222222222222222222222222";
 const account = "0x3333333333333333333333333333333333333333";
 const input = bangDeployment("0x1234", mock);
 
-test("共有設定の 2 アドレスだけを置換して改行を維持する", () => {
-  const env = "VITE_AMOY_MOCK_JPYC_ADDRESS=\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=old\r\n";
+test("Amoy のアドレス更新時に本番の 2 アドレスと改行を維持する", () => {
+  const production = `VITE_JPYC_CONTRACT_ADDRESS=${account}\r\nVITE_BIKKURI_BANG_ADDRESS=0x4444444444444444444444444444444444444444\r\n`;
+  const env =
+    production + "VITE_AMOY_MOCK_JPYC_ADDRESS=\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=old\r\n";
   expect(updateAddresses(env, mock, bang)).toBe(
-    `VITE_AMOY_MOCK_JPYC_ADDRESS=${mock}\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=${bang}\r\n`,
+    production +
+      `VITE_AMOY_MOCK_JPYC_ADDRESS=${mock}\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=${bang}\r\n`,
   );
   for (const invalid of ["", env + env])
     expect(() => updateAddresses(invalid, mock, bang)).toThrow();

@@ -17,7 +17,11 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 
 # びっくりバンの設定
 
-`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
+`apps/desktop/.env` には Polygon 本番と Amoy の公開コントラクトアドレスだけを保存し、Git で共有する。
+本番は `VITE_JPYC_CONTRACT_ADDRESS` と `VITE_BIKKURI_BANG_ADDRESS`、Amoy は `VITE_AMOY_MOCK_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` を使う。
+`.env.local` の同名の変数は空欄でも優先されるため、共有の値を使う場合は重複する行を削除する。
+
+`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、ネットワーク、送金先、金額、WalletConnect の Project ID を設定する。
 Polygon 本番では `VITE_TIP_NETWORK=polygon` を指定する。
 未指定でも本番に接続する。
 未知の値を指定した場合はエラーを表示し、送金を停止する。
@@ -60,8 +64,6 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 
 開発時も配布ビルドも `apps/desktop/.env.local` に `VITE_TIP_NETWORK=amoy` を指定する。
 受取人、単価、WalletConnect の Project ID は本番と共用する。
-Amoy の公開アドレス 2 件は共有ファイル `apps/desktop/.env` から読み込む。
-`.env.local` に同名の変数があると空欄でも優先されるため、共有の値を使う場合はその 2 行を削除する。
 
 ### Amoy にデプロイする
 
@@ -81,7 +83,7 @@ Amoy の公開アドレス 2 件は共有ファイル `apps/desktop/.env` から
 4. 口座を確認して「2 件を順にデプロイ」を押し、ウォレットで Amoy の取引を 1 件ずつ承認する。
    `MockJPYC` は接続口座に 10,000 模擬 JPYC を発行する。
    `BikkuriBang` はその `MockJPYC` のアドレスを使用する。
-5. 両方の取引と `token()` の照合後に `.env` の `VITE_AMOY_MOCK_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` が更新される。
+5. 両方の取引と `token()` の照合後に `.env` の Amoy 用アドレス 2 件だけが更新される。
    コミットと push は自動では行わない。
    共有時は `git diff -- apps/desktop/.env` で公開アドレスだけが含まれることを確認する。
 
