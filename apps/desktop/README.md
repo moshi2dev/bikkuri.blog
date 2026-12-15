@@ -62,37 +62,61 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 
 # Nostr の記事投稿を確認する
 
-リポジトリのルートで `mise i` と `vp install` を実行する。
+各端末はリポジトリのルートから開始する。
+Go 1.27.5、Rust（stable）、Node.js 24 以降、Vite+（`vp`）が使えれば `mise` は不要。
+リレーと自動テストだけなら Go と Rust、Tauri のビルド環境を用意し、手順 1 から「自動テスト」に進む。
+
+## アプリから投稿する
+
 開発用の Tauri アプリと同梱リレーを使う。
 ChatGPT のサインインやウォレットは不要。
 初回投稿時に OS の資格情報ストア（サービス `bikkuri.blog`、アカウント `nostr`）に秘密鍵を作成する。
 鍵を削除すると次の投稿から著者が変わる。
 
 1. 端末 A で `cd apps/relay && go run .` を実行し、待ち受け開始のログを確認する。
-2. 端末 B で `vp run dev` を実行する。
+   同梱リレーがすでに `127.0.0.1:8080` で起動中なら、そのまま使う。
+2. 端末 B で `vp install` を実行してから `vp run dev` を実行する。
    「記事を書く」でタイトルを「投稿テスト」、本文を「確認用の本文」にする。
    空白だけの欄があると投稿できないことも確認する。
 3. 「ローカルリレーに投稿」を押す。
    入力欄が空になり、イベント ID が表示されることを確認する。
-4. 端末 C で次のコマンドの `EVENT_ID` を表示された 64 桁の ID に置き換えて実行する（Bash、Node.js 24）。
-   `kind` が 30023、`tags` の `title` と `content` が入力どおりであることを確認する。
-
-   ```bash
-   node --input-type=module -e '
-   const ws = new WebSocket("ws://127.0.0.1:8080/");
-   ws.onopen = () => ws.send(JSON.stringify(["REQ", "check", {ids: [process.argv[1]]}]));
-   ws.onmessage = ({data}) => {
-     const [type, , event] = JSON.parse(data);
-     if (type === "EVENT") console.log(event);
-     if (type === "EOSE") ws.close();
-   };' EVENT_ID
-   ```
-
+4. 端末 C で下の「Node.js で記事を取得する」のコマンドを実行する。
+   表示された `id` が手順 3 のイベント ID と一致し、`kind` が 30023、`tags` の `title` と `content` が入力どおりであることを確認する。
 5. アプリを終了し、手順 2〜4 を繰り返す。
    2 件の `pubkey` が同じで、`d` タグとイベント ID がそれぞれ異なることを確認する。
 6. 端末 A で Ctrl+C を押し、リレーの停止後に投稿する。
    エラーが表示され、タイトルと本文が残ることを確認する。
    同じ端末で `go run .` を実行し、再投稿できることを確認する。
+
+## Node.js で記事を取得する
+
+Bash または Zsh で以下をそのまま実行すると、最新の長文記事を最大 10 件取得できる。
+投稿した 1 件だけを照合する場合は、末尾の `}'` の後に半角スペースを空けて 64 桁のイベント ID を付ける。
+
+```bash
+node --input-type=module -e '
+const ws = new WebSocket("ws://127.0.0.1:8080/");
+const id = process.argv[1];
+const filter = id ? { ids: [id] } : { kinds: [30023], limit: 10 };
+ws.onopen = () => ws.send(JSON.stringify(["REQ", "articles", filter]));
+ws.onmessage = ({ data }) => {
+  const [type, , event] = JSON.parse(data);
+  if (type === "EVENT") console.log(event);
+  if (type === "EOSE") ws.close();
+};
+ws.onerror = () => { console.error("接続失敗"); process.exitCode = 1; }'
+```
+
+## 自動テスト
+
+端末 A のリレーを起動したまま、別の端末で次のコマンドを実行する。
+アプリを起動せずに Rust の `nostr-sdk` で「投稿テスト」を投稿し、別接続から同じ記事を取得する。
+`round_trip_article ... ok` と `1 passed` が表示されれば成功。
+記事はリレーに残るので、上の Node.js コマンドでも確認できる。
+
+```bash
+cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml round_trip_article -- --ignored
+```
 
 リレーを起動した状態で次のコマンドを実行すると、テスト記事の投稿・再取得と、OS に一時保存したテスト鍵の再読み込みを検証できる。
 テスト鍵は検証後に削除され、記事はリレーに残る。
