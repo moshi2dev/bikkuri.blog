@@ -33,11 +33,11 @@ const local = chain === anvil;
 const amoy = chain === polygonAmoy;
 const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
 const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
-const currency = local || amoy ? "模擬 JPYC" : "JPYC";
+const currency = local ? "模擬 JPYC" : amoy ? "テスト用 JPYC" : "JPYC";
 const token = local
   ? mockJpyc
   : amoy
-    ? import.meta.env.VITE_AMOY_MOCK_JPYC_ADDRESS
+    ? import.meta.env.VITE_AMOY_JPYC_ADDRESS
     : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
 const bang = local
   ? testBang
@@ -137,7 +137,7 @@ async function sendTip(times: number) {
     if (!settings.success) {
       throw new Error(
         amoy
-          ? "Amoy の模擬 JPYC とびっくりバンのアドレス、送金先、金額を確認してください。"
+          ? "Amoy のテスト用 JPYC とびっくりバンのアドレス、送金先、金額を確認してください。"
           : "投げ銭の設定を確認してください。",
       );
     }

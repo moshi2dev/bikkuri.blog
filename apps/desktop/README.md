@@ -18,7 +18,7 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 # びっくりバンの設定
 
 `apps/desktop/.env` には Polygon 本番と Amoy の公開コントラクトアドレスだけを保存し、Git で共有する。
-本番は `VITE_JPYC_CONTRACT_ADDRESS` と `VITE_BIKKURI_BANG_ADDRESS`、Amoy は `VITE_AMOY_MOCK_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` を使う。
+本番は `VITE_JPYC_CONTRACT_ADDRESS` と `VITE_BIKKURI_BANG_ADDRESS`、Amoy は `VITE_AMOY_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` を使う。
 `.env.local` の同名の変数は空欄でも優先されるため、共有の値を使う場合は重複する行を削除する。
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、ネットワーク、送金先、金額、WalletConnect の Project ID を設定する。
@@ -92,7 +92,7 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 ### Amoy にデプロイする
 
 共有済みの契約を使う場合はこの手順を省略する。
-コマンドは毎回 2 件を新しく作成し、以前の契約や残高は移行しない。
+Amoy では既存のテスト用 JPYC を使い、コマンドを実行するたびに `BikkuriBang` を 1 件作成する。
 
 1. Docker を起動し、ブラウザの MetaMask などで [Polygon Amoy](https://docs.polygon.technology/pos/reference/rpc-endpoints)（チェーン ID `80002`、RPC `https://polygon-amoy.drpc.org`）に切り替える。
    送金テストに使う口座に手数料用のテスト POL を用意する。
@@ -104,10 +104,10 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 
 3. Foundry でのコンパイル後に開くローカルページで「ウォレットを接続」を押す。
    自動で開かない場合はターミナルの URL を拡張機能のあるブラウザで開く。
-4. 口座を確認して「2 件を順にデプロイ」を押し、ウォレットで Amoy の取引を 1 件ずつ承認する。
-   `MockJPYC` は接続口座に 10,000 模擬 JPYC を発行する。
-   `BikkuriBang` はその `MockJPYC` のアドレスを使用する。
-5. 両方の取引と `token()` の照合後に `.env` の Amoy 用アドレス 2 件だけが更新される。
+4. 接続口座を確認し、画面に表示された `VITE_AMOY_JPYC_ADDRESS` の値を Amoy の公式テスト用 JPYC アドレスと照合する。
+   コマンドが自動で確認するのはアドレスの形式とコードの存在まで。
+   「Amoy にデプロイ」を押し、ウォレットで契約作成を 1 件承認する。
+5. 取引と `token()` の照合後に `.env` の `VITE_AMOY_BIKKURI_BANG_ADDRESS` だけが更新される。
    コミットと push は自動では行わない。
    共有時は `git diff -- apps/desktop/.env` で公開アドレスだけが含まれることを確認する。
 
@@ -118,9 +118,9 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 
 受取人が送金元と異なることを確認し、リポジトリのルートで `vp run dev` を実行する。
 設定を変えた場合は開発アプリを再起動し、配布する場合は再ビルドする。
-「Polygon Amoy（テストネット）」と「模擬 JPYC」の表示を確認し、模擬 JPYC を持つ口座を WalletConnect で接続する。
+「Polygon Amoy（テストネット）」と「テスト用 JPYC」の表示を確認し、テスト用 JPYC を持つ口座を WalletConnect で接続する。
 「びっくりバン」を押し、ウォレットでネットワーク・金額・アドレスを確認して承認する。
-表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引に模擬 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
+表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引にテスト用 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
 
 ## Anvil で送金を検証する
 

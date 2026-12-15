@@ -2,39 +2,38 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createPublicClient, http, isAddress, isHash, type Address } from "viem";
-import { polygon } from "viem/chains";
+import { createPublicClient, http, isAddress, isHash } from "viem";
 import {
   bangDeployment,
-  compileContracts,
+  bangKey,
+  compileBang,
   desktop,
   deploymentChain,
-  productionToken,
-  updateAddresses,
+  deploymentToken,
+  updateBangAddress,
   verifyDeployment,
 } from "./deployment.ts";
 
 const chain = deploymentChain(process.argv.slice(2));
-const production = chain.id === polygon.id;
 const env = new URL(".env", desktop);
 const original = readFileSync(env, "utf8");
 const client = createPublicClient({ chain, transport: http() });
 if ((await client.getChainId()) !== chain.id) throw new Error(`${chain.name} に接続できません。`);
-const jpyc = production ? await productionToken(original, client) : undefined;
+const jpyc = await deploymentToken(original, chain, client);
 console.log(`${chain.name} 用のコントラクトをコンパイルしています。`);
-const codes = compileContracts(chain);
+const data = bangDeployment(compileBang(), jpyc);
 const page = readFileSync(new URL("deploy.html", import.meta.url), "utf8").replace(
   '"__CONFIG__"',
   JSON.stringify({
     chainId: chain.id,
     network: chain.name,
     jpyc,
-    data: jpyc ? bangDeployment(codes.bang, jpyc) : codes.mock,
+    data,
+    key: bangKey(chain),
   }),
 );
 const path = "/" + randomUUID();
 let origin: string;
-let first: { account: Address; token: Address } | undefined;
 let busy = false;
 const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -57,30 +56,13 @@ const server = createServer(async (req, res) => {
       body += part;
       if (body.length > 512) throw new Error("リクエストが不正です。");
     }
-    const { account, hash, step } = JSON.parse(body);
-    if (step === "abort") throw new Error("処理を中止しました。");
-    if (
-      !isAddress(account) ||
-      !isHash(hash) ||
-      step !== (first ? 2 : 1) ||
-      (first && first.account !== account)
-    )
-      throw new Error("口座または取引を確認してください。");
-    console.log(`取引 ${step}: ${chain.blockExplorers.default.url}/tx/${hash}`);
-    const token = jpyc ?? first?.token;
-    const data = token ? bangDeployment(codes.bang, token) : codes.mock;
-    const address = await verifyDeployment(client, chain, hash, account, data, token);
-    if (!token) {
-      first = { account, token: address };
-      console.log("VITE_AMOY_MOCK_JPYC_ADDRESS=" + address);
-      res.end(JSON.stringify({ address, data: bangDeployment(codes.bang, address) }));
-      busy = false;
-      return;
-    }
-    console.log(
-      (production ? "VITE_BIKKURI_BANG_ADDRESS=" : "VITE_AMOY_BIKKURI_BANG_ADDRESS=") + address,
-    );
-    const next = updateAddresses(original, chain, token, address);
+    const { account, hash, abort } = JSON.parse(body);
+    if (abort) throw new Error("処理を中止しました。");
+    if (!isAddress(account) || !isHash(hash)) throw new Error("口座または取引を確認してください。");
+    console.log(`取引: ${chain.blockExplorers.default.url}/tx/${hash}`);
+    const address = await verifyDeployment(client, chain, hash, account, data, jpyc);
+    console.log(`${bangKey(chain)}=${address}`);
+    const next = updateBangAddress(original, chain, address);
     if (readFileSync(env, "utf8") !== original) throw new Error("実行中に .env が変更されました。");
     const temp = new URL(".env." + randomUUID(), desktop);
     writeFileSync(temp, next, { flag: "wx" });
