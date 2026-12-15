@@ -11,7 +11,7 @@ import (
 )
 
 func TestRelayAdvertisesExpiration(t *testing.T) {
-	handler := newServer(newRelay(nil, NewLogger(io.Discard, "")))
+	handler := newServer(newRelay(nil, NewLogger(io.Discard, "")), DefaultConfig())
 	defer handler.Close()
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Accept", "application/nostr+json")

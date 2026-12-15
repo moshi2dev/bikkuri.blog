@@ -15,6 +15,7 @@ import (
 const maxMessageSize = 512000
 
 type server struct {
+	cfg     Config
 	relay   *relay
 	ctx     context.Context
 	stop    context.CancelFunc
@@ -22,10 +23,10 @@ type server struct {
 	clients sync.WaitGroup
 }
 
-func newServer(core *relay) *server {
+func newServer(core *relay, cfg Config) *server {
 	ctx, stop := context.WithCancel(context.Background())
 	return &server{
-		ctx: ctx, stop: stop, relay: core,
+		ctx: ctx, stop: stop, relay: core, cfg: cfg,
 	}
 }
 
@@ -59,7 +60,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	s.gate.Unlock()
 	defer s.clients.Done()
 
-	conn, err := websocket.Accept(w, req, &websocket.AcceptOptions{OriginPatterns: []string{"localhost:*", "127.0.0.1:*"}})
+	conn, err := websocket.Accept(w, req, &websocket.AcceptOptions{OriginPatterns: s.cfg.OriginPatterns})
 	if err != nil {
 		return
 	}
@@ -69,7 +70,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		c.write(ctx, conn)
+		c.write(ctx, conn, s.cfg.WriteTimeout)
 	}()
 	defer func() {
 		cancel()
@@ -94,7 +95,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
-func (c *session) write(ctx context.Context, conn *websocket.Conn) {
+func (c *session) write(ctx context.Context, conn *websocket.Conn, writeTimeout time.Duration) {
 	defer conn.CloseNow()
 	defer c.cancel()
 	for {
@@ -102,7 +103,7 @@ func (c *session) write(ctx context.Context, conn *websocket.Conn) {
 		case <-ctx.Done():
 			return
 		case msg := <-c.out:
-			timeout, stop := context.WithTimeout(ctx, 10*time.Second)
+			timeout, stop := context.WithTimeout(ctx, writeTimeout)
 			err := wsjson.Write(timeout, conn, msg)
 			stop()
 			if err != nil {
