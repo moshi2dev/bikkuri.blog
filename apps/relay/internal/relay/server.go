@@ -1,25 +1,15 @@
-package main
+package relay
 
 import (
 	"context"
 	"fmt"
 	"net"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 )
 
-func main() {
-	logger := newLogger(os.Stdout, os.Getenv("APP_ENV"))
-	if err := run(logger); err != nil {
-		logger.Error("リレーが異常終了しました", "error", err)
-		os.Exit(1)
-	}
-}
-
-func run(logger Logger) error {
+// Run はリレーを起動し、ctx がキャンセルされると停止します。
+func Run(ctx context.Context, logger Logger) error {
 	db, err := openStore("./data")
 	if err != nil {
 		return fmt.Errorf("Badger の初期化に失敗しました: %w", err)
@@ -36,8 +26,6 @@ func run(logger Logger) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {
 		return err
