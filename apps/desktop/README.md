@@ -18,7 +18,9 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 # びっくりバンの設定
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
-Polygon では `VITE_TIP_NETWORK=anvil` を外す。
+Polygon 本番では `VITE_TIP_NETWORK=polygon` を指定する。
+未指定でも本番に接続する。
+未知の値を指定した場合はエラーを表示し、送金を停止する。
 `contracts/BikkuriBang.sol` のデプロイ時に JPYC のアドレスをコンストラクタに渡し、デプロイした契約のアドレスを `VITE_BIKKURI_BANG_ADDRESS` に設定する。
 送金前に `token()` が返すアドレスと `VITE_JPYC_CONTRACT_ADDRESS` を照合する。
 照合だけでは契約の実装を確認できないため、利用枠を承認する前にデプロイ先とコードを確認する。
@@ -53,6 +55,33 @@ docker compose -f apps/desktop/compose.yaml run --rm --entrypoint forge anvil te
 vpx apps/desktop/scripts/bikkuri-abi.ts
 vpx apps/desktop/scripts/bikkuri-abi.ts --check
 ```
+
+## Polygon Amoy で送金を検証する
+
+開発時も配布ビルドも、起動またはビルド前に `apps/desktop/.env.local` で接続先を指定する。
+送金先、単価、WalletConnect の Project ID は本番と共用し、コントラクトのアドレスは Amoy 専用のものを使う。
+
+1. ウォレットに [Polygon Amoy](https://docs.polygon.technology/pos/reference/rpc-endpoints)（チェーン ID `80002`、RPC `https://polygon-amoy.drpc.org`）を追加する。
+   デプロイと送金の手数料用にテスト用の POL を用意する。
+2. [Remix](https://remix.ethereum.org/) の同じフォルダに `dev/MockJPYC.sol`、`contracts/IBikkuriBang.sol`、`contracts/BikkuriBang.sol` をコピーする。
+   Solidity Compiler で `0.8.30` を選び、`MockJPYC.sol` と `BikkuriBang.sol` をコンパイルする。
+3. Deploy & Run Transactions で Browser Extension を選び、ウォレットが Amoy に接続していることを確認する。
+   Value は 0 のまま、まず `MockJPYC` をデプロイする。
+   この口座に 10,000 模擬 JPYC が発行される。
+4. `BikkuriBang` を選び、コンストラクタの `jpyc` に手順 3 のアドレスを渡してデプロイする。
+   `token()` が手順 3 のアドレスを返すことを確認する。
+5. 以下の設定に手順 3 と 4 で取得したアドレスを順に記入する。
+
+   ```dotenv
+   VITE_TIP_NETWORK=amoy
+   VITE_AMOY_MOCK_JPYC_ADDRESS=
+   VITE_AMOY_BIKKURI_BANG_ADDRESS=
+   ```
+
+6. 受取人が送金元と異なることを確認し、リポジトリのルートで `vp run dev` を実行する。
+   「Polygon Amoy（テストネット）」と「模擬 JPYC」の表示を確認し、手順 3 の口座を WalletConnect で接続する。
+   「びっくりバン」を押し、ウォレットでネットワーク・金額・アドレスを確認して承認する。
+7. 表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引に模擬 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
 
 ## Anvil で送金を検証する
 
@@ -107,7 +136,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 
 接続できない場合は `docker compose -f apps/desktop/compose.yaml logs anvil` で「Anvil と模擬 JPYC の準備ができました。」と表示されているか確認する。
 以前から使っている作業ディレクトリで `anvil.sh: 2: set: Illegal option` が出る場合は、`apps/desktop/scripts/anvil.sh` の改行コードをエディターで LF に変更して保存し、手順 1 を再実行する。
-通常の `vp run dev` と本番ビルドでは Polygon と WalletConnect を使う。
+`VITE_TIP_NETWORK=anvil` は開発時のみ有効で、配布ビルドでは Polygon 本番に接続する。
 
 # Nostr の記事投稿を確認する
 

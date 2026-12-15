@@ -10,10 +10,11 @@ import {
   formatUnits,
   http,
 } from "viem";
-import { anvil, polygon } from "viem/chains";
+import { anvil, polygonAmoy } from "viem/chains";
 import { connectAnvil, testBang, mockJpyc, testRecipient } from "../lib/anvil";
 import {
   tipCalls,
+  tipChain,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
@@ -27,13 +28,22 @@ import * as v from "valibot";
 import type { WalletClient, Transport, Chain } from "viem";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
-const local = import.meta.env.DEV && import.meta.env.VITE_TIP_NETWORK === "anvil";
-const chain = local ? anvil : polygon;
+const chain = tipChain(import.meta.env.VITE_TIP_NETWORK, import.meta.env.DEV);
+const local = chain === anvil;
+const amoy = chain === polygonAmoy;
 const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
 const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
-const currency = local ? "模擬 JPYC" : "JPYC";
-const token = local ? mockJpyc : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
-const bang = local ? testBang : import.meta.env.VITE_BIKKURI_BANG_ADDRESS;
+const currency = local || amoy ? "模擬 JPYC" : "JPYC";
+const token = local
+  ? mockJpyc
+  : amoy
+    ? import.meta.env.VITE_AMOY_MOCK_JPYC_ADDRESS
+    : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
+const bang = local
+  ? testBang
+  : amoy
+    ? import.meta.env.VITE_AMOY_BIKKURI_BANG_ADDRESS
+    : import.meta.env.VITE_BIKKURI_BANG_ADDRESS;
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 const pending = ref(false);
 const message = ref("");
@@ -66,7 +76,7 @@ onUnmounted(() => {
 });
 
 async function connectWallet() {
-  if (pending.value || connected.value) return;
+  if (!chain || pending.value || connected.value) return;
   pending.value = true;
   message.value = "ウォレットに接続しています。";
   try {
@@ -84,7 +94,7 @@ async function connectWallet() {
     const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
     provider ??= await EthereumProvider.init({
       projectId: parsedProjectId.output,
-      chains: [polygon.id],
+      chains: [chain.id],
       showQrModal: true,
     });
     if (!provider.session) await provider.connect();
@@ -106,11 +116,11 @@ async function connectWallet() {
 }
 
 async function sendTip(times: number) {
-  if (pending.value || !connected.value) return;
+  if (!chain || pending.value || !connected.value) return;
   const wallet: WalletClient<Transport, Chain> | undefined = local
     ? testWallet
     : provider?.session
-      ? createWalletClient({ chain: polygon, transport: custom(provider) })
+      ? createWalletClient({ chain, transport: custom(provider) })
       : undefined;
   if (!wallet) {
     handleDisconnect();
@@ -125,7 +135,11 @@ async function sendTip(times: number) {
   try {
     const settings = v.safeParse(tipSettings, { recipient, token, bang, amount });
     if (!settings.success) {
-      throw new Error("投げ銭の設定を確認してください。");
+      throw new Error(
+        amoy
+          ? "Amoy の模擬 JPYC とびっくりバンのアドレス、送金先、金額を確認してください。"
+          : "投げ銭の設定を確認してください。",
+      );
     }
     const { recipient: recipientAddress, token: tokenAddress, bang: contract } = settings.output;
     const client = createPublicClient({ chain, transport: http() });
@@ -246,10 +260,14 @@ async function sendTip(times: number) {
   } catch (error) {
     if (requesting && walletRejectionCode(error)) {
       outcomeUnknown = false;
-      message.value = await tipRequestError(error, async () => {
-        const [account] = await wallet.getAddresses();
-        return createPublicClient({ chain, transport: http() }).getBalance({ address: account });
-      });
+      message.value = await tipRequestError(
+        error,
+        async () => {
+          const [account] = await wallet.getAddresses();
+          return createPublicClient({ chain, transport: http() }).getBalance({ address: account });
+        },
+        chain.name,
+      );
     } else {
       message.value = outcomeUnknown
         ? "取引結果を確認できませんでした。ウォレットの履歴を確認してください。"
@@ -285,13 +303,22 @@ async function disconnectWallet() {
 
 <template>
   <section>
-    <p v-if="local">
+    <p v-if="!chain" role="alert">
+      VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
+    </p>
+    <p v-else-if="local">
       Anvil（開発用）で 1 回あたり {{ amount }} 模擬 JPYC を {{ recipient }} に送金します。
     </p>
     <p v-else-if="recipient && amount">
-      Polygon で 1 回あたり {{ amount }} JPYC を {{ recipient }} に送金します。
+      {{ amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で 1 回あたり {{ amount }}
+      {{ currency }} を {{ recipient }} に送金します。
     </p>
-    <button v-if="!connected" type="button" :disabled="pending || sending" @click="connectWallet">
+    <button
+      v-if="!connected"
+      type="button"
+      :disabled="!chain || pending || sending"
+      @click="connectWallet"
+    >
       {{ local ? "テスト口座に接続" : "ウォレットを接続" }}
     </button>
     <button v-else type="button" :disabled="pending || sending" @click="disconnectWallet">

@@ -12,7 +12,23 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
+import { anvil, polygon, polygonAmoy } from "viem/chains";
 import * as v from "valibot";
+
+export function tipChain(network: string | undefined, dev: boolean) {
+  switch (network) {
+    case "amoy":
+      return polygonAmoy;
+    case "anvil":
+      return dev ? anvil : polygon;
+    case "polygon":
+    case "":
+    case undefined:
+      return polygon;
+    default:
+      return undefined;
+  }
+}
 
 const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
@@ -121,14 +137,18 @@ export function walletRejectionCode(error: unknown) {
   }
 }
 
-export async function tipRequestError(error: unknown, getPolBalance: () => Promise<bigint>) {
+export async function tipRequestError(
+  error: unknown,
+  getPolBalance: () => Promise<bigint>,
+  network = "Polygon",
+) {
   const code = walletRejectionCode(error);
   if (!code) return error instanceof Error ? error.message : "送金に失敗しました。";
 
   const balance = await getPolBalance().catch(() => undefined);
   const hint =
     balance === 0n
-      ? "送金元の Polygon 残高は 0 POL です。ウォレットの手数料サポートが適用されない場合は POL が必要です。"
+      ? `送金元の ${network} 残高は 0 POL です。ウォレットの手数料サポートが適用されない場合は POL が必要です。`
       : "";
   return `ウォレットが送金依頼を拒否しました（${code}）。${hint}再試行する前に、ウォレットの取引履歴で送金状況を確認してください。`;
 }

@@ -17,6 +17,7 @@ import {
   tipRequestError,
   tipSettings,
   tipCalls,
+  tipChain,
   walletConnectProjectId,
 } from "./tip";
 
@@ -25,6 +26,15 @@ const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
+
+test.each([true, false])("接続先を判定し、未知の値では送金しない（開発モード %s）", (dev) => {
+  expect(tipChain("amoy", dev)?.id).toBe(80002);
+  expect(tipChain("polygon", dev)?.id).toBe(137);
+  expect(tipChain(undefined, dev)?.id).toBe(137);
+  expect(tipChain("", dev)?.id).toBe(137);
+  expect(tipChain("anvil", dev)?.id).toBe(dev ? 31337 : 137);
+  expect(tipChain("amoyy", dev)).toBeUndefined();
+});
 
 test("連打中の合計金額を小数の丸め誤差なく表示する", () => {
   expect(formatTipTotal("0.1", 3)).toBe("0.3");
