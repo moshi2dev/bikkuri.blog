@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"fiatjaf.com/nostr"
+
+	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 )
 
 func TestRelayAdvertisesExpiration(t *testing.T) {
-	handler := newServer(newRelay(nil, NewLogger(io.Discard, "")))
+	handler := newServer(newRelay(nil, NewLogger(io.Discard, "")), config.Default())
 	defer handler.Close()
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Accept", "application/nostr+json")
