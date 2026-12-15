@@ -18,6 +18,7 @@ export default defineConfig(
       tasks: {
         "anvil:up": compose("up -d"),
         "anvil:down": compose("down"),
+        "nostr:articles": { command: "vpx scripts/fetch-articles.ts", cache: false },
       },
     },
     server: {

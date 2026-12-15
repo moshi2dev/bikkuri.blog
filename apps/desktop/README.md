@@ -80,7 +80,7 @@ ChatGPT のサインインやウォレットは不要。
    空白だけの欄があると投稿できないことも確認する。
 3. 「ローカルリレーに投稿」を押す。
    入力欄が空になり、イベント ID が表示されることを確認する。
-4. 端末 C で下の「Node.js で記事を取得する」のコマンドを実行する。
+4. 端末 C で下の「投稿した記事を取得する」のコマンドを実行する。
    表示された `id` が手順 3 のイベント ID と一致し、`kind` が 30023、`tags` の `title` と `content` が入力どおりであることを確認する。
 5. アプリを終了し、手順 2〜4 を繰り返す。
    2 件の `pubkey` が同じで、`d` タグとイベント ID がそれぞれ異なることを確認する。
@@ -88,23 +88,18 @@ ChatGPT のサインインやウォレットは不要。
    エラーが表示され、タイトルと本文が残ることを確認する。
    同じ端末で `go run .` を実行し、再投稿できることを確認する。
 
-## Node.js で記事を取得する
+## 投稿した記事を取得する
 
-Bash または Zsh で以下をそのまま実行すると、最新の長文記事を最大 10 件取得できる。
-投稿した 1 件だけを照合する場合は、末尾の `}'` の後に半角スペースを空けて 64 桁のイベント ID を付ける。
+最新の長文記事を最大 10 件表示する。
 
 ```bash
-node --input-type=module -e '
-const ws = new WebSocket("ws://127.0.0.1:8080/");
-const id = process.argv[1];
-const filter = id ? { ids: [id] } : { kinds: [30023], limit: 10 };
-ws.onopen = () => ws.send(JSON.stringify(["REQ", "articles", filter]));
-ws.onmessage = ({ data }) => {
-  const [type, , event] = JSON.parse(data);
-  if (type === "EVENT") console.log(event);
-  if (type === "EOSE") ws.close();
-};
-ws.onerror = () => { console.error("接続失敗"); process.exitCode = 1; }'
+vp run desktop#nostr:articles
+```
+
+投稿した 1 件だけを照合するには、`EVENT_ID` を投稿時に表示された 64 桁のイベント ID に置き換える。
+
+```bash
+vp run desktop#nostr:articles -- EVENT_ID
 ```
 
 ## 自動テスト
@@ -112,7 +107,7 @@ ws.onerror = () => { console.error("接続失敗"); process.exitCode = 1; }'
 端末 A のリレーを起動したまま、別の端末で次のコマンドを実行する。
 アプリを起動せずに Rust の `nostr-sdk` で「投稿テスト」を投稿し、別接続から同じ記事を取得する。
 `round_trip_article ... ok` と `1 passed` が表示されれば成功。
-記事はリレーに残るので、上の Node.js コマンドでも確認できる。
+記事はリレーに残るので、上の `vp run desktop#nostr:articles` でも確認できる。
 
 ```bash
 cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml round_trip_article -- --ignored
