@@ -69,13 +69,13 @@ mise を有効にしたシェルで、リポジトリのルートから次のコ
 ```bash
 mise i
 cd apps/relay
-go run .
+go run ./cmd/relay
 ```
 
 Nostr クライアントで `ws://127.0.0.1:8080/` に接続できます。
 
 リレーは待ち受けの開始・終了とエラーを標準出力に記録します。
-通常はテキスト形式で、`APP_ENV=production go run .` で起動すると JSON 形式になります。
+通常はテキスト形式で、`APP_ENV=production go run ./cmd/relay` で起動すると JSON 形式になります。
 Badger のログは標準エラー出力に記録されます。
 
 投稿・購読の方法や保存先については [リレーの README](apps/relay/README.md) を参照してください。

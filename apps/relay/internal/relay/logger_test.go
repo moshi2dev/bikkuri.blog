@@ -1,4 +1,4 @@
-package main
+package relay
 
 import (
 	"bytes"
@@ -9,13 +9,13 @@ import (
 
 func TestLogger(t *testing.T) {
 	var out bytes.Buffer
-	newLogger(&out, "").Info("起動", "addr", "127.0.0.1:8080")
+	NewLogger(&out, "").Info("起動", "addr", "127.0.0.1:8080")
 	if !strings.Contains(out.String(), "level=INFO msg=起動 addr=127.0.0.1:8080") {
 		t.Fatalf("unexpected text log: %s", out.String())
 	}
 
 	out.Reset()
-	newLogger(&out, "production").Error("失敗", "error", "listen")
+	NewLogger(&out, "production").Error("失敗", "error", "listen")
 	var record map[string]string
 	if err := json.Unmarshal(out.Bytes(), &record); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-package main
+package relay
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func TestPersistence(t *testing.T) {
 				t.Error(err)
 			}
 		})
-		relay := newServer(newRelay(db, newLogger(io.Discard, "")))
+		relay := newServer(newRelay(db, NewLogger(io.Discard, "")))
 		t.Cleanup(relay.Close)
 		server := httptest.NewServer(relay)
 		t.Cleanup(server.Close)
@@ -201,7 +201,7 @@ func TestConcurrentSubscriptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	core := newRelay(db, newLogger(io.Discard, ""))
+	core := newRelay(db, NewLogger(io.Discard, ""))
 	relay := newServer(core)
 	defer relay.Close()
 	server := httptest.NewServer(relay)
@@ -259,7 +259,7 @@ func (s blockedStore) Save(context.Context, nostr.Event) error {
 
 func TestCloseWaitsForStorage(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
-	relay := newServer(newRelay(blockedStore{entered: entered, release: release}, newLogger(io.Discard, "")))
+	relay := newServer(newRelay(blockedStore{entered: entered, release: release}, NewLogger(io.Discard, "")))
 	server := httptest.NewServer(relay)
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
