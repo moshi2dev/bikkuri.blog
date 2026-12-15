@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"net"
+	"os"
 	"path"
 	"strings"
 	"time"
@@ -31,15 +32,15 @@ func DefaultConfig() Config {
 }
 
 // LoadConfig は空の環境変数には既定値を使います。
-func LoadConfig(getenv func(string) string) (Config, error) {
+func LoadConfig() (Config, error) {
 	cfg := DefaultConfig()
-	cfg.AppEnv = getenv("APP_ENV")
-	cfg.Addr = cmp.Or(getenv("RELAY_ADDR"), cfg.Addr)
+	cfg.AppEnv = os.Getenv("APP_ENV")
+	cfg.Addr = cmp.Or(os.Getenv("RELAY_ADDR"), cfg.Addr)
 	if _, _, err := net.SplitHostPort(cfg.Addr); err != nil {
 		return Config{}, fmt.Errorf("RELAY_ADDR: %w", err)
 	}
-	cfg.DataDir = cmp.Or(getenv("RELAY_DATA_DIR"), cfg.DataDir)
-	if raw := getenv("RELAY_ORIGIN_PATTERNS"); raw != "" {
+	cfg.DataDir = cmp.Or(os.Getenv("RELAY_DATA_DIR"), cfg.DataDir)
+	if raw := os.Getenv("RELAY_ORIGIN_PATTERNS"); raw != "" {
 		cfg.OriginPatterns = strings.Split(raw, ",")
 		for i, pattern := range cfg.OriginPatterns {
 			pattern = strings.TrimSpace(pattern)
@@ -58,7 +59,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		{"RELAY_WRITE_TIMEOUT", &cfg.WriteTimeout},
 		{"RELAY_SHUTDOWN_TIMEOUT", &cfg.ShutdownTimeout},
 	} {
-		raw := getenv(field.key)
+		raw := os.Getenv(field.key)
 		if raw == "" {
 			continue
 		}

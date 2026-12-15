@@ -7,8 +7,19 @@ import (
 	"time"
 )
 
+func clearConfigEnv(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{
+		"APP_ENV", "RELAY_ADDR", "RELAY_DATA_DIR", "RELAY_ORIGIN_PATTERNS",
+		"RELAY_READ_HEADER_TIMEOUT", "RELAY_WRITE_TIMEOUT", "RELAY_SHUTDOWN_TIMEOUT",
+	} {
+		t.Setenv(key, "")
+	}
+}
+
 func TestLoadConfigDefaults(t *testing.T) {
-	got, err := LoadConfig(func(string) string { return "" })
+	clearConfigEnv(t)
+	got, err := LoadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,16 +34,14 @@ func TestLoadConfigDefaults(t *testing.T) {
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
-	env := map[string]string{
-		"APP_ENV":                   "production",
-		"RELAY_ADDR":                "127.0.0.1:9090",
-		"RELAY_DATA_DIR":            "./testdata",
-		"RELAY_ORIGIN_PATTERNS":     "example.org, localhost:3000",
-		"RELAY_READ_HEADER_TIMEOUT": "500ms",
-		"RELAY_WRITE_TIMEOUT":       "2s",
-		"RELAY_SHUTDOWN_TIMEOUT":    "1m",
-	}
-	got, err := LoadConfig(func(key string) string { return env[key] })
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("RELAY_ADDR", "127.0.0.1:9090")
+	t.Setenv("RELAY_DATA_DIR", "./testdata")
+	t.Setenv("RELAY_ORIGIN_PATTERNS", "example.org, localhost:3000")
+	t.Setenv("RELAY_READ_HEADER_TIMEOUT", "500ms")
+	t.Setenv("RELAY_WRITE_TIMEOUT", "2s")
+	t.Setenv("RELAY_SHUTDOWN_TIMEOUT", "1m")
+	got, err := LoadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +56,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 }
 
 func TestLoadConfigInvalid(t *testing.T) {
+	clearConfigEnv(t)
 	for _, tc := range []struct{ key, value string }{
 		{"RELAY_ADDR", "localhost"},
 		{"RELAY_ORIGIN_PATTERNS", "localhost:3000,"},
@@ -56,14 +66,12 @@ func TestLoadConfigInvalid(t *testing.T) {
 		{"RELAY_WRITE_TIMEOUT", "0s"},
 		{"RELAY_SHUTDOWN_TIMEOUT", "-1s"},
 	} {
-		_, err := LoadConfig(func(key string) string {
-			if key == tc.key {
-				return tc.value
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			_, err := LoadConfig()
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Errorf("expected error containing %s, got %v", tc.key, err)
 			}
-			return ""
 		})
-		if err == nil || !strings.Contains(err.Error(), tc.key) {
-			t.Errorf("%s=%q: got %v", tc.key, tc.value, err)
-		}
 	}
 }

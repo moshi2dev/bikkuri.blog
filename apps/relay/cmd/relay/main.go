@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	cfg, err := relay.LoadConfig(os.Getenv)
+	cfg, err := relay.LoadConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
