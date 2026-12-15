@@ -31,43 +31,73 @@ func Default() Config {
 	}
 }
 
-// Load は空の環境変数には既定値を使います。
+// Load は環境変数から設定を読み込み、未設定または空文字の場合は既定値を使います。
 func Load() (Config, error) {
 	cfg := Default()
-	cfg.AppEnv = os.Getenv("APP_ENV")
-	cfg.Addr = cmp.Or(os.Getenv("RELAY_ADDR"), cfg.Addr)
-	if _, _, err := net.SplitHostPort(cfg.Addr); err != nil {
-		return Config{}, fmt.Errorf("RELAY_ADDR: %w", err)
-	}
-	cfg.DataDir = cmp.Or(os.Getenv("RELAY_DATA_DIR"), cfg.DataDir)
-	if raw := os.Getenv("RELAY_ORIGIN_PATTERNS"); raw != "" {
-		cfg.OriginPatterns = strings.Split(raw, ",")
-		for i, pattern := range cfg.OriginPatterns {
-			pattern = strings.TrimSpace(pattern)
-			if _, err := path.Match(pattern, ""); err != nil || pattern == "" || strings.Contains(pattern, "/") {
-				return Config{}, fmt.Errorf("RELAY_ORIGIN_PATTERNS: ホストのパターンが不正です: %q", pattern)
-			}
-			cfg.OriginPatterns[i] = pattern
-		}
+	cfg.AppEnv = envOrDefault("APP_ENV", cfg.AppEnv)
+	cfg.Addr = envOrDefault("RELAY_ADDR", cfg.Addr)
+	cfg.DataDir = envOrDefault("RELAY_DATA_DIR", cfg.DataDir)
+
+	if err := validateAddr(cfg.Addr); err != nil {
+		return Config{}, err
 	}
 
-	for _, field := range []struct {
-		key   string
-		value *time.Duration
-	}{
-		{"RELAY_READ_HEADER_TIMEOUT", &cfg.ReadHeaderTimeout},
-		{"RELAY_WRITE_TIMEOUT", &cfg.WriteTimeout},
-		{"RELAY_SHUTDOWN_TIMEOUT", &cfg.ShutdownTimeout},
-	} {
-		raw := os.Getenv(field.key)
-		if raw == "" {
-			continue
-		}
-		d, err := time.ParseDuration(raw)
-		if err != nil || d <= 0 {
-			return Config{}, fmt.Errorf("%s: 単位付きの正の時間を指定してください: %q", field.key, raw)
-		}
-		*field.value = d
+	var err error
+	cfg.OriginPatterns, err = loadOriginPatterns(cfg.OriginPatterns)
+	if err != nil {
+		return Config{}, err
+	}
+
+	cfg.ReadHeaderTimeout, err = loadTimeout("RELAY_READ_HEADER_TIMEOUT", cfg.ReadHeaderTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.WriteTimeout, err = loadTimeout("RELAY_WRITE_TIMEOUT", cfg.WriteTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.ShutdownTimeout, err = loadTimeout("RELAY_SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout)
+	if err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func envOrDefault(key, fallback string) string {
+	return cmp.Or(os.Getenv(key), fallback)
+}
+
+func validateAddr(addr string) error {
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		return fmt.Errorf("RELAY_ADDR: %w", err)
+	}
+	return nil
+}
+
+func loadOriginPatterns(fallback []string) ([]string, error) {
+	raw := os.Getenv("RELAY_ORIGIN_PATTERNS")
+	if raw == "" {
+		return fallback, nil
+	}
+	patterns := strings.Split(raw, ",")
+	for i, pattern := range patterns {
+		pattern = strings.TrimSpace(pattern)
+		if _, err := path.Match(pattern, ""); err != nil || pattern == "" || strings.Contains(pattern, "/") {
+			return nil, fmt.Errorf("RELAY_ORIGIN_PATTERNS: ホストのパターンが不正です: %q", pattern)
+		}
+		patterns[i] = pattern
+	}
+	return patterns, nil
+}
+
+func loadTimeout(key string, fallback time.Duration) (time.Duration, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s: 単位付きの正の時間を指定してください: %q", key, raw)
+	}
+	return d, nil
 }

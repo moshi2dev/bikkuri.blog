@@ -55,6 +55,23 @@ func TestLoadOverrides(t *testing.T) {
 	}
 }
 
+func TestLoadPartialOverrides(t *testing.T) {
+	clearConfigEnv(t)
+	t.Setenv("RELAY_DATA_DIR", "./custom")
+	t.Setenv("RELAY_WRITE_TIMEOUT", "250ms")
+
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Default()
+	want.DataDir = "./custom"
+	want.WriteTimeout = 250 * time.Millisecond
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
 func TestLoadInvalid(t *testing.T) {
 	clearConfigEnv(t)
 	for _, tc := range []struct{ key, value string }{
