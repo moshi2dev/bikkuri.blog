@@ -60,6 +60,30 @@ vpx apps/desktop/scripts/bikkuri-abi.ts
 vpx apps/desktop/scripts/bikkuri-abi.ts --check
 ```
 
+## Polygon 本番にデプロイする
+
+共有済みの契約を使う場合はデプロイ不要。
+コマンドの引数がデプロイ先を決めるため、アプリの `VITE_TIP_NETWORK` が `amoy` でも次のコマンドは本番を対象にする。
+手数料には実際の POL が必要で、実行するたびに新しい契約が作成される。
+
+1. Docker を起動し、ブラウザのウォレットを Polygon 本番（チェーン ID `137`）に切り替える。
+2. リポジトリのルートで次のコマンドを実行する。
+
+   ```bash
+   vp run desktop#deploy polygon
+   ```
+
+3. ローカルページで「ウォレットを接続」を押し、口座と [JPYC の公式アドレス](https://github.com/jpycoin) を確認する。
+   コマンドは共有 `.env` の `VITE_JPYC_CONTRACT_ADDRESS` の形式と Polygon 上のコードの存在を確認する。
+   別のトークンでもこの確認は通るため、実行者が公式情報と照合する。
+   作成した契約の通貨は変更できない。
+4. 「Polygon 本番にデプロイ」を押し、ウォレットでネットワークと手数料を確認して契約作成を 1 件承認する。
+   本番では既存の JPYC を使い、`BikkuriBang` だけを作成する。
+5. 取引と `token()` の照合後、`git diff -- apps/desktop/.env` で `VITE_BIKKURI_BANG_ADDRESS` だけが更新されたことを確認する。
+   コミットと push は自動では行わない。
+
+結果が不明な場合は、再実行前にターミナルのリンクから [PolygonScan](https://polygonscan.com/) で取引を確認する。
+
 ## Polygon Amoy で送金を検証する
 
 開発時も配布ビルドも `apps/desktop/.env.local` に `VITE_TIP_NETWORK=amoy` を指定する。
@@ -75,7 +99,7 @@ vpx apps/desktop/scripts/bikkuri-abi.ts --check
 2. リポジトリのルートで次のコマンドを実行する。
 
    ```bash
-   vp run desktop#amoy:deploy
+   vp run desktop#deploy amoy
    ```
 
 3. Foundry でのコンパイル後に開くローカルページで「ウォレットを接続」を押す。

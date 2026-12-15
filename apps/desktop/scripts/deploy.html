@@ -41,18 +41,41 @@
     </style>
   </head>
   <body>
-    <small>Polygon Amoy（テストネット） · 80002</small>
+    <small id="network"></small>
     <h1>びっくりバンのデプロイ</h1>
-    <p>実行するたびに 2 件の契約を新しく作成します。手数料にはテスト用 POL を使います。</p>
-    <ol>
-      <li>MockJPYC を作成し、接続口座に 10,000 模擬 JPYC を発行します。</li>
-      <li>BikkuriBang を作成し、両方のアドレスを apps/desktop/.env に保存します。</li>
-    </ol>
+    <section id="mainnet" hidden>
+      <p>
+        <strong>実際の POL で手数料を支払います。</strong><br />
+        下記のトークンを使って BikkuriBang を 1 件作成します。
+      </p>
+      <p>
+        設定アドレス　<code id="jpyc"></code><br />
+        <a href="https://github.com/jpycoin" target="_blank" rel="noreferrer"
+          >JPYC 公式の Polygon アドレス</a
+        >と照合してください。
+        作成後は変更できません。
+      </p>
+      <p>成功後に apps/desktop/.env の <code>VITE_BIKKURI_BANG_ADDRESS</code> を更新します。</p>
+    </section>
+    <section id="amoy" hidden>
+      <p>実行するたびに 2 件の契約を新しく作成します。手数料にはテスト用 POL を使います。</p>
+      <ol>
+        <li>MockJPYC を作成し、接続口座に 10,000 模擬 JPYC を発行します。</li>
+        <li>BikkuriBang を作成し、両方のアドレスを apps/desktop/.env に保存します。</li>
+      </ol>
+    </section>
     <p id="account"></p>
     <button type="button">ウォレットを接続</button>
     <p id="status" role="status"></p>
     <div id="history"></div>
     <script>
+      const config = "__CONFIG__";
+      const production = config.chainId === 137;
+      document.querySelector("#network").textContent = production
+        ? "Polygon 本番 · 137"
+        : "Polygon Amoy（テストネット） · 80002";
+      document.querySelector(production ? "#mainnet" : "#amoy").hidden = false;
+      if (production) document.querySelector("#jpyc").textContent = config.jpyc;
       const wallet = window.ethereum;
       const button = document.querySelector("button");
       const statusLine = document.querySelector("#status");
@@ -71,8 +94,10 @@
       async function checkWallet() {
         const [current] = await wallet.request({ method: "eth_accounts" });
         const chain = await wallet.request({ method: "eth_chainId" });
-        if (Number(chain) !== 80002)
-          throw new Error("ウォレットで Polygon Amoy に切り替えて接続し直してください。");
+        if (Number(chain) !== config.chainId)
+          throw new Error(
+            `ウォレットで ${config.network}（${config.chainId}）に切り替えて接続し直してください。`,
+          );
         if (!account || changed || current !== account)
           throw new Error("口座またはネットワークが変更されました。");
       }
@@ -89,18 +114,21 @@
                 changed = true;
               });
             document.querySelector("#account").textContent = "接続口座　" + account;
-            button.textContent = "2 件を順にデプロイ";
+            button.textContent = production ? "Polygon 本番にデプロイ" : "2 件を順にデプロイ";
             statusLine.textContent = "口座とネットワークを確認してください。";
             button.disabled = false;
             return;
           }
-          let data = "__MOCK__";
-          for (const [index, name] of ["MockJPYC", "BikkuriBang"].entries()) {
+          let data = config.data;
+          const contracts = production ? ["BikkuriBang"] : ["MockJPYC", "BikkuriBang"];
+          for (const [index, name] of contracts.entries()) {
             await checkWallet();
             statusLine.textContent = name + " の作成をウォレットで承認してください。";
             const hash = await wallet.request({
               method: "eth_sendTransaction",
-              params: [{ from: account, chainId: "0x13882", data, value: "0x0" }],
+              params: [
+                { from: account, chainId: "0x" + config.chainId.toString(16), data, value: "0x0" },
+              ],
             });
             const row = document.createElement("p");
             row.textContent = name + "　" + hash;
