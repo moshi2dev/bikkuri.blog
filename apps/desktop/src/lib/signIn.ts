@@ -1,27 +1,41 @@
 import { onMounted, onUnmounted, ref } from "vue";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { chatgpt } from "./chatgpt";
 import { ERROR_CODES, getErrorMessage } from "./errors";
-import { refreshSession, session, sessionError } from "./session";
+import { endSession, refreshSession, session, sessionError } from "./session";
 
+export const canSignIn = chatgpt.available;
+export const signingOut = ref(false);
 export const statusMessage = ref("");
 export const signingIn = ref(false);
 
 export async function signIn() {
   if (signingIn.value) return;
   signingIn.value = true;
-  statusMessage.value = "ChatGPT の認証ページを開いています。";
+  statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
   sessionError.value = "";
   try {
-    const authorizationUrl = await invoke<string>("begin_sign_in");
-    if (isTauri()) await openUrl(authorizationUrl);
-    statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
+    await chatgpt.signIn();
   } catch (error) {
     statusMessage.value = "";
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
     signingIn.value = false;
+  }
+}
+
+export async function signOut() {
+  if (signingOut.value) return;
+  signingOut.value = true;
+  sessionError.value = "";
+  try {
+    const result = await endSession();
+    statusMessage.value = result.remoteRevocationConfirmed
+      ? "サインアウトしました。"
+      : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";
+  } catch (error) {
+    sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
+  } finally {
+    signingOut.value = false;
   }
 }
 
@@ -36,28 +50,7 @@ function showCallbackFailure(status: string) {
   }
 }
 
-async function handleDesktopCallback(urls: string[]) {
-  const callbackStatus = urls
-    .map((value) => new URL(value))
-    .find(
-      (url) =>
-        url.protocol === "bikkuri:" && url.hostname === "auth" && url.pathname === "/callback",
-    )
-    ?.searchParams.get("chatgpt");
-  if (
-    !callbackStatus ||
-    ![
-      "connected",
-      "plan_usage_disabled",
-      "permission_not_granted",
-      "expired_sign_in",
-      "sign_in_failed",
-      "invalid_callback",
-    ].includes(callbackStatus)
-  ) {
-    return;
-  }
-
+export async function handleSignInCallback(callbackStatus: string) {
   if (callbackStatus === "connected") {
     await refreshSession();
     if (sessionError.value) return;
@@ -70,21 +63,24 @@ async function handleDesktopCallback(urls: string[]) {
 }
 
 export function useSignInCallback() {
-  let removeDeepLinkListener: (() => void) | undefined;
+  let disposed = false;
+  let unsubscribe: (() => void) | undefined;
   onMounted(async () => {
-    if (!isTauri()) return;
-    removeDeepLinkListener = await onOpenUrl((urls) => {
-      void handleDesktopCallback(urls).catch((error) => {
-        sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-      });
-    });
-    const currentUrls = await getCurrent();
-    if (currentUrls) await handleDesktopCallback(currentUrls);
+    if (!canSignIn) return;
+    try {
+      unsubscribe = await chatgpt.onCallback(handleSignInCallback);
+      if (disposed) return unsubscribe();
+    } catch (error) {
+      sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
+    }
 
     const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
     if (callbackStatus) showCallbackFailure(callbackStatus);
     if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
   });
 
-  onUnmounted(() => removeDeepLinkListener?.());
+  onUnmounted(() => {
+    disposed = true;
+    unsubscribe?.();
+  });
 }

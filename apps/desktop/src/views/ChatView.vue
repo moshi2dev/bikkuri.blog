@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { signIn, signingIn, statusMessage } from "../lib/signIn";
-import { messageSegments, type Citation } from "../lib/citations";
+import { chatgpt, type Model } from "../lib/chatgpt";
+import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
+import { messageSegments } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { devReply } from "../mock/devReply";
-import { session, signedOut, sessionError } from "../lib/session";
+import { session, sessionError } from "../lib/session";
 
-type Model = {
-  slug: string;
-  displayName: string;
-};
-
-const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref("");
@@ -23,26 +16,12 @@ const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
 const running = ref(false);
-const signingOut = ref(false);
-
-async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  try {
-    return await invoke<T>(command, args);
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : ERROR_CODES.REQUEST_FAILED);
-  }
-}
 
 async function refreshModels() {
-  if (devStream) {
-    models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
-    selectedModel.value = "dev";
-    return;
-  }
   loadingModels.value = true;
   errorMessage.value = "";
   try {
-    const availableModels = await invokeCommand<Model[]>("list_models");
+    const availableModels = await chatgpt.listModels();
     models.value = availableModels;
     if (!availableModels.some((model) => model.slug === selectedModel.value)) {
       selectedModel.value = availableModels[0]?.slug ?? "";
@@ -54,46 +33,27 @@ async function refreshModels() {
   }
 }
 
-async function signOut() {
-  if (running.value || signingOut.value) return;
-  signingOut.value = true;
-  errorMessage.value = "";
-  try {
-    const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
-    session.value = signedOut;
-    statusMessage.value = result.remoteRevocationConfirmed
-      ? "サインアウトしました。"
-      : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";
-  } catch (error) {
-    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-  } finally {
-    signingOut.value = false;
-  }
-}
-
 async function sendMessage() {
   const content = messageInput.value.trim();
   if (!content || !selectedModel.value || running.value) return;
   running.value = true;
   errorMessage.value = "";
   try {
-    if (devStream) {
-      const reply = ref<Message>({ role: "assistant", content: "" });
-      messages.value.push({ role: "user", content }, reply.value);
-      messageInput.value = "";
-      for await (const chunk of devReply()) reply.value.content += chunk;
-      return;
-    }
-    const result = await invokeCommand<{ text: string; citations: Citation[] }>("run_prompt", {
+    const user: Message = { role: "user", content };
+    const reply = ref<Message>({ role: "assistant", content: "" });
+    const stream = chatgpt.runPrompt({
       model: selectedModel.value,
       webSearch: webSearch.value,
-      messages: recentConversation(messages.value, { role: "user", content }),
+      messages: recentConversation(messages.value, user),
     });
-    messages.value.push(
-      { role: "user", content },
-      { role: "assistant", content: result.text, citations: result.citations },
-    );
-    messageInput.value = "";
+    for await (const chunk of stream) {
+      if (!reply.value.content) {
+        messages.value.push(user, reply.value);
+        messageInput.value = "";
+      }
+      reply.value.content += chunk.text;
+      if (chunk.citations) reply.value.citations = chunk.citations;
+    }
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
@@ -120,7 +80,7 @@ watch(
     <h1>bikkuri.blog</h1>
     <BikkuriBangButton />
 
-    <section :inert="!isTauri()">
+    <section>
       <p>{{ session.email ?? "接続済み" }}</p>
       <button
         v-if="!session.canRunPrompts"
@@ -152,7 +112,7 @@ watch(
       </select>
       <button
         type="button"
-        :disabled="devStream || !session.canRunPrompts || loadingModels || running || signingOut"
+        :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
         @click="refreshModels"
       >
         {{ loadingModels ? "取得中…" : "モデル更新" }}
