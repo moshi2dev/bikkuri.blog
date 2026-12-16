@@ -47,8 +47,9 @@ async function signIn() {
   statusMessage.value = "ChatGPT の認証ページを開いています。";
   errorMessage.value = "";
   try {
-    if ((await chatgpt.signIn()) === "connected") await finishSignIn();
-    else statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
+    await chatgpt.signIn();
+    if (!session.value.connected)
+      statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
   } catch (error) {
     statusMessage.value = "";
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
@@ -90,15 +91,14 @@ async function handleDesktopCallback(urls: string[]) {
     return;
   }
 
-  if (callbackStatus === "connected") await finishSignIn();
-  else showCallbackFailure(callbackStatus);
-}
-
-async function finishSignIn() {
-  await refreshSession();
-  statusMessage.value = session.value.connected
-    ? "ChatGPT に接続しました。"
-    : "認証状態を確認できませんでした。もう一度お試しください。";
+  if (callbackStatus === "connected") {
+    await refreshSession();
+    statusMessage.value = session.value.connected
+      ? "ChatGPT に接続しました。"
+      : "認証状態を確認できませんでした。もう一度お試しください。";
+    return;
+  }
+  showCallbackFailure(callbackStatus);
 }
 
 async function signOut() {
@@ -156,15 +156,13 @@ function clearConversation() {
 
 onMounted(async () => {
   if (!chatgpt.available) return;
-  if (chatgpt.onCallback) {
-    removeDeepLinkListener.value = await chatgpt.onCallback(async (urls) => {
-      try {
-        await handleDesktopCallback(urls);
-      } catch (error) {
-        errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-      }
-    });
-  }
+  removeDeepLinkListener.value = await chatgpt.onCallback(async (urls) => {
+    try {
+      await handleDesktopCallback(urls);
+    } catch (error) {
+      errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
+    }
+  });
 
   const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
   if (callbackStatus) showCallbackFailure(callbackStatus);

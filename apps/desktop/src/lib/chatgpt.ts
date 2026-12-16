@@ -13,11 +13,11 @@ type Reply = { text: string; citations?: Citation[] };
 export interface ChatGPT {
   available: boolean;
   getSession(): Promise<Session>;
-  signIn(): Promise<"pending" | "connected">;
+  signIn(): Promise<void>;
   signOut(): Promise<{ remoteRevocationConfirmed: boolean }>;
   listModels(): Promise<Model[]>;
   runPrompt(prompt: Prompt): AsyncIterable<Reply>;
-  onCallback?(handler: (urls: string[]) => Promise<void>): Promise<() => void>;
+  onCallback(handler: (urls: string[]) => Promise<void>): Promise<() => void>;
 }
 
 const desktop: ChatGPT = {
@@ -25,7 +25,6 @@ const desktop: ChatGPT = {
   getSession: () => invoke("get_session"),
   async signIn() {
     await openUrl(await invoke<string>("begin_sign_in"));
-    return "pending";
   },
   signOut: () => invoke("sign_out"),
   listModels: () => invoke("list_models"),

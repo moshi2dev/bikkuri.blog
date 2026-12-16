@@ -20,6 +20,8 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   vi.stubEnv("VITE_MOCK_STREAM", "true");
   vi.useFakeTimers();
   const { chatgpt } = await import("./chatgpt");
+  const callback = vi.fn();
+  const unsubscribe = await chatgpt.onCallback(callback);
   expect(chatgpt.available).toBe(true);
   expect((await chatgpt.getSession()).connected).toBe(false);
   await chatgpt.signIn();
@@ -37,6 +39,8 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   expect((await chatgpt.getSession()).connected).toBe(false);
   await chatgpt.signIn();
   expect((await chatgpt.getSession()).connected).toBe(true);
+  expect(callback).toHaveBeenCalledTimes(2);
+  unsubscribe();
   expect(invoke).not.toHaveBeenCalled();
   expect(openUrl).not.toHaveBeenCalled();
 });
