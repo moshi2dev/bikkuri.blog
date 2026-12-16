@@ -20,9 +20,6 @@ import { sessionError } from "../lib/session";
 
 <style scoped>
 .provider {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   width: min(100%, 26rem);
   min-height: 3rem;
   text-align: start;
@@ -33,10 +30,5 @@ import { sessionError } from "../lib/session";
   flex: none;
   margin-inline-start: auto;
   color: var(--ink-muted);
-}
-
-img {
-  flex: none;
-  object-fit: contain;
 }
 </style>

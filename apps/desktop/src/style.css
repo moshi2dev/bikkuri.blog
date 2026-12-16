@@ -50,19 +50,22 @@ body {
   gap: 0.5rem 0.75rem;
 }
 
-input:where([type="search"]),
+button,
+input,
 textarea {
-  width: 100%;
-  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
+}
+button {
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--surface);
-  color: inherit;
-  font: inherit;
 }
-
 a {
   color: var(--accent);
   text-underline-offset: 0.17em;
@@ -76,4 +79,26 @@ a {
 }
 [role="alert"] {
   color: #9c273f;
+}
+
+.actions {
+  justify-content: end;
+  margin-top: 0.5rem;
+}
+.popup {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--elevation-popover);
+}
+.pill {
+  min-height: 2.5rem;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+.pill:is(:hover, [aria-expanded="true"]),
+details[open] > .pill {
+  background: var(--surface-active);
 }

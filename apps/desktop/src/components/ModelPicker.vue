@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import AppButton from "./AppButton.vue";
 import { Check, ChevronDown, RotateCw, Search, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, ref, useId, useTemplateRef, watch } from "vue";
 import type { Model } from "../lib/chatgpt";
 
 const props = defineProps<{ models: Model[]; loading: boolean; disabled: boolean }>();
 const emit = defineEmits<{ refresh: [] }>();
 const model = defineModel<string>({ required: true });
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
-const input = useTemplateRef<HTMLInputElement>("search");
 const trigger = useTemplateRef<InstanceType<typeof AppButton>>("trigger");
 const id = useId();
 const query = ref("");
@@ -40,20 +39,37 @@ function positionPicker() {
   panel.style.left = `${Math.max(left + edge, Math.min(rect.right - panel.offsetWidth, right - panel.offsetWidth - edge))}px`;
 }
 
-async function open() {
+function open() {
   query.value = "";
   dialog.value?.showModal();
   opened.value = true;
-  window.addEventListener("resize", positionPicker);
-  window.visualViewport?.addEventListener("resize", positionPicker);
-  await nextTick();
-  active.value = Math.max(
-    0,
-    options.value.findIndex(({ slug }) => slug === model.value),
-  );
-  positionPicker();
-  input.value?.focus();
-  revealActive();
+}
+
+watch(opened, (visible, _, cleanup) => {
+  if (!visible) return;
+  const controller = new AbortController();
+  for (const target of [window, window.visualViewport]) {
+    target?.addEventListener("resize", positionPicker, { signal: controller.signal });
+  }
+  cleanup(() => controller.abort());
+});
+
+watch(
+  [opened, options],
+  ([visible, items]) => {
+    if (!visible) return;
+    active.value = Math.max(
+      0,
+      items.findIndex((item) => item.slug === model.value),
+    );
+    positionPicker();
+    revealActive();
+  },
+  { flush: "post" },
+);
+
+function revealActive() {
+  document.getElementById(`${id}-${active.value}`)?.scrollIntoView({ block: "nearest" });
 }
 
 function choose(option: Model) {
@@ -61,47 +77,16 @@ function choose(option: Model) {
   dialog.value?.close();
 }
 
-function move(step: number, event: KeyboardEvent) {
-  if (event.isComposing) return;
+function navigate(event: KeyboardEvent) {
+  if (event.isComposing || !["Enter", "ArrowUp", "ArrowDown"].includes(event.key)) return;
   event.preventDefault();
-  if (!options.value.length) return;
-  const last = options.value.length - 1;
-  active.value = Math.max(0, Math.min(last, active.value + step));
+  const items = options.value;
+  if (!items.length) return;
+  if (event.key === "Enter") return choose(items[active.value]);
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  active.value = Math.max(0, Math.min(items.length - 1, active.value + step));
   revealActive();
 }
-
-function revealActive() {
-  document.getElementById(`${id}-${active.value}`)?.scrollIntoView({ block: "nearest" });
-}
-
-function pickActive(event: KeyboardEvent) {
-  if (event.isComposing) return;
-  event.preventDefault();
-  const option = options.value[active.value];
-  if (option) choose(option);
-}
-
-function close() {
-  stopTracking();
-  opened.value = false;
-  trigger.value?.element?.focus();
-}
-
-function stopTracking() {
-  window.removeEventListener("resize", positionPicker);
-  window.visualViewport?.removeEventListener("resize", positionPicker);
-}
-
-onBeforeUnmount(stopTracking);
-
-watch(options, () => {
-  active.value = 0;
-  if (opened.value)
-    void nextTick(() => {
-      positionPicker();
-      revealActive();
-    });
-});
 </script>
 
 <template>
@@ -119,16 +104,16 @@ watch(options, () => {
   </AppButton>
   <dialog
     ref="dialog"
-    class="model-picker"
+    class="popup model-picker"
     aria-label="モデルを選択"
-    @close="close"
+    @close="opened = false"
     @click.self="dialog?.close()"
   >
     <div class="picker-content">
       <div class="search-row">
         <Search :size="17" :stroke-width="1.75" />
         <input
-          ref="search"
+          autofocus
           v-model="query"
           class="model-search"
           type="search"
@@ -139,22 +124,15 @@ watch(options, () => {
           :aria-controls="id"
           :aria-activedescendant="options[active] ? `${id}-${active}` : undefined"
           placeholder="モデルを検索"
-          @keydown.down="move(1, $event)"
-          @keydown.up="move(-1, $event)"
-          @keydown.enter="pickActive"
+          @keydown="navigate"
         />
         <AppButton
-          variant="icon"
-          aria-label="モデル一覧を更新"
-          title="モデル一覧を更新"
+          :icon="RotateCw"
+          label="モデル一覧を更新"
           :disabled="loading"
           @click="emit('refresh')"
-        >
-          <RotateCw :size="16" :stroke-width="1.75" />
-        </AppButton>
-        <AppButton variant="icon" aria-label="閉じる" title="閉じる" @click="dialog?.close()">
-          <X :size="17" :stroke-width="1.75" />
-        </AppButton>
+        />
+        <AppButton :icon="X" label="閉じる" @click="dialog?.close()" />
       </div>
       <ul :id="id" role="listbox" aria-label="モデル一覧">
         <li
@@ -187,11 +165,6 @@ watch(options, () => {
   max-height: calc(100dvh - 1.5rem);
   margin: 0;
   padding: 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--elevation-popover);
 }
 
 .model-picker::backdrop {
@@ -211,9 +184,6 @@ watch(options, () => {
   flex: 1;
   min-width: 0;
   padding-inline: 0;
-  border: 0;
-  border-radius: 0;
-  color: var(--ink);
 }
 
 ul {

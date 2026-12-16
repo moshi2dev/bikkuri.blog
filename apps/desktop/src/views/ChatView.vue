@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import ArticleSection from "../components/ArticleSection.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
@@ -22,6 +22,8 @@ const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
 const running = ref(false);
+const busy = computed(() => running.value || signingOut.value);
+const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
 async function refreshModels() {
   loadingModels.value = true;
@@ -41,7 +43,7 @@ async function refreshModels() {
 
 async function sendMessage() {
   const content = messageInput.value.trim();
-  if (!content || !selectedModel.value || running.value) return;
+  if (!content || !selectedModel.value || disabled.value) return;
   running.value = true;
   errorMessage.value = "";
   try {
@@ -96,50 +98,38 @@ watch(
         placeholder="メッセージを入力"
         maxlength="12000"
         required
-        :disabled="!session.canRunPrompts || running || signingOut"
+        :disabled="disabled"
       />
       <div class="controls actions">
         <AppButton
+          :icon="Trash2"
           v-if="messages.length"
-          variant="icon"
-          aria-label="会話をクリア"
-          title="会話をクリア"
-          :disabled="running || signingOut"
+          label="会話をクリア"
+          :disabled="busy"
           @click="clearConversation"
-          ><Trash2 :size="18"
-        /></AppButton>
+        />
         <AppButton
-          variant="icon"
-          aria-label="Web 検索を使う"
-          title="Web 検索を使う"
+          :icon="Globe"
+          label="Web 検索を使う"
           :aria-pressed="webSearch"
-          :disabled="running || signingOut"
+          :disabled="busy"
           @click="webSearch = !webSearch"
-        >
-          <Globe :size="18" />
-        </AppButton>
+        />
         <ModelPicker
           v-model="selectedModel"
           :models="models"
           :loading="loadingModels"
-          :disabled="!session.canRunPrompts || running || signingOut"
+          :disabled="disabled"
           @refresh="refreshModels"
         />
         <span v-if="running" role="status">返答を待っています…</span>
         <AppButton
+          :icon="ArrowUp"
           type="submit"
           variant="primary"
-          aria-label="送信"
-          :disabled="
-            !session.canRunPrompts ||
-            !selectedModel ||
-            !messageInput.trim() ||
-            running ||
-            signingOut
-          "
-        >
-          <ArrowUp :size="20" />
-        </AppButton>
+          label="送信"
+          :disabled="disabled || !selectedModel || !messageInput.trim()"
+        />
       </div>
     </form>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
@@ -151,8 +141,6 @@ watch(
 
 <style scoped>
 .composer {
-  display: grid;
-  gap: 0.5rem;
   padding: clamp(0.65rem, 2vw, 0.9rem);
   border: 1px solid #e9e5eb;
   border-radius: var(--radius-surface);
@@ -172,12 +160,7 @@ h1 {
   max-height: 16rem;
   resize: none;
   field-sizing: content;
-  border: 0;
-  background: transparent;
-}
-
-.actions {
-  justify-content: end;
+  display: block;
 }
 
 .actions [role="status"] {

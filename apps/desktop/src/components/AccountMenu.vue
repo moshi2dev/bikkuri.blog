@@ -18,17 +18,15 @@ function close() {
 </script>
 
 <template>
-  <details ref="menu" class="account-menu" @keydown.esc="close">
-    <summary>
+  <details ref="menu" @keydown.esc="close">
+    <summary class="controls pill">
       <UserRound :size="17" :stroke-width="1.75" />
       アカウント
-      <ChevronDown class="account-chevron" :size="14" :stroke-width="1.75" />
+      <ChevronDown :size="14" :stroke-width="1.75" />
     </summary>
-    <div class="accounts">
-      <div class="account-row">
-        <span class="account-mark"
-          ><img src="../assets/openai-blossom.svg" alt="" width="20" height="20"
-        /></span>
+    <div class="popup accounts">
+      <div class="controls account-row">
+        <img src="../assets/openai-blossom.svg" alt="" />
         <div>
           <strong>ChatGPT</strong>
           <span v-if="session.email" class="identity" :title="session.email">{{
@@ -36,14 +34,11 @@ function close() {
           }}</span>
         </div>
         <AppButton
-          variant="icon"
-          aria-label="ChatGPTからサインアウト"
-          title="サインアウト"
+          :icon="LogOut"
+          label="ChatGPTからサインアウト"
           :disabled="running || signingIn || signingOut"
           @click="confirmation?.open()"
-        >
-          <LogOut :size="17" :stroke-width="1.75" />
-        </AppButton>
+        />
       </div>
       <AppButton v-if="!session.canRunPrompts" :disabled="signingIn || signingOut" @click="signIn"
         >再接続</AppButton
@@ -56,38 +51,29 @@ function close() {
 </template>
 
 <style scoped>
-.account-menu {
+details {
   position: relative;
 }
 
-.account-menu summary {
-  display: inline-flex;
-  align-items: center;
+details summary {
   gap: 0.4rem;
   font-size: 0.9rem;
-  min-height: 2.5rem;
   padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  background: var(--surface-muted);
   cursor: pointer;
   list-style: none;
 }
 
-.account-menu summary::-webkit-details-marker {
+details summary::-webkit-details-marker {
   display: none;
 }
 
-.account-menu[open] .account-chevron {
+details[open] summary svg:last-child {
   transform: rotate(180deg);
-}
-
-.account-menu summary:hover,
-.account-menu[open] summary {
-  background: var(--surface-active);
 }
 
 .accounts {
   display: grid;
+  font-size: 0.875rem;
   max-height: min(32rem, 70dvh);
   overflow: auto;
   position: absolute;
@@ -96,17 +82,11 @@ function close() {
   width: min(19rem, calc(100vw - 2rem));
   gap: 0.25rem;
   padding: 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
-  background: var(--surface);
-  box-shadow: var(--elevation-popover);
 }
 
 .account-row {
   display: grid;
   grid-template-columns: 2.125rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
   min-height: 3.35rem;
   padding: 0.25rem 0.4rem;
   border-radius: 0.75rem;
@@ -116,34 +96,21 @@ function close() {
   background: var(--surface-muted);
 }
 
-.account-mark {
-  display: grid;
-  place-items: center;
+img {
   width: 2.125rem;
-  aspect-ratio: 1;
+  padding: 0.45rem;
   border-radius: 50%;
   background: var(--surface-muted);
 }
-
 .identity {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.825rem;
-  line-height: 1.45;
-}
-
-strong {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 640;
-  line-height: 1.4;
 }
 
 p {
   margin: 0.25rem;
-  font-size: 0.875rem;
   color: var(--ink-muted);
 }
 </style>

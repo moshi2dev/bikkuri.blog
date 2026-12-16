@@ -6,62 +6,42 @@ import { useId, useTemplateRef } from "vue";
 defineProps<{ name: string }>();
 const emit = defineEmits<{ confirm: [] }>();
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
-const cancel = useTemplateRef<InstanceType<typeof AppButton>>("cancel");
 const id = useId();
 
-function open() {
-  dialog.value?.showModal();
-  cancel.value?.element?.focus();
-}
-
-function close() {
-  dialog.value?.close();
-}
-
-function confirm() {
-  close();
-  emit("confirm");
-}
-
-defineExpose({ open });
+defineExpose({ open: () => dialog.value?.showModal() });
 </script>
 
 <template>
   <dialog
     ref="dialog"
-    class="confirmation"
+    class="popup"
     :aria-labelledby="`${id}-title`"
     :aria-describedby="`${id}-description`"
-    @click.self="close"
+    @click.self="dialog?.close()"
   >
-    <div class="dialog-content">
+    <form method="dialog">
       <span class="mark"><LogOut :size="19" :stroke-width="1.75" /></span>
       <h2 :id="`${id}-title`">{{ name }}からサインアウトしますか？</h2>
       <p :id="`${id}-description`">びっくりブログでの{{ name }}の接続を解除します。</p>
-      <div class="actions">
-        <AppButton ref="cancel" @click="close">キャンセル</AppButton>
-        <AppButton variant="danger" @click="confirm">サインアウト</AppButton>
+      <div class="controls actions">
+        <AppButton type="submit" autofocus>キャンセル</AppButton>
+        <AppButton type="submit" variant="danger" @click="emit('confirm')">サインアウト</AppButton>
       </div>
-    </div>
+    </form>
   </dialog>
 </template>
 
 <style scoped>
-.confirmation {
+dialog {
   width: min(25rem, calc(100vw - 2rem));
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--elevation-popover);
 }
 
-.confirmation::backdrop {
+dialog::backdrop {
   background: #20192336;
 }
 
-.dialog-content {
+form {
   padding: 1.25rem;
 }
 
@@ -88,10 +68,6 @@ p {
 }
 
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: 0.5rem;
   margin-top: 1.25rem;
 }
 </style>
