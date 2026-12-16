@@ -20,6 +20,7 @@ type Model = {
 };
 
 const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
+const avatarUrl = ref<string | null>(null);
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref("");
@@ -43,6 +44,9 @@ async function invokeCommand<T>(command: string, args?: Record<string, unknown>)
 
 async function refreshSession() {
   session.value = await invokeCommand<Session>("get_session");
+  avatarUrl.value = session.value.connected
+    ? await invokeCommand<string | null>("get_chatgpt_avatar").catch(() => null)
+    : null;
   if (session.value.canRunPrompts) await refreshModels();
 }
 
@@ -129,6 +133,7 @@ async function signOut() {
   try {
     const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
     session.value = { connected: false, email: null, canRunPrompts: false };
+    avatarUrl.value = null;
     models.value = [];
     selectedModel.value = "";
     messages.value = [];
@@ -201,7 +206,18 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     <BikkuriBangButton />
 
     <section>
-      <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
+      <p v-if="session.connected" class="account-identity">
+        <img
+          v-if="avatarUrl"
+          :src="avatarUrl"
+          alt=""
+          width="36"
+          height="36"
+          referrerpolicy="no-referrer"
+          @error="avatarUrl = null"
+        />
+        {{ session.email ?? "接続済み" }}
+      </p>
       <button
         v-if="!session.connected"
         type="button"
@@ -306,3 +322,15 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
   </main>
 </template>
+
+<style scoped>
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.account-identity img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+</style>
