@@ -1,7 +1,7 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { chatgpt } from "./chatgpt";
 import { ERROR_CODES, getErrorMessage } from "./errors";
-import { refreshSession, session, sessionError, signedOut } from "./session";
+import { endSession, refreshSession, session, sessionError } from "./session";
 
 export const canSignIn = chatgpt.available;
 export const signingOut = ref(false);
@@ -28,8 +28,7 @@ export async function signOut() {
   signingOut.value = true;
   sessionError.value = "";
   try {
-    const result = await chatgpt.signOut();
-    session.value = signedOut;
+    const result = await endSession();
     statusMessage.value = result.remoteRevocationConfirmed
       ? "サインアウトしました。"
       : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";

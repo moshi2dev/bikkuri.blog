@@ -1,17 +1,24 @@
-import { ref } from "vue";
+import { readonly, ref } from "vue";
 import { chatgpt, type Session } from "./chatgpt";
 import { ERROR_CODES, getErrorMessage } from "./errors";
 
-export const signedOut: Session = { connected: false, email: null, canRunPrompts: false };
-export const session = ref(signedOut);
+const signedOut: Session = { connected: false, email: null, canRunPrompts: false };
+const current = ref(signedOut);
+export const session = readonly(current);
 export const sessionError = ref("");
+
+export async function endSession() {
+  const result = await chatgpt.signOut();
+  current.value = signedOut;
+  return result;
+}
 
 export async function refreshSession() {
   sessionError.value = "";
   try {
-    session.value = await chatgpt.getSession();
+    current.value = await chatgpt.getSession();
   } catch (error) {
-    session.value = signedOut;
+    current.value = signedOut;
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   }
 }
