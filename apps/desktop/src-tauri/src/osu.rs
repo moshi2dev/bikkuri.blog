@@ -300,6 +300,3 @@ fn callback_response(status: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     .with_header(Header::from_bytes("Referrer-Policy", "no-referrer").unwrap())
 }
 
-pub fn manage_state(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    builder.manage(OsuState::default())
-}
