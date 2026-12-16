@@ -5,7 +5,7 @@ use url::Url;
 
 use crate::chatgpt::{
     responses,
-    validation::{ChatMessage, Role},
+    validation::{validate_model, ChatMessage, Role},
 };
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -50,6 +50,7 @@ pub(crate) async fn generate_article(
     {
         return Err("INVALID_ARTICLE_REQUEST".to_owned());
     }
+    validate_model(&model)?;
     let research = responses::run_prompt_with_options(
         model.clone(),
         vec![ChatMessage { role: Role::User, content: format!("Research this topic using web search. Return a concise factual summary in Japanese: {topic}") }],
