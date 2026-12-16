@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { onMounted, onUnmounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import ModelPicker from "../components/ModelPicker.vue";
+import ArticlePlayer from "../components/soundtrack/ArticlePlayer.vue";
 
 type Model = { slug: string; displayName: string };
 type Block = { kind: "heading" | "paragraph"; text: string } | { kind: "list"; items: string[] };
@@ -26,6 +27,7 @@ const tracks = ref<Track[]>([]);
 const loading = ref(false);
 const loadingModels = ref(false);
 const error = ref("");
+const playbackId = ref("");
 let unlisten: UnlistenFn | undefined;
 
 async function refreshModels() {
@@ -53,6 +55,7 @@ async function generate() {
   tracks.value = [];
   error.value = "";
   const requestId = crypto.randomUUID();
+  playbackId.value = requestId;
   const next: Article = { title: "", blocks: [] };
   let complete = false;
   try {
@@ -154,6 +157,7 @@ async function generate() {
         </ol>
       </section>
     </article>
+    <ArticlePlayer v-if="tracks.length" :request-id="playbackId" :tracks="tracks" />
   </main>
 </template>
 
