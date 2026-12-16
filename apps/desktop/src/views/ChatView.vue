@@ -9,7 +9,7 @@ import AccountMenu from "../components/AccountMenu.vue";
 import ModelPicker from "../components/ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
-import { messageSegments } from "../lib/citations";
+import ChatMessage from "../components/ChatMessage.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session, sessionError } from "../lib/session";
@@ -144,25 +144,7 @@ watch(
     </form>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
     <ol aria-live="polite">
-      <li v-for="(message, index) in messages" :key="index">
-        <p>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</p>
-        <pre>
-            <template
-              v-for="(segment, segmentIndex) in messageSegments(message.content, message.citations)"
-              :key="segmentIndex"
-            >
-              <a
-                v-if="segment.url"
-                :href="segment.url"
-                :title="segment.title"
-                target="_blank"
-                rel="noreferrer"
-                >{{ segment.text }}</a
-              >
-              <template v-else>{{ segment.text }}</template>
-            </template>
-          </pre>
-      </li>
+      <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
   </AppLayout>
 </template>
@@ -203,20 +185,11 @@ h1 {
 }
 
 ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-block: 1.75rem;
   padding: 0;
   list-style: none;
-  line-height: 1.85;
-}
-li {
-  margin-block: 1.5rem;
-}
-li p {
-  font-weight: 650;
-  margin: 0 0 0.35rem;
-}
-pre {
-  font: inherit;
-  white-space: pre-wrap;
-  margin: 0;
 }
 </style>
