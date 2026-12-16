@@ -52,11 +52,10 @@ function showCallbackFailure(status: string) {
 
 export async function handleSignInCallback(callbackStatus: string) {
   if (callbackStatus === "connected") {
+    statusMessage.value = "";
     await refreshSession();
-    if (sessionError.value) return;
-    statusMessage.value = session.value.connected
-      ? "ChatGPT に接続しました。"
-      : "認証状態を確認できませんでした。もう一度お試しください。";
+    if (!sessionError.value && !session.value.connected)
+      statusMessage.value = "認証状態を確認できませんでした。もう一度お試しください。";
     return;
   }
   showCallbackFailure(callbackStatus);
