@@ -164,7 +164,8 @@ fn client_with_api_base(
     Ok(Client::with_config(config).with_http_client(http_client))
 }
 
-async fn read_response_stream(mut events: StreamResponse<Value>) -> Result<ChatResponse, String> {
+#[cfg(test)]
+async fn read_response_stream(events: StreamResponse<Value>) -> Result<ChatResponse, String> {
     read_response_stream_with_delta(events, |_| {}).await
 }
 
@@ -191,6 +192,7 @@ async fn read_response_stream_with_delta(
     Ok(ChatResponse { text, citations })
 }
 
+#[cfg(test)]
 fn process_event(
     event: &Value,
     text: &mut String,
