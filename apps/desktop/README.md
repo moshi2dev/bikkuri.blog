@@ -1,3 +1,7 @@
+# フロント単体での開発
+
+リポジトリ直下で `vp -C apps/desktop dev --host "$(tailscale ip -4)" --port 5174 --bypass-lock` を実行し、同じ Tailscale ネットワークの端末から表示された URL を開く。
+
 # びっくりバンの設定
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。

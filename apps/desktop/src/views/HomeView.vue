@@ -31,6 +31,7 @@ const loadingModels = ref(false);
 const running = ref(false);
 const signingIn = ref(false);
 const signingOut = ref(false);
+const devBrowser = import.meta.env.DEV && !isTauri();
 const removeDeepLinkListener = ref<(() => void) | null>(null);
 
 async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -180,6 +181,7 @@ onMounted(async () => {
     const currentUrls = await getCurrent();
     if (currentUrls) await handleDesktopCallback(currentUrls);
   }
+  if (devBrowser) return;
 
   const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
   if (callbackStatus) showCallbackFailure(callbackStatus);
@@ -200,7 +202,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     <h1>bikkuri.blog</h1>
     <BikkuriBangButton />
 
-    <section>
+    <section :inert="devBrowser">
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
       <button
         v-if="!session.connected"
