@@ -1,6 +1,8 @@
 # フロント単体での開発
 
-リポジトリ直下で `vp -C apps/desktop dev --host "$(tailscale ip -4)" --port 5174 --bypass-lock` を実行し、同じ Tailscale ネットワークの端末から表示された URL を開く。
+リポジトリ直下で `vp -C apps/desktop dev --port 5174 --bypass-lock` を実行し、ブラウザで http://localhost:5174/ を開く。
+
+別の端末から Tailscale 経由で確認する場合は、起動コマンドに `--host "$(tailscale ip -4)"` を追加し、表示された URL をその端末で開く。
 
 # びっくりバンの設定
 
