@@ -10,7 +10,6 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-test-results/
 target
 apps/desktop/.sidecar-build/
 apps/desktop/src-tauri/binaries/
