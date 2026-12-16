@@ -1,10 +1,11 @@
 use futures_util::StreamExt;
 use serde::Serialize;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     fs,
     io::{Cursor, Read},
     path::{Component, Path},
+    sync::{Mutex, OnceLock},
     time::Duration,
 };
 use tauri::{AppHandle, Manager};
@@ -32,7 +33,7 @@ struct Timeline {
     video_start_ms: Option<f64>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TrackMedia {
     audio_path: String,
@@ -46,6 +47,35 @@ struct Beatmap {
     audio: String,
     video: Option<String>,
     timeline: Timeline,
+}
+
+static MEDIA_CACHE: OnceLock<Mutex<VecDeque<(u64, TrackMedia)>>> = OnceLock::new();
+
+fn cached_media(id: u64) -> Option<TrackMedia> {
+    let mut cache = MEDIA_CACHE.get_or_init(Default::default).lock().ok()?;
+    let index = cache.iter().position(|(cached_id, media)| {
+        *cached_id == id && Path::new(&media.audio_path).is_file()
+    })?;
+    let item = cache.remove(index)?;
+    let result = item.1.clone();
+    cache.push_front(item);
+    Some(result)
+}
+
+fn cache_media(id: u64, media: TrackMedia) {
+    let Ok(mut cache) = MEDIA_CACHE.get_or_init(Default::default).lock() else {
+        return;
+    };
+    cache.retain(|(cached_id, _)| *cached_id != id);
+    cache.push_front((id, media));
+    while cache.len() > 4 {
+        if let Some((_, expired)) = cache.pop_back() {
+            let _ = fs::remove_file(expired.audio_path);
+            if let Some(path) = expired.video_path {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
 }
 
 fn media_type(path: &str, video: bool) -> Option<&'static str> {
@@ -334,9 +364,18 @@ fn read_member(
 }
 
 #[tauri::command]
-pub(crate) async fn load_track_media(app: AppHandle, id: u64) -> Result<TrackMedia, String> {
+pub(crate) async fn load_track_media(
+    app: AppHandle,
+    state: tauri::State<'_, crate::playback::PlaybackState>,
+    request_id: String,
+    id: u64,
+) -> Result<TrackMedia, String> {
     if id == 0 {
         return Err("INVALID_TRACK".to_owned());
+    }
+    state.selected_track(&request_id, id)?;
+    if let Some(media) = cached_media(id) {
+        return Ok(media);
     }
     let url = Url::parse(&format!("https://osu.direct/api/d/{id}"))
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
@@ -372,7 +411,9 @@ pub(crate) async fn load_track_media(app: AppHandle, id: u64) -> Result<TrackMed
         .app_cache_dir()
         .map_err(|_| "MEDIA_CACHE_FAILED".to_owned())?
         .join("soundtrack");
-    tauri::async_runtime::spawn_blocking(move || extract(&bytes, &cache, id))
+    let media = tauri::async_runtime::spawn_blocking(move || extract(&bytes, &cache, id))
         .await
-        .map_err(|_| "MEDIA_EXTRACTION_FAILED".to_owned())?
+        .map_err(|_| "MEDIA_EXTRACTION_FAILED".to_owned())??;
+    cache_media(id, media.clone());
+    Ok(media)
 }

@@ -157,6 +157,7 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
     builder
         .manage(OAuthState::default())
         .manage(crate::osu::OsuState::default())
+        .manage(crate::playback::PlaybackState::default())
         .invoke_handler(tauri::generate_handler![
             get_session,
             begin_sign_in,

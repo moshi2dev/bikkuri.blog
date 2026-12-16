@@ -39,6 +39,7 @@ fn valid_block(block: &ArticleBlock, count: usize) -> bool {
 #[tauri::command]
 pub(crate) async fn generate_article(
     app: AppHandle,
+    state: tauri::State<'_, crate::playback::PlaybackState>,
     request_id: String,
     model: String,
     topic: String,
@@ -51,6 +52,7 @@ pub(crate) async fn generate_article(
         return Err("INVALID_ARTICLE_REQUEST".to_owned());
     }
     validate_model(&model)?;
+    state.begin(&request_id)?;
     let research = responses::run_prompt_with_options(
         model.clone(),
         vec![ChatMessage { role: Role::User, content: format!("Research this topic using web search. Return a concise factual summary in Japanese: {topic}") }],
@@ -139,30 +141,30 @@ pub(crate) async fn generate_article(
             }
         },
     ).await?;
-    let mut state = stream.lock().map_err(|_| "INVALID_ARTICLE".to_owned())?;
-    if !state.0.trim().is_empty() && !state.3 {
-        let value: serde_json::Value =
-            serde_json::from_str(state.0.trim()).map_err(|_| "INVALID_ARTICLE".to_owned())?;
-        if state.1.is_empty() {
+    let mut article_state = stream.lock().map_err(|_| "INVALID_ARTICLE".to_owned())?;
+    if !article_state.0.trim().is_empty() && !article_state.3 {
+        let value: serde_json::Value = serde_json::from_str(article_state.0.trim())
+            .map_err(|_| "INVALID_ARTICLE".to_owned())?;
+        if article_state.1.is_empty() {
             if let Some(title) = value
                 .get("title")
                 .and_then(serde_json::Value::as_str)
                 .filter(|title| !title.trim().is_empty() && title.chars().count() <= 200)
             {
-                state.1 = title.to_owned();
+                article_state.1 = title.to_owned();
                 send(
                     &app,
                     "article-event",
                     serde_json::json!({"requestId": request_id, "type": "title", "title": title}),
                 );
             } else {
-                state.3 = true;
+                article_state.3 = true;
             }
         } else if let Ok(block) = serde_json::from_value::<ArticleBlock>(value) {
-            if !valid_block(&block, state.2) {
-                state.3 = true;
+            if !valid_block(&block, article_state.2) {
+                article_state.3 = true;
             } else {
-                state.2 += 1;
+                article_state.2 += 1;
                 send(
                     &app,
                     "article-event",
@@ -170,10 +172,14 @@ pub(crate) async fn generate_article(
                 );
             }
         } else {
-            state.3 = true;
+            article_state.3 = true;
         }
     }
-    if state.3 || state.1.is_empty() || state.2 == 0 || result.text.is_empty() {
+    if article_state.3
+        || article_state.1.is_empty()
+        || article_state.2 == 0
+        || result.text.is_empty()
+    {
         send(
             &app,
             "article-event",
@@ -181,6 +187,7 @@ pub(crate) async fn generate_article(
         );
         return Err("INVALID_ARTICLE".to_owned());
     }
+    state.ready(&request_id)?;
     send(
         &app,
         "article-event",

@@ -2,6 +2,7 @@ mod article;
 mod chatgpt;
 mod media;
 mod osu;
+mod playback;
 mod playlist;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
