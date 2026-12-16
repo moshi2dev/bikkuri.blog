@@ -7,6 +7,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
+import { devReply } from "../mock/devReply";
 
 type Session = {
   connected: boolean;
@@ -19,6 +20,7 @@ type Model = {
   displayName: string;
 };
 
+const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
 const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
@@ -148,6 +150,13 @@ async function sendMessage() {
   running.value = true;
   errorMessage.value = "";
   try {
+    if (devStream) {
+      const reply = ref<Message>({ role: "assistant", content: "" });
+      messages.value.push({ role: "user", content }, reply.value);
+      messageInput.value = "";
+      for await (const chunk of devReply()) reply.value.content += chunk;
+      return;
+    }
     const result = await invokeCommand<{ text: string; citations: Citation[] }>("run_prompt", {
       model: selectedModel.value,
       webSearch: webSearch.value,
@@ -171,6 +180,12 @@ function clearConversation() {
 }
 
 onMounted(async () => {
+  if (devStream) {
+    session.value.canRunPrompts = true;
+    models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
+    selectedModel.value = "dev";
+    return;
+  }
   if (isTauri()) {
     removeDeepLinkListener.value = await onOpenUrl((urls) => {
       void handleDesktopCallback(urls).catch((error) => {
@@ -205,7 +220,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       <button
         v-if="!session.connected"
         type="button"
-        :disabled="signingIn || signingOut"
+        :disabled="devStream || signingIn || signingOut"
         @click="signIn"
       >
         サインイン
@@ -244,7 +259,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       </select>
       <button
         type="button"
-        :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
+        :disabled="devStream || !session.canRunPrompts || loadingModels || running || signingOut"
         @click="refreshModels"
       >
         {{ loadingModels ? "取得中…" : "モデル更新" }}
