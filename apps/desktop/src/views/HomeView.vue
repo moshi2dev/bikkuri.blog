@@ -205,12 +205,17 @@ onUnmounted(() => removeDeepLinkListener.value?.());
 </script>
 
 <template>
-  <main>
-    <h1>bikkuri.blog</h1>
-    <p><RouterLink to="/article">記事を生成</RouterLink></p>
-    <BikkuriBangButton />
+  <main class="page home-page">
+    <header class="home-header">
+      <div>
+        <h1>bikkuri.blog</h1>
+        <p>Nostr の記事に、音楽とびっくりバンを。</p>
+      </div>
+      <RouterLink class="primary" to="/article">記事を生成</RouterLink>
+    </header>
+    <BikkuriBangButton class="tip-card" />
 
-    <section>
+    <section class="account-card" aria-label="アカウント設定">
       <p v-if="session.connected" class="account-identity">
         <img
           v-if="avatarUrl"
@@ -252,7 +257,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       <OsuSettings />
     </section>
 
-    <section>
+    <section class="chat-card" aria-label="ChatGPT チャット">
       <p v-if="session.connected && !session.canRunPrompts">
         プラン利用を許可して再接続してください。
       </p>
@@ -329,7 +334,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       </form>
     </section>
 
-    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
+    <p v-if="errorMessage" class="home-error" role="alert">{{ errorMessage }}</p>
     <SignOutDialog ref="signOutDialog" name="ChatGPT" @confirm="signOut" />
   </main>
 </template>
