@@ -67,7 +67,10 @@ a {
   color: var(--accent);
   text-underline-offset: 0.17em;
 }
-:focus-visible {
+:root:not([data-tab-focus]) :focus {
+  outline: none;
+}
+:root[data-tab-focus] :focus-visible {
   outline: 3px solid var(--focus-line);
   outline-offset: 2px;
 }
