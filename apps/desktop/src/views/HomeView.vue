@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, useTemplateRef } from "vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
+import SignOutDialog from "../components/accounts/SignOutDialog.vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -33,6 +34,7 @@ const running = ref(false);
 const signingIn = ref(false);
 const signingOut = ref(false);
 const removeDeepLinkListener = ref<(() => void) | null>(null);
+const signOutDialog = useTemplateRef<InstanceType<typeof SignOutDialog>>("signOutDialog");
 
 async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
@@ -235,7 +237,11 @@ onUnmounted(() => removeDeepLinkListener.value?.());
         >
           再接続
         </button>
-        <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
+        <button
+          type="button"
+          :disabled="running || signingIn || signingOut"
+          @click="signOutDialog?.open()"
+        >
           サインアウト
         </button>
       </template>
@@ -320,6 +326,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     </section>
 
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
+    <SignOutDialog ref="signOutDialog" name="ChatGPT" @confirm="signOut" />
   </main>
 </template>
 
