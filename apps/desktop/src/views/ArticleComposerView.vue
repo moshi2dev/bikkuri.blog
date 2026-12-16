@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { onMounted, onUnmounted, ref } from "vue";
 import { RouterLink } from "vue-router";
+import ModelPicker from "../components/ModelPicker.vue";
 
 type Model = { slug: string; displayName: string };
 type Block = { kind: "heading" | "paragraph"; text: string } | { kind: "list"; items: string[] };
@@ -23,17 +24,25 @@ const article = ref<Article>();
 const sources = ref<Source[]>([]);
 const tracks = ref<Track[]>([]);
 const loading = ref(false);
+const loadingModels = ref(false);
 const error = ref("");
 let unlisten: UnlistenFn | undefined;
 
-onMounted(async () => {
+async function refreshModels() {
+  if (loadingModels.value) return;
+  loadingModels.value = true;
   try {
     models.value = await invoke<Model[]>("list_models");
-    model.value = models.value[0]?.slug ?? "";
+    if (!models.value.some((item) => item.slug === model.value))
+      model.value = models.value[0]?.slug ?? "";
   } catch {
     error.value = "ChatGPT に接続してから記事を生成してください。";
+  } finally {
+    loadingModels.value = false;
   }
-});
+}
+
+onMounted(refreshModels);
 onUnmounted(() => unlisten?.());
 
 async function generate() {
@@ -103,12 +112,13 @@ async function generate() {
         placeholder="記事のテーマを入力"
       />
       <div class="controls">
-        <label for="article-model">モデル</label>
-        <select id="article-model" v-model="model" :disabled="loading || !models.length">
-          <option v-for="item in models" :key="item.slug" :value="item.slug">
-            {{ item.displayName }}
-          </option>
-        </select>
+        <ModelPicker
+          v-model="model"
+          :models="models"
+          :loading="loadingModels"
+          :disabled="loading"
+          @refresh="refreshModels"
+        />
         <button class="primary" type="submit" :disabled="loading || !model || !topic.trim()">
           {{ loading ? "生成中…" : "記事を生成" }}
         </button>
