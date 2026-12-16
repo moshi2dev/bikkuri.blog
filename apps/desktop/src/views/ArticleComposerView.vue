@@ -25,6 +25,7 @@ const article = ref<Article>();
 const sources = ref<Source[]>([]);
 const tracks = ref<Track[]>([]);
 const loading = ref(false);
+const generatingArticle = ref(false);
 const loadingModels = ref(false);
 const error = ref("");
 const playbackId = ref("");
@@ -46,6 +47,14 @@ async function refreshModels() {
 
 onMounted(refreshModels);
 onUnmounted(() => unlisten?.());
+
+async function cancelGeneration() {
+  try {
+    await invoke("cancel_article_generation", { requestId: playbackId.value });
+  } catch {
+    error.value = "記事生成を中止できませんでした。";
+  }
+}
 
 async function generate() {
   if (loading.value || !topic.value.trim() || !model.value) return;
@@ -77,7 +86,16 @@ async function generate() {
       if (payload.type === "error")
         error.value = "記事を生成できませんでした。もう一度お試しください。";
     });
-    await invoke("generate_article", { requestId, model: model.value, topic: topic.value.trim() });
+    generatingArticle.value = true;
+    try {
+      await invoke("generate_article", {
+        requestId,
+        model: model.value,
+        topic: topic.value.trim(),
+      });
+    } finally {
+      generatingArticle.value = false;
+    }
     if (!complete || !next.title || !next.blocks.length)
       throw new Error("記事が完成しませんでした。");
     try {
@@ -90,9 +108,13 @@ async function generate() {
       error.value = "記事は生成しましたが、関連する楽曲を選曲できませんでした。";
     }
   } catch (cause) {
-    if (!article.value)
+    if (cause === "ARTICLE_GENERATION_CANCELLED") {
+      error.value = "記事生成を中止しました。受信済みの記事は残しています。";
+    } else if (!article.value) {
       error.value = cause instanceof Error ? cause.message : "記事を生成できませんでした。";
+    }
   } finally {
+    generatingArticle.value = false;
     unlisten?.();
     unlisten = undefined;
     loading.value = false;
@@ -122,8 +144,11 @@ async function generate() {
           :disabled="loading"
           @refresh="refreshModels"
         />
-        <button class="primary" type="submit" :disabled="loading || !model || !topic.trim()">
-          {{ loading ? "生成中…" : "記事を生成" }}
+        <button v-if="generatingArticle" class="secondary" type="button" @click="cancelGeneration">
+          生成を中止
+        </button>
+        <button v-else class="primary" type="submit" :disabled="loading || !model || !topic.trim()">
+          {{ loading ? "選曲中…" : "記事を生成" }}
         </button>
       </div>
     </form>
