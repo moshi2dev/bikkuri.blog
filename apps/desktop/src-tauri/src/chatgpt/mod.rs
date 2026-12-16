@@ -170,6 +170,7 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
             crate::osu::sign_out_osu,
             crate::osu::begin_osu_sign_in,
             crate::article::generate_article,
-            crate::playlist::select_playlist
+            crate::playlist::select_playlist,
+            crate::media::load_track_media
         ])
 }

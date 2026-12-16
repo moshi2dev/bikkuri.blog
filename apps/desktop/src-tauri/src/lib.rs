@@ -1,5 +1,6 @@
 mod article;
 mod chatgpt;
+mod media;
 mod osu;
 mod playlist;
 
