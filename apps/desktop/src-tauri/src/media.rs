@@ -342,7 +342,7 @@ pub(crate) async fn load_track_media(app: AppHandle, id: u64) -> Result<TrackMed
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
     let client = reqwest_13::Client::builder()
         .timeout(Duration::from_secs(45))
-        .redirect(reqwest_13::redirect::Policy::none())
+        .redirect(reqwest_13::redirect::Policy::limited(5))
         .build()
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
     let response = client
