@@ -35,7 +35,7 @@ struct OsuConfig {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct OsuSession {
+pub(crate) struct OsuSession {
     available: bool,
     profile: Option<OsuProfile>,
 }
