@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { ref, watch } from "vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { signIn, signingIn, statusMessage } from "../lib/signIn";
 import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { devReply } from "../mock/devReply";
-import { session, signedOut, refreshSession, sessionError } from "../lib/session";
+import { session, signedOut, sessionError } from "../lib/session";
 
 type Model = {
   slug: string;
@@ -21,13 +20,10 @@ const selectedModel = ref("");
 const messageInput = ref("");
 const messages = ref<Message[]>([]);
 const webSearch = ref(true);
-const statusMessage = ref("");
 const errorMessage = ref("");
 const loadingModels = ref(false);
 const running = ref(false);
-const signingIn = ref(false);
 const signingOut = ref(false);
-const removeDeepLinkListener = ref<(() => void) | null>(null);
 
 async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
@@ -58,68 +54,6 @@ async function refreshModels() {
   }
 }
 
-async function signIn() {
-  if (signingIn.value) return;
-  signingIn.value = true;
-  statusMessage.value = "ChatGPT の認証ページを開いています。";
-  errorMessage.value = "";
-  try {
-    const authorizationUrl = await invokeCommand<string>("begin_sign_in");
-    if (isTauri()) await openUrl(authorizationUrl);
-    statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
-  } catch (error) {
-    statusMessage.value = "";
-    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-  } finally {
-    signingIn.value = false;
-  }
-}
-
-function showCallbackFailure(status: string) {
-  if (status === "plan_usage_disabled")
-    statusMessage.value = "プラン利用を許可して再接続してください。";
-  if (status === "permission_not_granted")
-    statusMessage.value = "プラン利用が許可されませんでした。";
-  if (status === "expired_sign_in") statusMessage.value = "認証期限切れ。再接続してください。";
-  if (status === "sign_in_failed" || status === "invalid_callback") {
-    errorMessage.value = "認証に失敗しました。再試行してください。";
-  }
-}
-
-async function handleDesktopCallback(urls: string[]) {
-  const callbackStatus = urls
-    .map((value) => new URL(value))
-    .find(
-      (url) =>
-        url.protocol === "bikkuri:" && url.hostname === "auth" && url.pathname === "/callback",
-    )
-    ?.searchParams.get("chatgpt");
-  if (
-    !callbackStatus ||
-    ![
-      "connected",
-      "plan_usage_disabled",
-      "permission_not_granted",
-      "expired_sign_in",
-      "sign_in_failed",
-      "invalid_callback",
-    ].includes(callbackStatus)
-  ) {
-    return;
-  }
-
-  if (callbackStatus === "connected") {
-    await refreshSession();
-    if (sessionError.value) return;
-    if (session.value.canRunPrompts) await refreshModels();
-    statusMessage.value = session.value.connected
-      ? "ChatGPT に接続しました。"
-      : "認証状態を確認できませんでした。もう一度お試しください。";
-    return;
-  }
-  showCallbackFailure(callbackStatus);
-}
-
 async function signOut() {
   if (running.value || signingOut.value) return;
   signingOut.value = true;
@@ -127,10 +61,6 @@ async function signOut() {
   try {
     const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
     session.value = signedOut;
-    models.value = [];
-    selectedModel.value = "";
-    messageInput.value = "";
-    messages.value = [];
     statusMessage.value = result.remoteRevocationConfirmed
       ? "サインアウトしました。"
       : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";
@@ -176,58 +106,37 @@ function clearConversation() {
   errorMessage.value = "";
 }
 
-onMounted(async () => {
-  if (!isTauri()) return;
-  removeDeepLinkListener.value = await onOpenUrl((urls) => {
-    void handleDesktopCallback(urls).catch((error) => {
-      errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-    });
-  });
-  const currentUrls = await getCurrent();
-  if (currentUrls) await handleDesktopCallback(currentUrls);
-
-  const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
-  if (callbackStatus) showCallbackFailure(callbackStatus);
-  if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
-
-  if (session.value.canRunPrompts && !models.value.length) await refreshModels();
-});
-
-onUnmounted(() => removeDeepLinkListener.value?.());
+watch(
+  () => session.value.canRunPrompts,
+  (allowed) => {
+    if (allowed) void refreshModels();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <main>
     <h1>bikkuri.blog</h1>
-    <BikkuriBangButton v-if="session.connected" />
+    <BikkuriBangButton />
 
     <section :inert="!isTauri()">
-      <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
+      <p>{{ session.email ?? "接続済み" }}</p>
       <button
-        v-if="!session.connected"
+        v-if="!session.canRunPrompts"
         type="button"
         :disabled="signingIn || signingOut"
         @click="signIn"
       >
-        サインイン
+        再接続
       </button>
-      <template v-else>
-        <button
-          v-if="!session.canRunPrompts"
-          type="button"
-          :disabled="signingIn || signingOut"
-          @click="signIn"
-        >
-          再接続
-        </button>
-        <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
-          サインアウト
-        </button>
-      </template>
+      <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
+        サインアウト
+      </button>
       <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
     </section>
 
-    <section v-if="session.connected">
+    <section>
       <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
       <label for="model">モデル</label>
       <select
