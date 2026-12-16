@@ -177,7 +177,13 @@ async fn read_response_stream_with_delta(
     let mut completed = false;
     while let Some(result) = events.next().await {
         let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
-        process_event_with_delta(&event, &mut text, &mut citations, &mut completed, &mut on_delta)?;
+        process_event_with_delta(
+            &event,
+            &mut text,
+            &mut citations,
+            &mut completed,
+            &mut on_delta,
+        )?;
     }
     if !completed {
         return Err(ERROR_RESPONSE_FAILED.to_owned());
@@ -191,7 +197,7 @@ fn process_event(
     citations: &mut Vec<Citation>,
     completed: &mut bool,
 ) -> Result<(), String> {
-    process_event_with_delta(event, text, citations, completed, |_| {})
+    process_event_with_delta(event, text, citations, completed, &mut |_| {})
 }
 
 fn process_event_with_delta(
