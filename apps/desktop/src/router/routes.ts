@@ -11,8 +11,8 @@ type AppRoute = RouteRecordRaw & { meta: RouteMeta; children?: AppRoute[] };
 const home = () => import("../views/HomeView.vue");
 
 export const routes: AppRoute[] = [
-  { path: "/", name: "top", component: home, meta: { access: "guest" } },
-  { path: "/home", name: "home", component: home, meta: { access: "authenticated" } },
+  { path: "/login", name: "login", component: home, meta: { access: "guest" } },
+  { path: "/", name: "home", component: home, meta: { access: "authenticated" } },
   {
     path: "/:pathMatch(.*)*",
     component: () => import("../views/NotFoundView.vue"),
