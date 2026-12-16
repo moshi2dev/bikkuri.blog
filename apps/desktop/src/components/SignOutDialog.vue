@@ -23,7 +23,7 @@ defineExpose({ open: () => dialog.value?.showModal() });
       <span class="mark"><LogOut :size="19" :stroke-width="1.75" /></span>
       <h2 :id="`${id}-title`">{{ name }}からサインアウトしますか？</h2>
       <p :id="`${id}-description`">びっくりブログでの{{ name }}の接続を解除します。</p>
-      <div class="controls actions">
+      <div class="actions">
         <AppButton type="submit" autofocus>キャンセル</AppButton>
         <AppButton type="submit" variant="danger" @click="emit('confirm')">サインアウト</AppButton>
       </div>
@@ -37,12 +37,8 @@ dialog {
   padding: 0;
 }
 
-dialog::backdrop {
-  background: #20192336;
-}
-
 form {
-  padding: 1.25rem;
+  padding: var(--space-xl);
 }
 
 .mark {
@@ -50,24 +46,22 @@ form {
   place-items: center;
   width: 2.5rem;
   aspect-ratio: 1;
-  border-radius: 0.75rem;
-  background: #f8edf1;
-  color: #8c304f;
+  border-radius: var(--radius-control);
+  background: var(--danger-muted);
+  color: var(--danger);
 }
 
 h2 {
   margin: 0.85rem 0 0.35rem;
-  font-size: 1.15rem;
-  line-height: 1.4;
 }
 
 p {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-small);
 }
 
 .actions {
-  margin-top: 1.25rem;
+  margin-top: var(--space-xl);
 }
 </style>

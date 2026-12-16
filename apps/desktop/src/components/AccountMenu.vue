@@ -52,13 +52,13 @@ function close() {
 
 <style scoped>
 details {
+  font-size: var(--text-small);
   position: relative;
 }
 
 details summary {
-  gap: 0.4rem;
-  font-size: 0.9rem;
-  padding: 0.35rem 0.85rem;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
   cursor: pointer;
   list-style: none;
 }
@@ -73,23 +73,22 @@ details[open] summary svg:last-child {
 
 .accounts {
   display: grid;
-  font-size: 0.875rem;
   max-height: min(32rem, 70dvh);
   overflow: auto;
   position: absolute;
   z-index: 2;
   inset: calc(100% + 0.65rem) 0 auto auto;
   width: min(19rem, calc(100vw - 2rem));
-  gap: 0.25rem;
-  padding: 0.45rem;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
 }
 
 .account-row {
   display: grid;
   grid-template-columns: 2.125rem minmax(0, 1fr) auto;
   min-height: 3.35rem;
-  padding: 0.25rem 0.4rem;
-  border-radius: 0.75rem;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
 }
 
 .account-row:focus-within {
@@ -98,7 +97,7 @@ details[open] summary svg:last-child {
 
 img {
   width: 2.125rem;
-  padding: 0.45rem;
+  padding: var(--space-sm);
   border-radius: 50%;
   background: var(--surface-muted);
 }
@@ -110,7 +109,6 @@ img {
 }
 
 p {
-  margin: 0.25rem;
-  color: var(--ink-muted);
+  margin: var(--space-xs);
 }
 </style>

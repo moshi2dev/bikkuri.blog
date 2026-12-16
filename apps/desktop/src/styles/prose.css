@@ -1,0 +1,30 @@
+.prose {
+  line-height: 1.8;
+  overflow-x: auto;
+}
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-heading);
+  line-height: 1.45;
+  margin: 1.25em 0 0.5em;
+}
+.prose :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+.prose li + li {
+  margin-top: 0.4em;
+}
+.prose ul li::marker {
+  color: var(--accent);
+}
+.prose pre {
+  overflow: auto;
+  background: var(--surface);
+  padding: var(--space-lg);
+  border-radius: var(--radius-control);
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :last-child {
+  margin-bottom: 0;
+}

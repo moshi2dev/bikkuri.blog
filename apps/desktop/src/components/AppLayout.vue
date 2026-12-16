@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <header class="masthead">
+    <header class="controls">
       <span class="wordmark">bikkuri.blog</span>
       <slot name="actions" />
     </header>
@@ -9,13 +9,10 @@
 </template>
 
 <style scoped>
-.masthead {
-  display: flex;
-  flex-wrap: wrap;
+header {
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.75rem;
-  padding-block: 0.5rem 0.85rem;
+  padding-block: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--line);
 }
 

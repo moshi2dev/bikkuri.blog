@@ -175,7 +175,7 @@ function navigate(event: KeyboardEvent) {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.15rem 0.25rem 0.15rem 0.7rem;
+  padding: 0.15rem var(--space-xs) 0.15rem 0.7rem;
   border-bottom: 1px solid var(--line);
   color: var(--ink-muted);
 }
@@ -197,9 +197,9 @@ ul {
 li {
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-md);
   padding: 0.55rem 0.65rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
@@ -209,7 +209,7 @@ li.active {
 
 p {
   margin: 0;
-  padding: 0.5rem 0.8rem;
+  padding: var(--space-sm) 0.8rem;
 }
 
 .search-row :deep(button) {

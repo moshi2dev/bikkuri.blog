@@ -8,7 +8,7 @@ import { sessionError } from "../lib/session";
 
 <template>
   <AppLayout>
-    <AppButton class="provider" lang="en" :disabled="!canSignIn || signingIn" @click="signIn">
+    <AppButton variant="wide" lang="en" :disabled="!canSignIn || signingIn" @click="signIn">
       <img src="../assets/openai-blossom.svg" alt="" width="24" height="24" />
       Sign in with ChatGPT
       <ArrowRight :size="17" :stroke-width="1.75" />
@@ -17,18 +17,3 @@ import { sessionError } from "../lib/session";
     <p v-if="sessionError" role="alert">{{ sessionError }}</p>
   </AppLayout>
 </template>
-
-<style scoped>
-.provider {
-  width: min(100%, 26rem);
-  min-height: 3rem;
-  text-align: start;
-  font-weight: 650;
-}
-
-.provider svg {
-  flex: none;
-  margin-inline-start: auto;
-  color: var(--ink-muted);
-}
-</style>

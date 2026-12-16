@@ -4,7 +4,7 @@ import { useTemplateRef } from "vue";
 
 const { type = "button" } = defineProps<{
   type?: "button" | "submit";
-  variant?: "primary" | "pill" | "danger";
+  variant?: "primary" | "pill" | "danger" | "wide";
   icon?: LucideIcon;
   label?: string;
 }>();
@@ -24,8 +24,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
-  overflow-wrap: anywhere;
+  gap: var(--space-sm);
 }
 button:enabled {
   cursor: pointer;
@@ -38,7 +37,7 @@ button:disabled {
 }
 .icon {
   flex: none;
-  width: 2.75rem;
+  width: var(--control-size);
   padding: 0;
   border-radius: 50%;
   border-color: transparent;
@@ -49,19 +48,34 @@ button:disabled {
   color: var(--accent);
   background: var(--surface-active);
 }
-.icon.primary {
+.primary {
   background: var(--ink);
-  color: white;
 }
 .primary:enabled:hover {
-  background: #353f54;
+  background: var(--primary-hover);
 }
 .danger {
-  background: #8c304f;
+  background: var(--danger);
   border-color: transparent;
-  color: white;
 }
 .danger:enabled:hover {
-  background: #70263f;
+  background: var(--danger-hover);
+}
+.primary,
+.danger {
+  color: var(--on-primary);
+}
+
+.wide {
+  width: min(100%, 26rem);
+  min-height: 3rem;
+  text-align: start;
+  font-weight: 650;
+}
+
+.wide :slotted(svg) {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
 }
 </style>
