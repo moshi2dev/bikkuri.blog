@@ -19,7 +19,7 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   isTauri.mockReturnValue(tauri);
   vi.stubEnv("VITE_MOCK_STREAM", "true");
   vi.useFakeTimers();
-  const { chatgpt } = await import("./chatgpt");
+  const { chatgpt } = await import("../lib/chatgpt");
   const callback = vi.fn();
   const unsubscribe = await chatgpt.onCallback(callback);
   expect(chatgpt.available).toBe(true);
@@ -48,7 +48,7 @@ test.each([false, true])("モックで認証から再ログインまで完結す
 test("モックを指定しない場合は Tauri からセッションを取得する", async () => {
   isTauri.mockReturnValue(true);
   vi.stubEnv("VITE_MOCK_STREAM", undefined);
-  const { chatgpt } = await import("./chatgpt");
+  const { chatgpt } = await import("../lib/chatgpt");
   const session = { connected: true, email: null, canRunPrompts: true };
   invoke.mockResolvedValueOnce(session);
   expect(await chatgpt.getSession()).toBe(session);
