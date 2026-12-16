@@ -8,6 +8,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
+import OsuSettings from "../components/accounts/OsuSettings.vue";
 
 type Session = {
   connected: boolean;
@@ -246,6 +247,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
         </button>
       </template>
       <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
+      <OsuSettings />
     </section>
 
     <section>
