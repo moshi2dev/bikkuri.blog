@@ -1,0 +1,29 @@
+import type { RouteMeta, RouteRecordRaw } from "vue-router";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    access: "guest" | "authenticated" | "public";
+  }
+}
+
+type AppRoute = RouteRecordRaw & { meta: RouteMeta; children?: AppRoute[] };
+
+export const routes: AppRoute[] = [
+  {
+    path: "/login",
+    name: "login",
+    component: () => import("../views/LoginView.vue"),
+    meta: { access: "guest" },
+  },
+  {
+    path: "/",
+    name: "chat",
+    component: () => import("../views/ChatView.vue"),
+    meta: { access: "authenticated" },
+  },
+  {
+    path: "/:pathMatch(.*)*",
+    component: () => import("../views/NotFoundView.vue"),
+    meta: { access: "public" },
+  },
+];

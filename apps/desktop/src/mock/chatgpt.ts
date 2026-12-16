@@ -2,7 +2,7 @@ import type { ChatGPT } from "../lib/chatgpt";
 import { devReply } from "./devReply";
 
 let connected = false;
-let callback: ((urls: string[]) => Promise<void>) | undefined;
+let callback: ((status: string) => Promise<void>) | undefined;
 
 export const mockChatGPT: ChatGPT = {
   available: true,
@@ -11,7 +11,7 @@ export const mockChatGPT: ChatGPT = {
   },
   async signIn() {
     connected = true;
-    await callback?.(["bikkuri://auth/callback?chatgpt=connected"]);
+    await callback?.("connected");
   },
   async onCallback(handler) {
     callback = handler;

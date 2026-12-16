@@ -17,7 +17,7 @@ export interface ChatGPT {
   signOut(): Promise<{ remoteRevocationConfirmed: boolean }>;
   listModels(): Promise<Model[]>;
   runPrompt(prompt: Prompt): AsyncIterable<Reply>;
-  onCallback(handler: (urls: string[]) => Promise<void>): Promise<() => void>;
+  onCallback(handler: (status: string) => Promise<void>): Promise<() => void>;
 }
 
 const desktop: ChatGPT = {
@@ -32,9 +32,19 @@ const desktop: ChatGPT = {
     yield await invoke<Reply>("run_prompt", prompt);
   },
   async onCallback(handler) {
-    const unsubscribe = await onOpenUrl(handler);
+    async function handleUrls(urls: string[]) {
+      const status = urls
+        .map((value) => new URL(value))
+        .find(
+          (url) =>
+            url.protocol === "bikkuri:" && url.hostname === "auth" && url.pathname === "/callback",
+        )
+        ?.searchParams.get("chatgpt");
+      if (status) await handler(status);
+    }
+    const unsubscribe = await onOpenUrl(handleUrls);
     const urls = await getCurrent();
-    if (urls) await handler(urls);
+    if (urls) await handleUrls(urls);
     return unsubscribe;
   },
 };
