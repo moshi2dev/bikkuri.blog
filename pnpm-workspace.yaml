@@ -8,12 +8,14 @@ catalogMode: prefer
 catalog:
   "@lucide/vue": ^1.90.0
   "@playwright/mcp": 0.0.87
+  "@primeuix/themes": ^2.0.3
   "@types/node": ^24
   "@vizejs/vite-plugin": ^0.878.0
   "@walletconnect/ethereum-provider": 2.26.1
   dompurify: ^3.5.1
   marked: ^18.4.2
   nostr-tools: ^2.26.1
+  primevue: ^4.5.5
   typescript: ^7.0.2
   valibot: ^1.6.0
   viem: 2.58.13

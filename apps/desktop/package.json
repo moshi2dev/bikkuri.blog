@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@lucide/vue": "catalog:",
+    "@primeuix/themes": "catalog:",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-deep-link": "^2.4.0",
     "@tauri-apps/plugin-opener": "^2.5.0",
@@ -12,6 +13,7 @@
     "dompurify": "catalog:",
     "marked": "catalog:",
     "nostr-tools": "catalog:",
+    "primevue": "catalog:",
     "valibot": "catalog:",
     "viem": "catalog:",
     "vue": "catalog:",
