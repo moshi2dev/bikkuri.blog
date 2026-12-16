@@ -8,11 +8,11 @@ declare module "vue-router" {
 
 type AppRoute = RouteRecordRaw & { meta: RouteMeta; children?: AppRoute[] };
 
-const home = () => import("../views/HomeView.vue");
+const chat = () => import("../views/ChatView.vue");
 
 export const routes: AppRoute[] = [
-  { path: "/login", name: "login", component: home, meta: { access: "guest" } },
-  { path: "/", name: "home", component: home, meta: { access: "authenticated" } },
+  { path: "/login", name: "login", component: chat, meta: { access: "guest" } },
+  { path: "/", name: "chat", component: chat, meta: { access: "authenticated" } },
   {
     path: "/:pathMatch(.*)*",
     component: () => import("../views/NotFoundView.vue"),

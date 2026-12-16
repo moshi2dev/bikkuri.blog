@@ -10,7 +10,7 @@ function checkAccess({ access }: RouteMeta) {
     case "public":
       return true;
     case "guest":
-      return !session.value.connected || { name: "home", replace: true };
+      return !session.value.connected || { name: "chat", replace: true };
     case "authenticated":
       return session.value.connected || { name: "login", replace: true };
     default:
