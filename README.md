@@ -4,7 +4,22 @@ Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシス
 
 ## 開発
 
-開発モードで起動します。
+### 前提条件
+
+- [mise](https://mise.jdx.dev/getting-started.html)
+- [OS ごとの Tauri のビルド環境](https://v2.tauri.app/start/prerequisites/)
+  - Windows
+  - macOS
+  - Ubuntu / WSL
+
+### セットアップ
+
+```bash
+mise i
+vp install
+```
+
+### 開発サーバーの起動
 
 ```bash
 vp run dev
