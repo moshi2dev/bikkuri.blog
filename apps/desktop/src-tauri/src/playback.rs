@@ -64,6 +64,17 @@ impl PlaybackState {
         Ok(())
     }
 
+    pub(crate) fn abandon(&self, id: &str) {
+        if let Ok(mut jobs) = self.0.lock() {
+            if jobs
+                .get(id)
+                .is_some_and(|job| job.phase == Phase::Generating)
+            {
+                jobs.remove(id);
+            }
+        }
+    }
+
     pub(crate) fn select(&self, id: &str) -> Result<(), String> {
         let mut jobs = self
             .0

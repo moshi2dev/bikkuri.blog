@@ -53,6 +53,7 @@ pub(crate) async fn generate_article(
     }
     validate_model(&model)?;
     state.begin(&request_id)?;
+    let result: Result<(), String> = async {
     let research = responses::run_prompt_with_options(
         model.clone(),
         vec![ChatMessage { role: Role::User, content: format!("Research this topic using web search. Return a concise factual summary in Japanese: {topic}") }],
@@ -194,6 +195,12 @@ pub(crate) async fn generate_article(
         serde_json::json!({"requestId": request_id, "type": "complete"}),
     );
     Ok(())
+    }
+    .await;
+    if result.is_err() {
+        state.abandon(&request_id);
+    }
+    result
 }
 
 fn send(app: &AppHandle, event: &str, payload: serde_json::Value) {
