@@ -1,26 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { messageSegments, type Citation } from "../lib/citations";
+import { chatgpt, type Model, type Session } from "../lib/chatgpt";
+import { messageSegments } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { devReply } from "../mock/devReply";
 
-type Session = {
-  connected: boolean;
-  email: string | null;
-  canRunPrompts: boolean;
-};
-
-type Model = {
-  slug: string;
-  displayName: string;
-};
-
-const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
 const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
@@ -33,19 +18,10 @@ const loadingModels = ref(false);
 const running = ref(false);
 const signingIn = ref(false);
 const signingOut = ref(false);
-const devBrowser = import.meta.env.DEV && !isTauri();
 const removeDeepLinkListener = ref<(() => void) | null>(null);
 
-async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  try {
-    return await invoke<T>(command, args);
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : ERROR_CODES.REQUEST_FAILED);
-  }
-}
-
 async function refreshSession() {
-  session.value = await invokeCommand<Session>("get_session");
+  session.value = await chatgpt.getSession();
   if (session.value.canRunPrompts) await refreshModels();
 }
 
@@ -53,7 +29,7 @@ async function refreshModels() {
   loadingModels.value = true;
   errorMessage.value = "";
   try {
-    const availableModels = await invokeCommand<Model[]>("list_models");
+    const availableModels = await chatgpt.listModels();
     models.value = availableModels;
     if (!availableModels.some((model) => model.slug === selectedModel.value)) {
       selectedModel.value = availableModels[0]?.slug ?? "";
@@ -71,9 +47,8 @@ async function signIn() {
   statusMessage.value = "ChatGPT の認証ページを開いています。";
   errorMessage.value = "";
   try {
-    const authorizationUrl = await invokeCommand<string>("begin_sign_in");
-    if (isTauri()) await openUrl(authorizationUrl);
-    statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
+    if ((await chatgpt.signIn()) === "connected") await finishSignIn();
+    else statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
   } catch (error) {
     statusMessage.value = "";
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
@@ -115,14 +90,15 @@ async function handleDesktopCallback(urls: string[]) {
     return;
   }
 
-  if (callbackStatus === "connected") {
-    await refreshSession();
-    statusMessage.value = session.value.connected
-      ? "ChatGPT に接続しました。"
-      : "認証状態を確認できませんでした。もう一度お試しください。";
-    return;
-  }
-  showCallbackFailure(callbackStatus);
+  if (callbackStatus === "connected") await finishSignIn();
+  else showCallbackFailure(callbackStatus);
+}
+
+async function finishSignIn() {
+  await refreshSession();
+  statusMessage.value = session.value.connected
+    ? "ChatGPT に接続しました。"
+    : "認証状態を確認できませんでした。もう一度お試しください。";
 }
 
 async function signOut() {
@@ -130,7 +106,7 @@ async function signOut() {
   signingOut.value = true;
   errorMessage.value = "";
   try {
-    const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
+    const result = await chatgpt.signOut();
     session.value = { connected: false, email: null, canRunPrompts: false };
     models.value = [];
     selectedModel.value = "";
@@ -151,23 +127,21 @@ async function sendMessage() {
   running.value = true;
   errorMessage.value = "";
   try {
-    if (devStream) {
-      const reply = ref<Message>({ role: "assistant", content: "" });
-      messages.value.push({ role: "user", content }, reply.value);
-      messageInput.value = "";
-      for await (const chunk of devReply()) reply.value.content += chunk;
-      return;
-    }
-    const result = await invokeCommand<{ text: string; citations: Citation[] }>("run_prompt", {
+    const user: Message = { role: "user", content };
+    const reply = ref<Message>({ role: "assistant", content: "" });
+    const stream = chatgpt.runPrompt({
       model: selectedModel.value,
       webSearch: webSearch.value,
-      messages: recentConversation(messages.value, { role: "user", content }),
+      messages: recentConversation(messages.value, user),
     });
-    messages.value.push(
-      { role: "user", content },
-      { role: "assistant", content: result.text, citations: result.citations },
-    );
-    messageInput.value = "";
+    for await (const chunk of stream) {
+      if (!reply.value.content) {
+        messages.value.push(user, reply.value);
+        messageInput.value = "";
+      }
+      reply.value.content += chunk.text;
+      if (chunk.citations) reply.value.citations = chunk.citations;
+    }
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
@@ -181,22 +155,16 @@ function clearConversation() {
 }
 
 onMounted(async () => {
-  if (devStream) {
-    session.value.canRunPrompts = true;
-    models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
-    selectedModel.value = "dev";
-    return;
-  }
-  if (isTauri()) {
-    removeDeepLinkListener.value = await onOpenUrl((urls) => {
-      void handleDesktopCallback(urls).catch((error) => {
+  if (!chatgpt.available) return;
+  if (chatgpt.onCallback) {
+    removeDeepLinkListener.value = await chatgpt.onCallback(async (urls) => {
+      try {
+        await handleDesktopCallback(urls);
+      } catch (error) {
         errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-      });
+      }
     });
-    const currentUrls = await getCurrent();
-    if (currentUrls) await handleDesktopCallback(currentUrls);
   }
-  if (devBrowser) return;
 
   const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
   if (callbackStatus) showCallbackFailure(callbackStatus);
@@ -217,12 +185,12 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     <h1>bikkuri.blog</h1>
     <BikkuriBangButton />
 
-    <section :inert="devBrowser">
+    <section :inert="!chatgpt.available">
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
       <button
         v-if="!session.connected"
         type="button"
-        :disabled="devStream || signingIn || signingOut"
+        :disabled="signingIn || signingOut"
         @click="signIn"
       >
         サインイン
@@ -261,7 +229,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       </select>
       <button
         type="button"
-        :disabled="devStream || !session.canRunPrompts || loadingModels || running || signingOut"
+        :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
         @click="refreshModels"
       >
         {{ loadingModels ? "取得中…" : "モデル更新" }}
