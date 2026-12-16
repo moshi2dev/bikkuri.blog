@@ -2,8 +2,13 @@
 import { ref, watch } from "vue";
 import ArticleSection from "../components/ArticleSection.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
+import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
+import AppButton from "../components/AppButton.vue";
+import AppLayout from "../components/AppLayout.vue";
+import AccountMenu from "../components/AccountMenu.vue";
+import ModelPicker from "../components/ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
-import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
+import { signingOut } from "../lib/signIn";
 import { messageSegments } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
@@ -77,65 +82,71 @@ watch(
 </script>
 
 <template>
-  <main>
-    <h1>bikkuri.blog</h1>
+  <AppLayout>
+    <template #actions><AccountMenu :running="running" /></template>
+    <h1>チャット</h1>
     <ArticleSection />
     <BikkuriBangButton />
-
-    <section>
-      <p>{{ session.email ?? "接続済み" }}</p>
-      <button
-        v-if="!session.canRunPrompts"
-        type="button"
-        :disabled="signingIn || signingOut"
-        @click="signIn"
-      >
-        再接続
-      </button>
-      <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
-        サインアウト
-      </button>
-      <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
-    </section>
-
-    <section>
-      <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
-      <label for="model">モデル</label>
-      <select
-        id="model"
-        v-model="selectedModel"
-        :disabled="
-          !session.canRunPrompts || loadingModels || running || signingOut || models.length === 0
-        "
-      >
-        <option v-for="model in models" :key="model.slug" :value="model.slug">
-          {{ model.displayName }}
-        </option>
-      </select>
-      <button
-        type="button"
-        :disabled="!session.canRunPrompts || loadingModels || running || signingOut"
-        @click="refreshModels"
-      >
-        {{ loadingModels ? "取得中…" : "モデル更新" }}
-      </button>
-      <label>
-        <input v-model="webSearch" type="checkbox" :disabled="running || signingOut" />
-        Web 検索を使う
-      </label>
-      <button
-        v-if="messages.length"
-        type="button"
-        :disabled="running || signingOut"
-        @click="clearConversation"
-      >
-        会話をクリア
-      </button>
-
-      <ol aria-live="polite">
-        <li v-for="(message, index) in messages" :key="index">
-          <p>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</p>
-          <pre>
+    <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
+    <form class="composer" @submit.prevent="sendMessage">
+      <textarea
+        v-model="messageInput"
+        rows="2"
+        aria-label="メッセージ"
+        placeholder="メッセージを入力"
+        maxlength="12000"
+        required
+        :disabled="!session.canRunPrompts || running || signingOut"
+      />
+      <div class="controls actions">
+        <AppButton
+          v-if="messages.length"
+          variant="icon"
+          aria-label="会話をクリア"
+          title="会話をクリア"
+          :disabled="running || signingOut"
+          @click="clearConversation"
+          ><Trash2 :size="18"
+        /></AppButton>
+        <AppButton
+          variant="icon"
+          aria-label="Web 検索を使う"
+          title="Web 検索を使う"
+          :aria-pressed="webSearch"
+          :disabled="running || signingOut"
+          @click="webSearch = !webSearch"
+        >
+          <Globe :size="18" />
+        </AppButton>
+        <ModelPicker
+          v-model="selectedModel"
+          :models="models"
+          :loading="loadingModels"
+          :disabled="!session.canRunPrompts || running || signingOut"
+          @refresh="refreshModels"
+        />
+        <span v-if="running" role="status">返答を待っています…</span>
+        <AppButton
+          type="submit"
+          variant="primary"
+          aria-label="送信"
+          :disabled="
+            !session.canRunPrompts ||
+            !selectedModel ||
+            !messageInput.trim() ||
+            running ||
+            signingOut
+          "
+        >
+          <ArrowUp :size="20" />
+        </AppButton>
+      </div>
+    </form>
+    <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
+    <ol aria-live="polite">
+      <li v-for="(message, index) in messages" :key="index">
+        <p>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</p>
+        <pre>
             <template
               v-for="(segment, segmentIndex) in messageSegments(message.content, message.citations)"
               :key="segmentIndex"
@@ -151,28 +162,61 @@ watch(
               <template v-else>{{ segment.text }}</template>
             </template>
           </pre>
-        </li>
-      </ol>
-
-      <form @submit.prevent="sendMessage">
-        <label for="message">メッセージ</label>
-        <textarea
-          id="message"
-          v-model="messageInput"
-          rows="4"
-          maxlength="12000"
-          required
-          :disabled="!session.canRunPrompts || running || signingOut"
-        />
-        <button
-          type="submit"
-          :disabled="!session.canRunPrompts || !selectedModel || !messageInput.trim() || running"
-        >
-          {{ running ? "返答を待っています…" : "送信" }}
-        </button>
-      </form>
-    </section>
-
-    <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
-  </main>
+      </li>
+    </ol>
+  </AppLayout>
 </template>
+
+<style scoped>
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  padding: clamp(0.65rem, 2vw, 0.9rem);
+  border: 1px solid #e9e5eb;
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--elevation);
+}
+
+h1 {
+  margin: 0 0 1.35rem;
+  font-size: clamp(1.45rem, 4vw, 1.95rem);
+  line-height: 1.3;
+}
+
+.composer > textarea {
+  width: 100%;
+  min-height: 4.35rem;
+  max-height: 16rem;
+  resize: none;
+  field-sizing: content;
+  border: 0;
+  background: transparent;
+}
+
+.actions {
+  justify-content: end;
+}
+
+.actions [role="status"] {
+  font-size: 0.875rem;
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+  line-height: 1.85;
+}
+li {
+  margin-block: 1.5rem;
+}
+li p {
+  font-weight: 650;
+  margin: 0 0 0.35rem;
+}
+pre {
+  font: inherit;
+  white-space: pre-wrap;
+  margin: 0;
+}
+</style>
