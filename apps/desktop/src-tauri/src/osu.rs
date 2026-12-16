@@ -299,4 +299,3 @@ fn callback_response(status: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
     .with_header(Header::from_bytes("Referrer-Policy", "no-referrer").unwrap())
 }
-
