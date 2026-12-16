@@ -4,37 +4,22 @@ Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシス
 
 ## 開発
 
-### 初回セットアップ
+### 前提条件
 
-[mise](https://mise.jdx.dev/getting-started.html) をインストールし、シェルで有効にします。
-デスクトップアプリをビルドするには、[Tauri の前提条件](https://v2.tauri.app/start/prerequisites/) に従って、開発する OS のビルド環境も用意します。
-これらのシステムパッケージは `mise i` や `vp install` ではインストールされません。
+- [mise](https://mise.jdx.dev/getting-started.html)
+- [OS ごとの Tauri のビルド環境](https://v2.tauri.app/start/prerequisites/)
+  - Windows
+  - macOS
+  - Ubuntu / WSL
 
-- Windows では Visual Studio Build Tools の「C++ によるデスクトップ開発」をインストールし、WebView2 ランタイムがあることを確認します。
-- macOS では `xcode-select --install` で Xcode Command Line Tools をインストールします。
-- Ubuntu では以下を実行します。
-  WSL 上で Linux 版をビルドする場合も、Ubuntu のターミナルで実行します。
-
-```bash
-sudo apt update
-sudo apt install build-essential pkg-config cmake curl wget file \
-  libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
-  libayatana-appindicator3-dev librsvg2-dev
-```
-
-Ubuntu で「linker `cc` not found」と表示されたら、上記の `build-essential` がインストールされているか確認します。
-
-次に、リポジトリのルートで `mise.toml` の内容を確認してから、開発ツールと依存関係をインストールします。
+### セットアップ
 
 ```bash
-mise trust
 mise i
 vp install
 ```
 
-### 開発モードで起動
-
-リポジトリのルートで次のコマンドを実行します。
+### 開発サーバーの起動
 
 ```bash
 vp run dev
