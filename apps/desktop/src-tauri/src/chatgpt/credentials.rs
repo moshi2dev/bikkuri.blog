@@ -2,7 +2,7 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{Mutex, MutexGuard, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -18,6 +18,14 @@ use super::{
 
 const SERVICE_NAME: &str = "bikkuri.blog";
 const ACCOUNT_NAME: &str = "chatgpt";
+static CREDENTIAL_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn credential_lock() -> Result<MutexGuard<'static, ()>, String> {
+    CREDENTIAL_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| "REQUEST_FAILED".to_owned())
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +130,7 @@ pub fn write_credential(credential: &Credential) -> Result<(), String> {
 }
 
 pub fn delete_credential() -> Result<(), String> {
+    let _guard = credential_lock()?;
     #[cfg(windows)]
     let mut session = SESSION.lock().map_err(|_| "REQUEST_FAILED".to_owned())?;
     match credential_entry()?.delete_credential() {
@@ -233,7 +242,6 @@ pub fn current_time_millis() -> Result<u64, String> {
 }
 
 pub fn get_usable_credential() -> Result<Credential, String> {
-    static REFRESH_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     let credential = read_credential()?.ok_or_else(|| ERROR_PROMPT_ACCESS_REQUIRED.to_owned())?;
     if !has_prompt_access(&credential) {
         return Err(ERROR_PROMPT_ACCESS_REQUIRED.to_owned());
@@ -242,10 +250,7 @@ pub fn get_usable_credential() -> Result<Credential, String> {
         return Ok(credential);
     }
 
-    let _guard = REFRESH_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .map_err(|_| ERROR_CREDENTIAL_REFRESH_FAILED.to_owned())?;
+    let _guard = credential_lock().map_err(|_| ERROR_CREDENTIAL_REFRESH_FAILED.to_owned())?;
     let latest = read_credential()?.ok_or_else(|| ERROR_PROMPT_ACCESS_REQUIRED.to_owned())?;
     if !has_prompt_access(&latest) {
         return Err(ERROR_PROMPT_ACCESS_REQUIRED.to_owned());
