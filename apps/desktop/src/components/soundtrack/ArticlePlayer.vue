@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import BeatmapVideo from "./BeatmapVideo.vue";
 import TrackTimeline from "./TrackTimeline.vue";
+import { useIntro } from "./useIntro";
 
 type Track = { id: number; title: string; artist: string; cover: string | null };
 type Section = { startMs: number; endMs: number | null };
@@ -30,10 +31,13 @@ const loading = ref(false);
 const error = ref("");
 const media = ref<Media>();
 const current = computed(() => props.tracks[index.value]);
+const timeline = computed(() => media.value?.timeline);
 const videoUrl = computed(() =>
   media.value?.videoPath ? convertFileSrc(media.value.videoPath) : "",
 );
 let loadSerial = 0;
+let introStarted = false;
+const intro = useIntro(audio, timeline, duration, playing);
 
 async function load(indexToLoad: number, play = false) {
   const track = props.tracks[indexToLoad];
@@ -53,11 +57,15 @@ async function load(indexToLoad: number, play = false) {
     if (audio.value) {
       audio.value.src = convertFileSrc(loaded.audioPath);
       audio.value.load();
-      if (play) await audio.value.play();
+      if (play) {
+        intro.resume();
+        await audio.value.play();
+      }
     }
     updateSession();
   } catch {
-    if (serial === loadSerial) error.value = "音源を読み込めませんでした。";
+    if (serial === loadSerial)
+      error.value = "自動再生できませんでした。再生ボタンを押してください。";
   } finally {
     if (serial === loadSerial) loading.value = false;
   }
@@ -66,7 +74,8 @@ async function load(indexToLoad: number, play = false) {
 function toggle() {
   const element = audio.value;
   if (!element) return;
-  if (element.paused)
+  if (element.paused) {
+    intro.resume();
     void element
       .play()
       .then(() => {
@@ -75,14 +84,16 @@ function toggle() {
       .catch(() => {
         error.value = "再生できませんでした。";
       });
-  else {
+  } else {
     element.pause();
     playing.value = false;
   }
 }
 function seek(seconds: number) {
-  if (audio.value && Number.isFinite(seconds))
+  if (audio.value && Number.isFinite(seconds)) {
+    intro.cancel();
     audio.value.currentTime = Math.max(0, Math.min(duration.value, seconds));
+  }
 }
 function updatePosition(event: Event) {
   position.value = (event.currentTarget as HTMLAudioElement).currentTime;
@@ -103,24 +114,35 @@ function updateSession() {
     artist: current.value.artist,
     artwork: current.value.cover ? [{ src: current.value.cover, sizes: "256x256" }] : [],
   });
-  navigator.mediaSession.setActionHandler("play", () => {
-    void audio.value?.play();
-  });
+  navigator.mediaSession.setActionHandler("play", toggle);
   navigator.mediaSession.setActionHandler("pause", () => audio.value?.pause());
   navigator.mediaSession.setActionHandler("previoustrack", previous);
   navigator.mediaSession.setActionHandler("nexttrack", next);
 }
+async function start() {
+  if (!props.tracks.length) return;
+  index.value = 0;
+  media.value = undefined;
+  position.value = 0;
+  if (!introStarted) {
+    introStarted = true;
+    intro.prepare();
+  }
+  await load(0, true);
+}
+onMounted(() => {
+  void start();
+});
 watch(
   () => props.tracks,
   () => {
-    index.value = 0;
-    media.value = undefined;
-    position.value = 0;
+    void start();
   },
   { deep: true },
 );
 onBeforeUnmount(() => {
   loadSerial++;
+  intro.cancel();
   audio.value?.pause();
   if ("mediaSession" in navigator) {
     for (const action of ["play", "pause", "previoustrack", "nexttrack"] as MediaSessionAction[]) {
@@ -142,6 +164,7 @@ onBeforeUnmount(() => {
       @durationchange="updateDuration"
       @play="playing = true"
       @pause="playing = false"
+      @seeked="intro.fadeIn"
       @ended="index + 1 < tracks.length ? next() : undefined"
     />
     <div class="current" v-if="current">
