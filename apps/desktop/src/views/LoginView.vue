@@ -9,7 +9,7 @@ import { sessionError } from "../lib/session";
 <template>
   <AppLayout>
     <AppButton variant="wide" lang="en" :disabled="!canSignIn || signingIn" @click="signIn">
-      <img src="../assets/openai-blossom.svg" alt="" width="24" height="24" />
+      <img src="../assets/providers/openai/logo.svg" alt="" width="24" height="24" />
       Sign in with ChatGPT
       <ArrowRight :size="17" :stroke-width="1.75" />
     </AppButton>

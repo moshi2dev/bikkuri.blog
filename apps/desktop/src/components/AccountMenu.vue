@@ -26,7 +26,7 @@ function close() {
     </summary>
     <div class="popup accounts">
       <div class="controls account-row">
-        <img src="../assets/openai-blossom.svg" alt="" />
+        <img src="../assets/providers/openai/logo.svg" alt="" />
         <div>
           <strong>ChatGPT</strong>
           <span v-if="session.email" class="identity" :title="session.email">{{
