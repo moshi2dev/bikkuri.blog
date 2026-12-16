@@ -2,7 +2,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, useTemplateRef } from "vue";
+import SignOutDialog from "./SignOutDialog.vue";
 
 type Profile = { id: number; username: string; avatarUrl: string | null };
 type Session = { available: boolean; profile: Profile | null };
@@ -13,6 +14,7 @@ const pending = ref(false);
 const error = ref("");
 const status = ref("");
 let unlisten: UnlistenFn | undefined;
+const signOutDialog = useTemplateRef<InstanceType<typeof SignOutDialog>>("signOutDialog");
 
 async function refresh() {
   session.value = await invoke<Session>("get_osu_session");
@@ -97,7 +99,7 @@ onUnmounted(() => unlisten?.());
         rel="noreferrer"
         >{{ session.profile.username }}</a
       >
-      <button type="button" :disabled="pending" @click="signOut">サインアウト</button>
+      <button type="button" :disabled="pending" @click="signOutDialog?.open()">サインアウト</button>
     </p>
     <template v-else-if="session.available">
       <p>選曲には osu! のアカウント接続が必要です。</p>
@@ -132,6 +134,7 @@ onUnmounted(() => unlisten?.());
     </form>
     <p v-if="status" role="status">{{ status }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <SignOutDialog ref="signOutDialog" name="osu!" @confirm="signOut" />
   </section>
 </template>
 <style scoped>
