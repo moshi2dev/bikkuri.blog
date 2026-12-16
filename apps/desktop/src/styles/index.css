@@ -1,8 +1,87 @@
-@layer theme, primevue, base, layout, components, prose;
+@layer primevue, app;
 
-@import "./theme.css" layer(theme);
-@import "./base.css" layer(base);
-@import "./layout.css" layer(layout);
-@import "./controls.css" layer(components);
-@import "./overlays.css" layer(components);
-@import "./prose.css" layer(prose);
+@layer app {
+  body {
+    margin: 0;
+    font:
+      1rem/1.6 system-ui,
+      sans-serif;
+    color: var(--p-text-color);
+    background: var(--p-surface-50);
+    overflow-wrap: anywhere;
+  }
+  .page {
+    max-width: 58rem;
+    margin: auto;
+    padding: clamp(1rem, 4vw, 2rem);
+  }
+  main {
+    max-width: 44rem;
+    margin: 2rem auto;
+  }
+  .controls,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  header.controls {
+    justify-content: space-between;
+  }
+  .actions {
+    justify-content: end;
+  }
+  [popover] {
+    inset: auto;
+    position-area: bottom span-left;
+    justify-self: end;
+    margin: 0.5rem 0;
+    border: 0;
+    padding: 0;
+    max-width: min(22rem, 92vw);
+  }
+  .page img {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+  .p-button[aria-pressed="true"] {
+    background: var(--p-highlight-background);
+    color: var(--p-highlight-color);
+  }
+  .p-select,
+  .p-dialog {
+    max-width: 100%;
+  }
+  .p-textarea {
+    max-height: 16rem;
+  }
+  .stack {
+    list-style: none;
+    padding: 0;
+  }
+  .question {
+    text-align: end;
+    margin-block: 1.5rem;
+  }
+  .question .p-chip {
+    white-space: pre-wrap;
+    text-align: start;
+    max-width: 85%;
+  }
+  .prose,
+  .prose pre {
+    overflow: auto;
+  }
+  [role="alert"] {
+    color: var(--p-red-700);
+  }
+  :root:not([data-tab-focus]) :is(:focus, .p-focus, .p-inputwrapper-focus) {
+    box-shadow: none;
+    outline: none;
+  }
+  :root[data-tab-focus] :focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
+  }
+}

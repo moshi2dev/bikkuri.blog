@@ -9,7 +9,7 @@ import { sessionError } from "../lib/session";
 <template>
   <AppLayout>
     <Button
-      class="provider"
+      fluid
       severity="secondary"
       outlined
       lang="en"

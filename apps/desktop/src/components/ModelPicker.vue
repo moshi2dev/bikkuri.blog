@@ -43,7 +43,7 @@ function close() {
     :pt="{ pcFilter: { root: { 'aria-label': 'モデルを検索' } } }"
   >
     <template #footer>
-      <div class="select-actions">
+      <div class="actions">
         <IconButton
           :icon="RotateCw"
           label="モデル一覧を更新"
