@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use credentials::{delete_credential, read_credential, revoke_credential};
 use oauth::OAuthState;
-use validation::{validate_messages, ChatMessage};
+use validation::{validate_messages, validate_model, ChatMessage};
 
 pub const ERROR_REQUEST_FAILED: &str = "REQUEST_FAILED";
 pub const ERROR_MODEL_LIST_FAILED: &str = "MODEL_LIST_FAILED";
@@ -126,9 +126,7 @@ async fn run_prompt(
     messages: Vec<ChatMessage>,
     web_search: bool,
 ) -> Result<responses::ChatResponse, String> {
-    if model.is_empty() || model.encode_utf16().count() > 200 {
-        return Err(ERROR_REQUEST_FAILED.to_owned());
-    }
+    validate_model(&model)?;
     let messages = validate_messages(messages)?;
     responses::run_prompt(model, messages, web_search).await
 }
@@ -141,9 +139,10 @@ async fn run_prompt_with_progress(
     messages: Vec<ChatMessage>,
     web_search: bool,
 ) -> Result<responses::ChatResponse, String> {
-    if request_id.is_empty() || request_id.len() > 128 || model.is_empty() || model.encode_utf16().count() > 200 {
+    if request_id.is_empty() || request_id.len() > 128 {
         return Err(ERROR_REQUEST_FAILED.to_owned());
     }
+    validate_model(&model)?;
     let messages = validate_messages(messages)?;
     responses::run_prompt_with_delta(model, messages, web_search, |delta| {
         let _ = app.emit(

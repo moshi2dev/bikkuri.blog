@@ -1,6 +1,19 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ERROR_CONVERSATION_TOO_LONG, ERROR_INVALID_MESSAGE, ERROR_MESSAGE_COUNT_INVALID};
+use super::{
+    ERROR_CONVERSATION_TOO_LONG, ERROR_INVALID_MESSAGE, ERROR_MESSAGE_COUNT_INVALID,
+    ERROR_REQUEST_FAILED,
+};
+
+pub fn validate_model(model: &str) -> Result<(), String> {
+    if model.trim().is_empty()
+        || model.encode_utf16().count() > 200
+        || model.chars().any(char::is_control)
+    {
+        return Err(ERROR_REQUEST_FAILED.to_owned());
+    }
+    Ok(())
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
