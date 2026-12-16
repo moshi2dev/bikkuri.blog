@@ -15,13 +15,18 @@ function checkAccess({ access }: RouteMeta, connected: boolean) {
 }
 
 export function installAccessGuard(router: Router, ready: Promise<void>, connected: () => boolean) {
-  router.beforeEach(async ({ meta }) => {
+  const removeGuard = router.beforeEach(async ({ meta }) => {
     if (meta.access !== "public") await ready;
     return checkAccess(meta, connected());
   });
 
-  watch(connected, (value) => {
+  const stopWatching = watch(connected, (value) => {
     const result = checkAccess(router.currentRoute.value.meta, value);
     if (typeof result === "object") void router.replace(result);
   });
+
+  return () => {
+    stopWatching();
+    removeGuard();
+  };
 }

@@ -63,11 +63,13 @@ export async function handleSignInCallback(callbackStatus: string) {
 }
 
 export function useSignInCallback() {
-  let removeDeepLinkListener: (() => void) | undefined;
+  let disposed = false;
+  let unsubscribe: (() => void) | undefined;
   onMounted(async () => {
     if (!canSignIn) return;
     try {
-      removeDeepLinkListener = await chatgpt.onCallback(handleSignInCallback);
+      unsubscribe = await chatgpt.onCallback(handleSignInCallback);
+      if (disposed) return unsubscribe();
     } catch (error) {
       sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
     }
@@ -77,5 +79,8 @@ export function useSignInCallback() {
     if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
   });
 
-  onUnmounted(() => removeDeepLinkListener?.());
+  onUnmounted(() => {
+    disposed = true;
+    unsubscribe?.();
+  });
 }

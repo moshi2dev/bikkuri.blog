@@ -8,10 +8,10 @@ vi.mock("../views/LoginView.vue", () => ({ default: {} }));
 vi.mock("../views/ChatView.vue", () => ({ default: {} }));
 vi.mock("../views/NotFoundView.vue", () => ({ default: {} }));
 
-test("直リンクとログイン状態の変化に同じアクセス条件を適用する", async () => {
+test("直リンクとログイン状態の変化に同じアクセス条件を適用する", async ({ onTestFinished }) => {
   const connected = ref(false);
   const router = createRouter({ history: createMemoryHistory(), routes });
-  installAccessGuard(router, Promise.resolve(), () => connected.value);
+  onTestFinished(installAccessGuard(router, Promise.resolve(), () => connected.value));
   const current = () => router.currentRoute.value.matched[0];
   const login = router.resolve("/login").matched[0];
   const chat = router.resolve("/").matched[0];

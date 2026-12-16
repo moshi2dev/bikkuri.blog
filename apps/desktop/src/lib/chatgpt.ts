@@ -43,9 +43,14 @@ const desktop: ChatGPT = {
       if (status) await handler(status);
     }
     const unsubscribe = await onOpenUrl(handleUrls);
-    const urls = await getCurrent();
-    if (urls) await handleUrls(urls);
-    return unsubscribe;
+    try {
+      const urls = await getCurrent();
+      if (urls) await handleUrls(urls);
+      return unsubscribe;
+    } catch (error) {
+      unsubscribe();
+      throw error;
+    }
   },
 };
 
