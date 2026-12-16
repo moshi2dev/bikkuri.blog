@@ -7,7 +7,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { devReply } from "../lib/devReply";
+import { devReply } from "../mock/devReply";
 
 type Session = {
   connected: boolean;
