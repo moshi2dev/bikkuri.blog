@@ -1,6 +1,4 @@
 [tools]
-node = "24.22.1"
-pnpm = "12.29.0"
-viteplus = "1.10.0"
+"github:voidzero-dev/vite-plus" = "1.10.0"
 rust = "stable"
 go = "1.27.5"
