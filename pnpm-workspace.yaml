@@ -6,6 +6,7 @@ packages:
 catalogMode: prefer
 
 catalog:
+  "@lucide/vue": ^1.90.0
   "@playwright/mcp": 0.0.87
   "@types/node": ^24
   "@vizejs/vite-plugin": ^0.878.0
