@@ -81,6 +81,46 @@ async fn list_models() -> Result<Vec<responses::Model>, String> {
 }
 
 #[tauri::command]
+async fn get_chatgpt_avatar() -> Result<Option<String>, String> {
+    let credential = tauri::async_runtime::spawn_blocking(credentials::get_usable_credential)
+        .await
+        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
+    let client = reqwest_13::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .redirect(reqwest_13::redirect::Policy::none())
+        .build()
+        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
+    let response = client
+        .get("https://auth.openai.com/api/accounts/oauth/userinfo")
+        .header(reqwest_13::header::ACCEPT, "application/json")
+        .bearer_auth(credential.access_token)
+        .send()
+        .await
+        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
+    if !response.status().is_success() {
+        return Err(ERROR_REQUEST_FAILED.to_owned());
+    }
+    let profile: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
+    if profile.get("sub").and_then(serde_json::Value::as_str) != Some(&credential.subject) {
+        return Err(ERROR_REQUEST_FAILED.to_owned());
+    }
+    let Some(picture) = profile.get("picture").and_then(serde_json::Value::as_str) else {
+        return Ok(None);
+    };
+    let Ok(url) = url::Url::parse(picture) else {
+        return Ok(None);
+    };
+    if url.scheme() == "https" && url.username().is_empty() && url.password().is_none() {
+        Ok(Some(picture.to_owned()))
+    } else {
+        Ok(None)
+    }
+}
+
+#[tauri::command]
 async fn run_prompt(
     model: String,
     messages: Vec<ChatMessage>,
@@ -122,6 +162,7 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
             begin_sign_in,
             sign_out,
             list_models,
+            get_chatgpt_avatar,
             run_prompt,
             run_prompt_with_progress
         ])
