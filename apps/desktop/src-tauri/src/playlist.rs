@@ -42,10 +42,15 @@ fn safe_track(value: &serde_json::Value) -> Option<Track> {
     if title.trim().is_empty() || artist.trim().is_empty() {
         return None;
     }
-    let cover = value.get("covers")?.get("cover")?.as_str().and_then(|raw| {
-        let url = Url::parse(raw).ok()?;
-        (url.scheme() == "https" && url.host_str() == Some("assets.ppy.sh")).then(|| raw.to_owned())
-    });
+    let cover = value
+        .get("covers")
+        .and_then(|covers| covers.get("cover"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(|raw| {
+            let url = Url::parse(raw).ok()?;
+            (url.scheme() == "https" && url.host_str() == Some("assets.ppy.sh"))
+                .then(|| raw.to_owned())
+        });
     Some(Track {
         id,
         title: title.chars().take(240).collect(),
@@ -83,6 +88,10 @@ pub(crate) async fn select_playlist(
     let mut candidates = HashMap::<u64, Track>::new();
     for search in searches {
         let mut url = Url::parse("https://osu.ppy.sh/api/v2/beatmapsets/search").unwrap();
+        let expected_genre = match &search {
+            Search::Genre { genre, .. } => Some(*genre),
+            _ => None,
+        };
         match search {
             Search::Term { query, reason } => {
                 if query.trim().is_empty()
@@ -124,6 +133,11 @@ pub(crate) async fn select_playlist(
             return Err("OSU_SEARCH_FAILED".to_owned());
         };
         for value in sets.iter().take(30) {
+            if expected_genre.is_some_and(|genre| {
+                value.get("genre_id").and_then(serde_json::Value::as_u64) != Some(genre as u64)
+            }) {
+                continue;
+            }
             if let Some(track) = safe_track(value) {
                 candidates.entry(track.id).or_insert(track);
             }
