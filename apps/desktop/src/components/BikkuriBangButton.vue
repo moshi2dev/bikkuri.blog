@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import { useTipBatch } from "../composables/useTipBatch";
+import AppButton from "./AppButton.vue";
 import {
   createPublicClient,
   createWalletClient,
@@ -302,7 +303,7 @@ async function disconnectWallet() {
 </script>
 
 <template>
-  <section>
+  <section class="controls" aria-label="ウォレット">
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
     </p>
@@ -313,18 +314,17 @@ async function disconnectWallet() {
       {{ amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で 1 回あたり {{ amount }}
       {{ currency }} を {{ recipient }} に送金します。
     </p>
-    <button
+    <AppButton
       v-if="!connected"
-      type="button"
       :disabled="!chain || pending || sending"
       @click="connectWallet"
     >
       {{ local ? "テスト口座に接続" : "ウォレットを接続" }}
-    </button>
-    <button v-else type="button" :disabled="pending || sending" @click="disconnectWallet">
+    </AppButton>
+    <AppButton v-else :disabled="pending || sending" @click="disconnectWallet">
       {{ local ? "テスト口座を切断" : "ウォレットを変更" }}
-    </button>
-    <button type="button" :disabled="pending || !connected" @click="add">びっくりバン</button>
+    </AppButton>
+    <AppButton :disabled="pending || !connected" @click="add">びっくりバン</AppButton>
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
     </p>
