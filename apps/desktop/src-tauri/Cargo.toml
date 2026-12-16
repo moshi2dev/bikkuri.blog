@@ -21,6 +21,7 @@ tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service"] }
 futures-util = "0.3"
+tokio = { version = "1", features = ["macros", "sync"] }
 openidconnect = { version = "4", default-features = false, features = ["reqwest-blocking"] }
 reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls"] }
 reqwest-13 = { package = "reqwest", version = "0.13", default-features = false, features = [

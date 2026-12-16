@@ -1,8 +1,12 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
+use tokio::sync::Notify;
 
 #[derive(Clone, Default)]
 pub(crate) struct PlaybackState(Arc<Mutex<HashMap<String, PlaybackJob>>>);
@@ -12,6 +16,40 @@ struct PlaybackJob {
     phase: Phase,
     expires_at: Instant,
     tracks: Vec<crate::playlist::Track>,
+    cancellation: Arc<GenerationCancellation>,
+}
+
+pub(crate) struct GenerationCancellation {
+    cancelled: AtomicBool,
+    notify: Notify,
+}
+
+impl GenerationCancellation {
+    fn new() -> Self {
+        Self {
+            cancelled: AtomicBool::new(false),
+            notify: Notify::new(),
+        }
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
+
+    pub(crate) async fn cancelled(&self) {
+        loop {
+            let notified = self.notify.notified();
+            if self.is_cancelled() {
+                return;
+            }
+            notified.await;
+        }
+    }
+
+    fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+        self.notify.notify_one();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,6 +85,7 @@ impl PlaybackState {
                 phase: Phase::Generating,
                 expires_at: Instant::now() + Duration::from_secs(900),
                 tracks: Vec::new(),
+                cancellation: Arc::new(GenerationCancellation::new()),
             },
         );
         Ok(())
@@ -73,6 +112,30 @@ impl PlaybackState {
                 jobs.remove(id);
             }
         }
+    }
+
+    pub(crate) fn cancel_generation(&self, id: &str) -> Result<(), String> {
+        let jobs = self
+            .0
+            .lock()
+            .map_err(|_| "PLAYBACK_STATE_FAILED".to_owned())?;
+        let job = jobs
+            .get(id)
+            .filter(|job| job.expires_at > Instant::now() && job.phase == Phase::Generating)
+            .ok_or_else(|| "ARTICLE_NOT_GENERATING".to_owned())?;
+        job.cancellation.cancel();
+        Ok(())
+    }
+
+    pub(crate) fn cancellation(&self, id: &str) -> Result<Arc<GenerationCancellation>, String> {
+        let jobs = self
+            .0
+            .lock()
+            .map_err(|_| "PLAYBACK_STATE_FAILED".to_owned())?;
+        jobs.get(id)
+            .filter(|job| job.phase == Phase::Generating)
+            .map(|job| job.cancellation.clone())
+            .ok_or_else(|| "ARTICLE_NOT_GENERATING".to_owned())
     }
 
     pub(crate) fn select(&self, id: &str) -> Result<(), String> {
