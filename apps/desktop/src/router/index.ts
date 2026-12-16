@@ -1,13 +1,32 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { watch } from "vue";
+import { createRouter, createWebHistory, type RouteMeta } from "vue-router";
 import { session, sessionReady } from "../lib/session";
 import { routes } from "./routes";
 
 export const router = createRouter({ history: createWebHistory(), routes });
 
+function checkAccess({ access }: RouteMeta) {
+  switch (access) {
+    case "public":
+      return true;
+    case "guest":
+      return !session.value.connected || { name: "home", replace: true };
+    case "authenticated":
+      return session.value.connected || { name: "top", replace: true };
+    default:
+      return false;
+  }
+}
+
 router.beforeEach(async ({ meta }) => {
-  if (meta.access === "public") return;
   await sessionReady;
-  if (meta.access === "authenticated" && !session.value.connected)
-    return { name: "top", replace: true };
-  if (meta.access === "guest" && session.value.connected) return { name: "home", replace: true };
+  return checkAccess(meta);
 });
+
+watch(
+  () => session.value.connected,
+  () => {
+    const redirect = checkAccess(router.currentRoute.value.meta);
+    if (typeof redirect === "object") void router.replace(redirect);
+  },
+);

@@ -1,8 +1,12 @@
-import type { RouteRecordRaw } from "vue-router";
+import type { RouteMeta, RouteRecordRaw } from "vue-router";
 
-type AppRoute = RouteRecordRaw & {
-  meta: { access: "guest" | "authenticated" | "public" };
-};
+declare module "vue-router" {
+  interface RouteMeta {
+    access: "guest" | "authenticated" | "public";
+  }
+}
+
+type AppRoute = RouteRecordRaw & { meta: RouteMeta; children?: AppRoute[] };
 
 const home = () => import("../views/HomeView.vue");
 
