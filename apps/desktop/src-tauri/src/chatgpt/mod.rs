@@ -1,7 +1,7 @@
 mod credentials;
 mod oauth;
-mod responses;
-mod validation;
+pub(crate) mod responses;
+pub(crate) mod validation;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -168,6 +168,7 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
             crate::osu::get_osu_session,
             crate::osu::set_osu_oauth_config,
             crate::osu::sign_out_osu,
-            crate::osu::begin_osu_sign_in
+            crate::osu::begin_osu_sign_in,
+            crate::article::generate_article
         ])
 }

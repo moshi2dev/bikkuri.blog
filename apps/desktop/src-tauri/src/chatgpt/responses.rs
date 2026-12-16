@@ -4,7 +4,7 @@ use async_openai::{
     config::OpenAIConfig,
     types::responses::{
         CreateResponse, EasyInputContent, EasyInputMessage, InputItem, InputParam, Role as ApiRole,
-        Tool, WebSearchTool,
+        Tool, ToolChoiceOptions, ToolChoiceParam, WebSearchTool,
     },
     types::stream::StreamResponse,
     Client,
@@ -41,6 +41,7 @@ pub struct Citation {
 pub struct ChatResponse {
     pub text: String,
     pub citations: Vec<Citation>,
+    pub web_search_completed: bool,
 }
 
 #[derive(Deserialize)]
@@ -98,12 +99,22 @@ pub async fn run_prompt_with_delta(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    on_delta: impl FnMut(&str),
+) -> Result<ChatResponse, String> {
+    run_prompt_with_options(model, messages, web_search, false, on_delta).await
+}
+
+pub async fn run_prompt_with_options(
+    model: String,
+    messages: Vec<ChatMessage>,
+    web_search: bool,
+    require_search: bool,
     mut on_delta: impl FnMut(&str),
 ) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
-    let request = create_response_request(model, messages, web_search);
+    let request = create_response_request(model, messages, web_search, require_search);
     let client = client(credential.access_token, Duration::from_secs(120))?;
     let events = client
         .responses()
@@ -120,6 +131,7 @@ fn create_response_request(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    require_search: bool,
 ) -> CreateResponse {
     let input = messages
         .into_iter()
@@ -141,6 +153,8 @@ fn create_response_request(
         store: Some(false),
         stream: Some(true),
         tools: web_search.then(|| vec![Tool::WebSearch(WebSearchTool::default())]),
+        tool_choice: (web_search && require_search)
+            .then_some(ToolChoiceParam::Option(ToolChoiceOptions::Required)),
         ..Default::default()
     }
 }
@@ -175,6 +189,7 @@ async fn read_response_stream_with_delta(
 ) -> Result<ChatResponse, String> {
     let mut text = String::new();
     let mut citations = Vec::new();
+    let mut web_search_completed = false;
     let mut completed = false;
     while let Some(result) = events.next().await {
         let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
@@ -183,13 +198,18 @@ async fn read_response_stream_with_delta(
             &mut text,
             &mut citations,
             &mut completed,
+            &mut web_search_completed,
             &mut on_delta,
         )?;
     }
     if !completed {
         return Err(ERROR_RESPONSE_FAILED.to_owned());
     }
-    Ok(ChatResponse { text, citations })
+    Ok(ChatResponse {
+        text,
+        citations,
+        web_search_completed,
+    })
 }
 
 #[cfg(test)]
@@ -199,7 +219,7 @@ fn process_event(
     citations: &mut Vec<Citation>,
     completed: &mut bool,
 ) -> Result<(), String> {
-    process_event_with_delta(event, text, citations, completed, &mut |_| {})
+    process_event_with_delta(event, text, citations, completed, &mut false, &mut |_| {})
 }
 
 fn process_event_with_delta(
@@ -207,6 +227,7 @@ fn process_event_with_delta(
     text: &mut String,
     citations: &mut Vec<Citation>,
     completed: &mut bool,
+    web_search_completed: &mut bool,
     on_delta: &mut impl FnMut(&str),
 ) -> Result<(), String> {
     match event.get("type").and_then(Value::as_str) {
@@ -223,6 +244,7 @@ fn process_event_with_delta(
                 }
             }
         }
+        Some("response.web_search_call.completed") => *web_search_completed = true,
         Some("response.completed") => *completed = true,
         Some("response.failed" | "response.incomplete" | "error") => {
             return Err(ERROR_RESPONSE_FAILED.to_owned());
@@ -302,6 +324,7 @@ mod tests {
                 url: "https://example.com".to_owned(),
                 title: "Example".to_owned(),
             }],
+            web_search_completed: true,
         })
         .unwrap();
         assert_eq!(value["citations"][0]["startIndex"], 0);
@@ -364,6 +387,7 @@ mod tests {
                 content: "hello".to_owned(),
             }],
             true,
+            false,
         );
         let request = serde_json::to_value(request).unwrap();
 
@@ -383,6 +407,7 @@ mod tests {
                 role: Role::Assistant,
                 content: "previous answer".to_owned(),
             }],
+            false,
             false,
         );
         let request = serde_json::to_value(request).unwrap();
@@ -433,6 +458,7 @@ mod tests {
                 role: Role::User,
                 content: "hello".to_owned(),
             }],
+            false,
             false,
         );
         let client = client_with_api_base(
