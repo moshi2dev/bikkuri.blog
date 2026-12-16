@@ -1,4 +1,4 @@
-import "./style.css";
+import "./styles/index.css";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { installRouter } from "./router";

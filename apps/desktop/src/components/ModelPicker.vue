@@ -2,6 +2,7 @@
 import AppButton from "./AppButton.vue";
 import { Check, ChevronDown, RotateCw, Search, X } from "@lucide/vue";
 import { computed, ref, useId, useTemplateRef, watch } from "vue";
+import { useDropdownPosition } from "../lib/useDropdownPosition";
 import type { Model } from "../lib/chatgpt";
 
 const props = defineProps<{ models: Model[]; loading: boolean; disabled: boolean }>();
@@ -13,46 +14,18 @@ const id = useId();
 const query = ref("");
 const active = ref(0);
 const opened = ref(false);
+useDropdownPosition(opened, dialog, () => trigger.value?.element);
 const selected = computed(() => props.models.find(({ slug }) => slug === model.value));
 const options = computed(() => {
   const filter = query.value.trim().toLowerCase();
   return props.models.filter(({ displayName }) => displayName.toLowerCase().includes(filter));
 });
 
-function positionPicker() {
-  const anchor = trigger.value?.element;
-  const panel = dialog.value;
-  if (!anchor || !panel?.open) return;
-  const rect = anchor.getBoundingClientRect();
-  const viewport = window.visualViewport;
-  const top = viewport?.offsetTop ?? 0;
-  const left = viewport?.offsetLeft ?? 0;
-  const bottom = top + (viewport?.height ?? window.innerHeight);
-  const right = left + (viewport?.width ?? window.innerWidth);
-  const edge = 12;
-  const gap = 8;
-  const openAbove =
-    rect.bottom + gap + panel.offsetHeight > bottom - edge &&
-    rect.top - top >= panel.offsetHeight + gap + edge;
-  const targetTop = openAbove ? rect.top - gap - panel.offsetHeight : rect.bottom + gap;
-  panel.style.top = `${Math.max(top + edge, Math.min(targetTop, bottom - panel.offsetHeight - edge))}px`;
-  panel.style.left = `${Math.max(left + edge, Math.min(rect.right - panel.offsetWidth, right - panel.offsetWidth - edge))}px`;
-}
-
 function open() {
   query.value = "";
   dialog.value?.showModal();
   opened.value = true;
 }
-
-watch(opened, (visible, _, cleanup) => {
-  if (!visible) return;
-  const controller = new AbortController();
-  for (const target of [window, window.visualViewport]) {
-    target?.addEventListener("resize", positionPicker, { signal: controller.signal });
-  }
-  cleanup(() => controller.abort());
-});
 
 watch(
   [opened, options],
@@ -62,7 +35,6 @@ watch(
       0,
       items.findIndex((item) => item.slug === model.value),
     );
-    positionPicker();
     revealActive();
   },
   { flush: "post" },
@@ -100,22 +72,21 @@ function navigate(event: KeyboardEvent) {
     @click="open"
   >
     <span>{{ selected?.displayName ?? "モデルを選択" }}</span>
-    <ChevronDown :size="15" :stroke-width="1.75" />
+    <ChevronDown />
   </AppButton>
   <dialog
     ref="dialog"
-    class="popup model-picker"
+    class="popup dropdown"
     aria-label="モデルを選択"
     @close="opened = false"
     @click.self="dialog?.close()"
   >
-    <div class="picker-content">
+    <div>
       <div class="search-row">
-        <Search :size="17" :stroke-width="1.75" />
+        <Search />
         <input
           autofocus
           v-model="query"
-          class="model-search"
           type="search"
           role="combobox"
           aria-label="モデルを検索"
@@ -147,7 +118,7 @@ function navigate(event: KeyboardEvent) {
           @click="choose(option)"
         >
           <span>{{ option.displayName }}</span>
-          <Check v-if="model === option.slug" :size="17" :stroke-width="2" />
+          <Check v-if="model === option.slug" />
         </li>
       </ul>
       <p v-if="!options.length" role="status">
@@ -156,64 +127,3 @@ function navigate(event: KeyboardEvent) {
     </div>
   </dialog>
 </template>
-
-<style scoped>
-.model-picker {
-  position: fixed;
-  inset: auto;
-  width: min(22rem, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 1.5rem);
-  margin: 0;
-  padding: 0.4rem;
-}
-
-.model-picker::backdrop {
-  background: transparent;
-}
-
-.search-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.15rem var(--space-xs) 0.15rem 0.7rem;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-muted);
-}
-
-.model-search {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 0;
-}
-
-ul {
-  max-height: min(46svh, 19rem);
-  overflow: auto;
-  margin: 0;
-  padding: 0.35rem 0 0;
-  list-style: none;
-}
-
-li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: 0.55rem 0.65rem;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-li.active {
-  background: var(--surface-muted);
-}
-
-p {
-  margin: 0;
-  padding: var(--space-sm) 0.8rem;
-}
-
-.search-row :deep(button) {
-  width: 2rem;
-  min-height: 2rem;
-}
-</style>

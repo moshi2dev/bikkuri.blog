@@ -18,18 +18,18 @@ function close() {
 </script>
 
 <template>
-  <details ref="menu" @keydown.esc="close">
+  <details class="menu" ref="menu" @keydown.esc="close">
     <summary class="controls pill">
-      <UserRound :size="17" :stroke-width="1.75" />
+      <UserRound />
       アカウント
-      <ChevronDown :size="14" :stroke-width="1.75" />
+      <ChevronDown />
     </summary>
-    <div class="popup accounts">
-      <div class="controls account-row">
+    <div class="popup menu-content">
+      <div class="controls menu-row">
         <img src="../assets/providers/openai/logo.svg" alt="" />
         <div>
           <strong>ChatGPT</strong>
-          <span v-if="session.email" class="identity" :title="session.email">{{
+          <span v-if="session.email" class="truncate" :title="session.email">{{
             session.email
           }}</span>
         </div>
@@ -49,66 +49,3 @@ function close() {
   </details>
   <SignOutDialog ref="confirmation" name="ChatGPT" @confirm="signOut" />
 </template>
-
-<style scoped>
-details {
-  font-size: var(--text-small);
-  position: relative;
-}
-
-details summary {
-  gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-md);
-  cursor: pointer;
-  list-style: none;
-}
-
-details summary::-webkit-details-marker {
-  display: none;
-}
-
-details[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-
-.accounts {
-  display: grid;
-  max-height: min(32rem, 70dvh);
-  overflow: auto;
-  position: absolute;
-  z-index: 2;
-  inset: calc(100% + 0.65rem) 0 auto auto;
-  width: min(19rem, calc(100vw - 2rem));
-  gap: var(--space-xs);
-  padding: var(--space-sm);
-}
-
-.account-row {
-  display: grid;
-  grid-template-columns: 2.125rem minmax(0, 1fr) auto;
-  min-height: 3.35rem;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-control);
-}
-
-.account-row:focus-within {
-  background: var(--surface-muted);
-}
-
-img {
-  width: 2.125rem;
-  padding: var(--space-sm);
-  border-radius: 50%;
-  background: var(--surface-muted);
-}
-.identity {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-p {
-  margin: var(--space-xs);
-}
-</style>

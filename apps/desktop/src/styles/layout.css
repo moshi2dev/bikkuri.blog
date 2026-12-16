@@ -1,0 +1,51 @@
+.page {
+  width: min(100%, 58rem);
+  margin-inline: auto;
+  padding: max(clamp(var(--space-lg), 3vw, 2rem), env(safe-area-inset-top))
+    max(clamp(var(--space-lg), 4vw, 2rem), env(safe-area-inset-right))
+    max(var(--space-lg), env(safe-area-inset-bottom))
+    max(clamp(var(--space-lg), 4vw, 2rem), env(safe-area-inset-left));
+}
+
+.wordmark {
+  font-size: clamp(1.1rem, 3.5vw, 1.375rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.controls,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+.page > header {
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace {
+  width: min(100%, 44rem);
+  margin: clamp(1.5rem, 5vw, 3rem) auto;
+}
+.actions {
+  justify-content: end;
+  margin-top: var(--space-sm);
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xl);
+  margin-block: 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+.truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

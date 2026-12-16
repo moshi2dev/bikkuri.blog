@@ -9,9 +9,9 @@ import { sessionError } from "../lib/session";
 <template>
   <AppLayout>
     <AppButton variant="wide" lang="en" :disabled="!canSignIn || signingIn" @click="signIn">
-      <img src="../assets/providers/openai/logo.svg" alt="" width="24" height="24" />
+      <img src="../assets/providers/openai/logo.svg" alt="" />
       Sign in with ChatGPT
-      <ArrowRight :size="17" :stroke-width="1.75" />
+      <ArrowRight />
     </AppButton>
     <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
     <p v-if="sessionError" role="alert">{{ sessionError }}</p>
