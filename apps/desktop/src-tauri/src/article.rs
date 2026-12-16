@@ -16,6 +16,26 @@ enum ArticleBlock {
     List { items: Vec<String> },
 }
 
+const MAX_ARTICLE_OUTPUT_BYTES: usize = 256 * 1024;
+
+fn valid_block(block: &ArticleBlock, count: usize) -> bool {
+    if count >= 100 {
+        return false;
+    }
+    match block {
+        ArticleBlock::Heading { text } | ArticleBlock::Paragraph { text } => {
+            !text.trim().is_empty() && text.chars().count() <= 4_000
+        }
+        ArticleBlock::List { items } => {
+            !items.is_empty()
+                && items.len() <= 40
+                && items
+                    .iter()
+                    .all(|item| !item.trim().is_empty() && item.chars().count() <= 500)
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn generate_article(
     app: AppHandle,
@@ -74,7 +94,13 @@ pub(crate) async fn generate_article(
         "article-event",
         serde_json::json!({"requestId": request_id, "type": "sources", "sources": sources}),
     );
-    let stream = Arc::new(Mutex::new((String::new(), String::new(), 0usize, false)));
+    let stream = Arc::new(Mutex::new((
+        String::new(),
+        String::new(),
+        0usize,
+        false,
+        0usize,
+    )));
     let stream_state = stream.clone();
     let stream_app = app.clone();
     let stream_id = request_id.clone();
@@ -84,6 +110,15 @@ pub(crate) async fn generate_article(
         false,
         move |delta| {
             if let Ok(mut state) = stream_state.lock() {
+                if state.3 {
+                    return;
+                }
+                state.4 = state.4.saturating_add(delta.len());
+                if state.4 > MAX_ARTICLE_OUTPUT_BYTES {
+                    state.3 = true;
+                    state.0.clear();
+                    return;
+                }
                 state.0.push_str(delta);
                 while let Some(index) = state.0.find('\n') {
                     let line = state.0[..index].trim().to_owned();
@@ -91,15 +126,11 @@ pub(crate) async fn generate_article(
                     if line.is_empty() { continue; }
                     let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else { state.3 = true; break; };
                     if state.1.is_empty() {
-                        let Some(title) = value.get("title").and_then(serde_json::Value::as_str).filter(|title| !title.trim().is_empty()) else { state.3 = true; break; };
+                        let Some(title) = value.get("title").and_then(serde_json::Value::as_str).filter(|title| !title.trim().is_empty() && title.chars().count() <= 200) else { state.3 = true; break; };
                         state.1 = title.to_owned();
                         send(&stream_app, "article-event", serde_json::json!({"requestId": stream_id, "type": "title", "title": title}));
                     } else if let Ok(block) = serde_json::from_value::<ArticleBlock>(value) {
-                        let valid = match &block {
-                            ArticleBlock::Heading { text } | ArticleBlock::Paragraph { text } => !text.trim().is_empty(),
-                            ArticleBlock::List { items } => !items.is_empty() && items.iter().all(|item| !item.trim().is_empty()),
-                        };
-                        if !valid { state.3 = true; break; }
+                        if !valid_block(&block, state.2) { state.3 = true; break; }
                         state.2 += 1;
                         send(&stream_app, "article-event", serde_json::json!({"requestId": stream_id, "type": "block", "block": block}));
                     } else { state.3 = true; break; }
@@ -115,7 +146,7 @@ pub(crate) async fn generate_article(
             if let Some(title) = value
                 .get("title")
                 .and_then(serde_json::Value::as_str)
-                .filter(|title| !title.trim().is_empty())
+                .filter(|title| !title.trim().is_empty() && title.chars().count() <= 200)
             {
                 state.1 = title.to_owned();
                 send(
@@ -127,12 +158,16 @@ pub(crate) async fn generate_article(
                 state.3 = true;
             }
         } else if let Ok(block) = serde_json::from_value::<ArticleBlock>(value) {
-            state.2 += 1;
-            send(
-                &app,
-                "article-event",
-                serde_json::json!({"requestId": request_id, "type": "block", "block": block}),
-            );
+            if !valid_block(&block, state.2) {
+                state.3 = true;
+            } else {
+                state.2 += 1;
+                send(
+                    &app,
+                    "article-event",
+                    serde_json::json!({"requestId": request_id, "type": "block", "block": block}),
+                );
+            }
         } else {
             state.3 = true;
         }
