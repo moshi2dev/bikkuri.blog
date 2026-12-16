@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import { useRouter } from "vue-router";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
@@ -9,21 +8,14 @@ import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { devReply } from "../mock/devReply";
-import {
-  devBrowser,
-  devStream,
-  session,
-  signedOut,
-  refreshSession,
-  sessionError,
-} from "../lib/session";
+import { session, signedOut, refreshSession, sessionError } from "../lib/session";
 
 type Model = {
   slug: string;
   displayName: string;
 };
 
-const router = useRouter();
+const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref("");
@@ -46,6 +38,11 @@ async function invokeCommand<T>(command: string, args?: Record<string, unknown>)
 }
 
 async function refreshModels() {
+  if (devStream) {
+    models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
+    selectedModel.value = "dev";
+    return;
+  }
   loadingModels.value = true;
   errorMessage.value = "";
   try {
@@ -114,7 +111,6 @@ async function handleDesktopCallback(urls: string[]) {
   if (callbackStatus === "connected") {
     await refreshSession();
     if (sessionError.value) return;
-    if (session.value.connected) await router.replace({ name: "home" });
     if (session.value.canRunPrompts) await refreshModels();
     statusMessage.value = session.value.connected
       ? "ChatGPT に接続しました。"
@@ -131,9 +127,9 @@ async function signOut() {
   try {
     const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
     session.value = signedOut;
-    await router.replace({ name: "top" });
     models.value = [];
     selectedModel.value = "";
+    messageInput.value = "";
     messages.value = [];
     statusMessage.value = result.remoteRevocationConfirmed
       ? "サインアウトしました。"
@@ -181,21 +177,14 @@ function clearConversation() {
 }
 
 onMounted(async () => {
-  if (devStream) {
-    models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
-    selectedModel.value = "dev";
-    return;
-  }
-  if (isTauri()) {
-    removeDeepLinkListener.value = await onOpenUrl((urls) => {
-      void handleDesktopCallback(urls).catch((error) => {
-        errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-      });
+  if (!isTauri()) return;
+  removeDeepLinkListener.value = await onOpenUrl((urls) => {
+    void handleDesktopCallback(urls).catch((error) => {
+      errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
     });
-    const currentUrls = await getCurrent();
-    if (currentUrls) await handleDesktopCallback(currentUrls);
-  }
-  if (devBrowser) return;
+  });
+  const currentUrls = await getCurrent();
+  if (currentUrls) await handleDesktopCallback(currentUrls);
 
   const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
   if (callbackStatus) showCallbackFailure(callbackStatus);
@@ -212,12 +201,12 @@ onUnmounted(() => removeDeepLinkListener.value?.());
     <h1>bikkuri.blog</h1>
     <BikkuriBangButton v-if="session.connected" />
 
-    <section :inert="devBrowser">
+    <section :inert="!isTauri()">
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
       <button
         v-if="!session.connected"
         type="button"
-        :disabled="devStream || signingIn || signingOut"
+        :disabled="signingIn || signingOut"
         @click="signIn"
       >
         サインイン
@@ -231,11 +220,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
         >
           再接続
         </button>
-        <button
-          type="button"
-          :disabled="devStream || running || signingIn || signingOut"
-          @click="signOut"
-        >
+        <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
           サインアウト
         </button>
       </template>

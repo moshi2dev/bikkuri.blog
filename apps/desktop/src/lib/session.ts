@@ -8,12 +8,8 @@ type Session = {
   canRunPrompts: boolean;
 };
 
-export const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
-export const devBrowser = import.meta.env.DEV && !isTauri();
 export const signedOut: Session = { connected: false, email: null, canRunPrompts: false };
-export const session = ref<Session>(
-  devStream ? { connected: true, email: null, canRunPrompts: true } : signedOut,
-);
+export const session = ref(signedOut);
 export const sessionError = ref("");
 
 export async function refreshSession() {
@@ -21,8 +17,9 @@ export async function refreshSession() {
   try {
     session.value = await invoke<Session>("get_session");
   } catch (error) {
+    session.value = signedOut;
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   }
 }
 
-export const sessionReady = devBrowser || devStream ? Promise.resolve() : refreshSession();
+export const sessionReady = isTauri() ? refreshSession() : Promise.resolve();
