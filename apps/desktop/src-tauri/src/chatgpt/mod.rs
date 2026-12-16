@@ -156,6 +156,7 @@ async fn run_prompt_with_progress(
 pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
         .manage(OAuthState::default())
+        .manage(crate::osu::OsuState::default())
         .invoke_handler(tauri::generate_handler![
             get_session,
             begin_sign_in,
@@ -163,6 +164,10 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
             list_models,
             get_chatgpt_avatar,
             run_prompt,
-            run_prompt_with_progress
+            run_prompt_with_progress,
+            crate::osu::get_osu_session,
+            crate::osu::set_osu_oauth_config,
+            crate::osu::sign_out_osu,
+            crate::osu::begin_osu_sign_in
         ])
 }
