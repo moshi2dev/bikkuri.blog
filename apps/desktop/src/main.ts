@@ -1,7 +1,7 @@
 import "./styles/index.css";
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
-import Aura from "@primeuix/themes/aura";
+import { preset } from "./styles/primevue";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { installRouter } from "./router";
@@ -14,7 +14,7 @@ if (navigator.userAgent.includes("iPhone")) {
 
 createApp(App)
   .use(PrimeVue, {
-    theme: { preset: Aura, options: { darkModeSelector: false, cssLayer: { name: "primevue" } } },
+    theme: { preset, options: { darkModeSelector: false, cssLayer: { name: "primevue" } } },
   })
   .use(ConfirmationService)
   .use(installRouter)
