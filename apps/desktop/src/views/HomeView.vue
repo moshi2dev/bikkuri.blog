@@ -9,6 +9,7 @@ import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import OsuSettings from "../components/accounts/OsuSettings.vue";
+import { RouterLink } from "vue-router";
 
 type Session = {
   connected: boolean;
@@ -206,6 +207,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
 <template>
   <main>
     <h1>bikkuri.blog</h1>
+    <p><RouterLink to="/article">記事を生成</RouterLink></p>
     <BikkuriBangButton />
 
     <section>
