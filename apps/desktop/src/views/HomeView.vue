@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
@@ -8,20 +9,21 @@ import { messageSegments, type Citation } from "../lib/citations";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { devReply } from "../mock/devReply";
-
-type Session = {
-  connected: boolean;
-  email: string | null;
-  canRunPrompts: boolean;
-};
+import {
+  devBrowser,
+  devStream,
+  session,
+  signedOut,
+  refreshSession,
+  sessionError,
+} from "../lib/session";
 
 type Model = {
   slug: string;
   displayName: string;
 };
 
-const devStream = import.meta.env.DEV && import.meta.env.VITE_MOCK_STREAM === "true";
-const session = ref<Session>({ connected: false, email: null, canRunPrompts: false });
+const router = useRouter();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref("");
@@ -33,7 +35,6 @@ const loadingModels = ref(false);
 const running = ref(false);
 const signingIn = ref(false);
 const signingOut = ref(false);
-const devBrowser = import.meta.env.DEV && !isTauri();
 const removeDeepLinkListener = ref<(() => void) | null>(null);
 
 async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -42,11 +43,6 @@ async function invokeCommand<T>(command: string, args?: Record<string, unknown>)
   } catch (error) {
     throw new Error(typeof error === "string" ? error : ERROR_CODES.REQUEST_FAILED);
   }
-}
-
-async function refreshSession() {
-  session.value = await invokeCommand<Session>("get_session");
-  if (session.value.canRunPrompts) await refreshModels();
 }
 
 async function refreshModels() {
@@ -117,6 +113,9 @@ async function handleDesktopCallback(urls: string[]) {
 
   if (callbackStatus === "connected") {
     await refreshSession();
+    if (sessionError.value) return;
+    if (session.value.connected) await router.replace({ name: "home" });
+    if (session.value.canRunPrompts) await refreshModels();
     statusMessage.value = session.value.connected
       ? "ChatGPT に接続しました。"
       : "認証状態を確認できませんでした。もう一度お試しください。";
@@ -131,7 +130,8 @@ async function signOut() {
   errorMessage.value = "";
   try {
     const result = await invokeCommand<{ remoteRevocationConfirmed: boolean }>("sign_out");
-    session.value = { connected: false, email: null, canRunPrompts: false };
+    session.value = signedOut;
+    await router.replace({ name: "top" });
     models.value = [];
     selectedModel.value = "";
     messages.value = [];
@@ -182,7 +182,6 @@ function clearConversation() {
 
 onMounted(async () => {
   if (devStream) {
-    session.value.canRunPrompts = true;
     models.value = [{ slug: "dev", displayName: "開発用サンプル" }];
     selectedModel.value = "dev";
     return;
@@ -202,11 +201,7 @@ onMounted(async () => {
   if (callbackStatus) showCallbackFailure(callbackStatus);
   if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
 
-  try {
-    await refreshSession();
-  } catch (error) {
-    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
-  }
+  if (session.value.canRunPrompts && !models.value.length) await refreshModels();
 });
 
 onUnmounted(() => removeDeepLinkListener.value?.());
@@ -215,7 +210,7 @@ onUnmounted(() => removeDeepLinkListener.value?.());
 <template>
   <main>
     <h1>bikkuri.blog</h1>
-    <BikkuriBangButton />
+    <BikkuriBangButton v-if="session.connected" />
 
     <section :inert="devBrowser">
       <p v-if="session.connected">{{ session.email ?? "接続済み" }}</p>
@@ -236,17 +231,19 @@ onUnmounted(() => removeDeepLinkListener.value?.());
         >
           再接続
         </button>
-        <button type="button" :disabled="running || signingIn || signingOut" @click="signOut">
+        <button
+          type="button"
+          :disabled="devStream || running || signingIn || signingOut"
+          @click="signOut"
+        >
           サインアウト
         </button>
       </template>
       <p v-if="statusMessage" role="status" aria-live="polite">{{ statusMessage }}</p>
     </section>
 
-    <section>
-      <p v-if="session.connected && !session.canRunPrompts">
-        プラン利用を許可して再接続してください。
-      </p>
+    <section v-if="session.connected">
+      <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
       <label for="model">モデル</label>
       <select
         id="model"
@@ -320,6 +317,6 @@ onUnmounted(() => removeDeepLinkListener.value?.());
       </form>
     </section>
 
-    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
+    <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
   </main>
 </template>
