@@ -377,6 +377,7 @@ dependencies = [
  "futures-util",
  "keyring",
  "nostr-sdk",
+ "oauth2",
  "openidconnect",
  "reqwest 0.12.28",
  "reqwest 0.13.5",

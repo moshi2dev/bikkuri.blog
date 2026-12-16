@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use credentials::{delete_credential, read_credential, revoke_credential};
-use oauth::OAuthState;
+pub(crate) use oauth::OAuthState;
 use validation::{validate_messages, ChatMessage};
 
 pub const ERROR_REQUEST_FAILED: &str = "REQUEST_FAILED";
@@ -21,7 +21,7 @@ pub const ERROR_MESSAGE_COUNT_INVALID: &str = "MESSAGE_COUNT_INVALID";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Session {
+pub(crate) struct Session {
     connected: bool,
     email: Option<String>,
     can_run_prompts: bool,
@@ -29,12 +29,12 @@ struct Session {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SignOutResult {
+pub(crate) struct SignOutResult {
     remote_revocation_confirmed: bool,
 }
 
 #[tauri::command]
-fn get_session() -> Result<Session, String> {
+pub(crate) fn get_session() -> Result<Session, String> {
     let credential = read_credential()?;
     Ok(match credential {
         Some(credential) => Session {
@@ -51,7 +51,10 @@ fn get_session() -> Result<Session, String> {
 }
 
 #[tauri::command]
-async fn begin_sign_in(app: AppHandle, state: State<'_, OAuthState>) -> Result<String, String> {
+pub(crate) async fn begin_sign_in(
+    app: AppHandle,
+    state: State<'_, OAuthState>,
+) -> Result<String, String> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || oauth::start_sign_in(app, state))
         .await
@@ -59,7 +62,7 @@ async fn begin_sign_in(app: AppHandle, state: State<'_, OAuthState>) -> Result<S
 }
 
 #[tauri::command]
-async fn sign_out() -> Result<SignOutResult, String> {
+pub(crate) async fn sign_out() -> Result<SignOutResult, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let credential = read_credential()?;
         let remote_revocation_confirmed = match credential.as_ref() {
@@ -76,12 +79,12 @@ async fn sign_out() -> Result<SignOutResult, String> {
 }
 
 #[tauri::command]
-async fn list_models() -> Result<Vec<responses::Model>, String> {
+pub(crate) async fn list_models() -> Result<Vec<responses::Model>, String> {
     responses::list_models().await
 }
 
 #[tauri::command]
-async fn run_prompt(
+pub(crate) async fn run_prompt(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
@@ -93,15 +96,8 @@ async fn run_prompt(
     responses::run_prompt(model, messages, web_search).await
 }
 
-pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    builder
-        .manage(OAuthState::default())
-        .invoke_handler(tauri::generate_handler![
-            crate::article::publish_article,
-            get_session,
-            begin_sign_in,
-            sign_out,
-            list_models,
-            run_prompt
-        ])
+pub(crate) fn current_subject() -> Result<String, String> {
+    read_credential()?
+        .map(|credential| credential.subject)
+        .ok_or_else(|| ERROR_REQUEST_FAILED.to_owned())
 }
