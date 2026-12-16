@@ -1,16 +1,17 @@
 import type { ChatGPT } from "../lib/chatgpt";
 import { devReply } from "./devReply";
 
-let connected = false;
+const sessionKey = "mock.chatgpt.connected";
 let callback: ((status: string) => Promise<void>) | undefined;
 
 export const mockChatGPT: ChatGPT = {
   available: true,
   async getSession() {
+    const connected = sessionStorage.getItem(sessionKey) === "true";
     return { connected, email: null, canRunPrompts: connected };
   },
   async signIn() {
-    connected = true;
+    sessionStorage.setItem(sessionKey, "true");
     await callback?.("connected");
   },
   async onCallback(handler) {
@@ -20,7 +21,7 @@ export const mockChatGPT: ChatGPT = {
     };
   },
   async signOut() {
-    connected = false;
+    sessionStorage.removeItem(sessionKey);
     return { remoteRevocationConfirmed: true };
   },
   async listModels() {

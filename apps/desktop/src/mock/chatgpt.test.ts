@@ -11,6 +11,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
   vi.clearAllMocks();
 });
@@ -18,6 +19,18 @@ afterEach(() => {
 test.each([false, true])("モックで認証から再ログインまで完結する (Tauri: %s)", async (tauri) => {
   isTauri.mockReturnValue(tauri);
   vi.stubEnv("VITE_MOCK_STREAM", "true");
+  const storage = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  async function reloadSession() {
+    vi.resetModules();
+    const { session, sessionReady } = await import("../lib/session");
+    await sessionReady;
+    return session.value.connected;
+  }
   vi.useFakeTimers();
   const { chatgpt } = await import("../lib/chatgpt");
   const { signIn, signOut, handleSignInCallback } = await import("../lib/signIn");
@@ -37,7 +50,9 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   await vi.runAllTimersAsync();
   await read;
   expect(count).toBeGreaterThan(1);
+  expect(await reloadSession()).toBe(true);
   await signOut();
+  expect(await reloadSession()).toBe(false);
   expect(session.value.connected).toBe(false);
   await signIn();
   expect(session.value.connected).toBe(true);
