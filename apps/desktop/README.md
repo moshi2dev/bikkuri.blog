@@ -2,8 +2,6 @@
 
 リポジトリ直下で `vp -C apps/desktop dev --port 5174 --bypass-lock` を実行し、ブラウザで http://localhost:5174/ を開く。
 
-別の端末から Tailscale 経由で確認する場合は、起動コマンドに `--host "$(tailscale ip -4)"` を追加し、表示された URL をその端末で開く。
-
 # びっくりバンの設定
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
