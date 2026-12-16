@@ -107,17 +107,53 @@ function previous() {
 function next() {
   if (index.value + 1 < props.tracks.length) void load(index.value + 1, true);
 }
+function seekBy(offset: number) {
+  seek(position.value + offset);
+}
 function updateSession() {
   if (!("mediaSession" in navigator) || !current.value) return;
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: current.value.title,
-    artist: current.value.artist,
-    artwork: current.value.cover ? [{ src: current.value.cover, sizes: "256x256" }] : [],
-  });
-  navigator.mediaSession.setActionHandler("play", toggle);
-  navigator.mediaSession.setActionHandler("pause", () => audio.value?.pause());
-  navigator.mediaSession.setActionHandler("previoustrack", previous);
-  navigator.mediaSession.setActionHandler("nexttrack", next);
+  if (typeof MediaMetadata === "function") {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: current.value.title,
+      artist: current.value.artist,
+      artwork: current.value.cover ? [{ src: current.value.cover }] : [],
+    });
+  }
+  const actions: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+    ["play", toggle],
+    ["pause", () => audio.value?.pause()],
+    ["previoustrack", index.value > 0 ? previous : null],
+    ["nexttrack", index.value + 1 < props.tracks.length ? next : null],
+    ["seekbackward", ({ seekOffset }) => seekBy(-(seekOffset ?? 10))],
+    ["seekforward", ({ seekOffset }) => seekBy(seekOffset ?? 10)],
+    [
+      "seekto",
+      ({ seekTime }) => {
+        if (seekTime !== undefined) seek(seekTime);
+      },
+    ],
+  ];
+  for (const [action, handler] of actions) {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch (cause) {
+      if (!(cause instanceof DOMException && cause.name === "NotSupportedError")) throw cause;
+    }
+  }
+  updatePlaybackState();
+}
+function updatePlaybackState() {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.playbackState = playing.value ? "playing" : "paused";
+  if (typeof navigator.mediaSession.setPositionState !== "function") return;
+  if (duration.value > 0 && Number.isFinite(position.value)) {
+    navigator.mediaSession.setPositionState({
+      duration: duration.value,
+      position: Math.min(position.value, duration.value),
+    });
+  } else {
+    navigator.mediaSession.setPositionState();
+  }
 }
 async function start() {
   if (!props.tracks.length) return;
@@ -140,11 +176,15 @@ watch(
   },
   { deep: true },
 );
+watch([playing, position, duration], updatePlaybackState);
 onBeforeUnmount(() => {
   loadSerial++;
   intro.cancel();
   audio.value?.pause();
   if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.playbackState = "none";
+    navigator.mediaSession.setPositionState?.();
     for (const action of ["play", "pause", "previoustrack", "nexttrack"] as MediaSessionAction[]) {
       try {
         navigator.mediaSession.setActionHandler(action, null);
