@@ -49,3 +49,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.panel {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--elevation);
+  padding: clamp(0.65rem, 2vw, 0.9rem);
+}
+.bubble {
+  width: fit-content;
+  max-width: 85%;
+  margin-inline-start: auto;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-surface);
+  background: var(--surface-active);
+  white-space: pre-wrap;
+}

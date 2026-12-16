@@ -11,21 +11,12 @@ body {
     sans-serif;
   overflow-wrap: anywhere;
 }
-button,
-input,
-textarea {
-  color: inherit;
-  font: inherit;
-  border: 0;
-  background: transparent;
-  min-height: var(--control-size);
-  padding: var(--space-sm) var(--space-md);
-}
 a {
   color: var(--accent);
   text-underline-offset: 0.17em;
 }
-:root:not([data-tab-focus]) :focus {
+:root:not([data-tab-focus]) :is(:focus, .p-focus, .p-inputwrapper-focus) {
+  box-shadow: none;
   outline: none;
 }
 :root[data-tab-focus] :focus-visible {
@@ -48,15 +39,6 @@ h2 {
   font-size: var(--text-small);
   color: var(--ink-muted);
 }
-textarea {
-  display: block;
-  width: 100%;
-  min-height: 4.35rem;
-  max-height: 16rem;
-  resize: none;
-  field-sizing: content;
-}
-
 .lucide {
   flex: none;
   width: 17px;

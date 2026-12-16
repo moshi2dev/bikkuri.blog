@@ -1,4 +1,6 @@
 import "./styles/index.css";
+import PrimeVue from "primevue/config";
+import { ui } from "./styles/primevue";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { installRouter } from "./router";
@@ -9,4 +11,4 @@ if (navigator.userAgent.includes("iPhone")) {
   if (viewport) viewport.content += ", maximum-scale=1";
 }
 
-createApp(App).use(installRouter).use(useTabFocus).mount("#app");
+createApp(App).use(PrimeVue, ui).use(installRouter).use(useTabFocus).mount("#app");

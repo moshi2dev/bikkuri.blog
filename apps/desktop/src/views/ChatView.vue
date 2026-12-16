@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import ArticleSection from "../components/ArticleSection.vue";
-import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
-import AppButton from "../components/AppButton.vue";
+import Textarea from "primevue/textarea";
+import IconButton from "../components/IconButton.vue";
 import AppLayout from "../components/AppLayout.vue";
 import AccountMenu from "../components/AccountMenu.vue";
 import ModelPicker from "../components/ModelPicker.vue";
@@ -88,10 +88,10 @@ watch(
     <template #actions><AccountMenu :running="running" /></template>
     <h1>チャット</h1>
     <ArticleSection />
-    <BikkuriBangButton />
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <form class="panel" @submit.prevent="sendMessage">
-      <textarea
+      <Textarea
+        auto-resize
         v-model="messageInput"
         rows="2"
         aria-label="メッセージ"
@@ -101,14 +101,14 @@ watch(
         :disabled="disabled"
       />
       <div class="actions">
-        <AppButton
+        <IconButton
           :icon="Trash2"
           v-if="messages.length"
           label="会話をクリア"
           :disabled="busy"
           @click="clearConversation"
         />
-        <AppButton
+        <IconButton
           :icon="Globe"
           label="Web 検索を使う"
           :aria-pressed="webSearch"
@@ -123,17 +123,17 @@ watch(
           @refresh="refreshModels"
         />
         <span v-if="running" role="status">返答を待っています…</span>
-        <AppButton
+        <IconButton
           :icon="ArrowUp"
           type="submit"
-          variant="primary"
+          primary
           label="送信"
           :disabled="disabled || !selectedModel || !messageInput.trim()"
         />
       </div>
     </form>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
-    <ol class="stack" aria-live="polite">
+    <ol class="stack" aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
   </AppLayout>

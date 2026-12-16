@@ -1,0 +1,60 @@
+.p-select-overlay {
+  width: min(22rem, calc(100vw - 1.5rem));
+}
+.p-select-overlay:has(.select-actions) .p-select-header {
+  padding-inline-end: 5.5rem;
+}
+.select-actions {
+  position: absolute;
+  inset: var(--space-sm) var(--space-sm) auto auto;
+}
+.select-actions .p-button {
+  width: 2rem;
+  min-height: 2rem;
+}
+.p-popover {
+  width: min(19rem, calc(100vw - 2rem));
+  font-size: var(--text-small);
+}
+.p-popover-content {
+  max-height: 70dvh;
+  overflow: auto;
+  padding: var(--space-sm);
+}
+.p-dialog[role="alertdialog"] {
+  width: min(25rem, calc(100vw - 2rem));
+}
+.p-dialog[role="alertdialog"] .p-dialog-header .lucide {
+  box-sizing: content-box;
+  padding: var(--space-md);
+  border-radius: var(--radius-control);
+  background: var(--danger-muted);
+  color: var(--danger);
+}
+.p-dialog[role="alertdialog"] :is(h2, p) {
+  margin: 0;
+}
+.p-dialog[role="alertdialog"] p {
+  color: var(--ink-muted);
+}
+.menu-row {
+  display: grid;
+  grid-template-columns: 2.125rem minmax(0, 1fr) auto;
+  min-height: 3.35rem;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+}
+
+.menu-row:focus-within {
+  background: var(--surface-muted);
+}
+
+.menu-row img {
+  width: 2.125rem;
+  padding: var(--space-sm);
+  border-radius: 50%;
+  background: var(--surface-muted);
+}
+.p-popover-content p {
+  margin: var(--space-xs);
+}

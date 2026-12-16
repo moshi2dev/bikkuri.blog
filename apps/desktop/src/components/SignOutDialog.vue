@@ -1,32 +1,41 @@
 <script setup lang="ts">
-import AppButton from "./AppButton.vue";
 import { LogOut } from "@lucide/vue";
-import { useId, useTemplateRef } from "vue";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import { useId } from "vue";
 
 defineProps<{ name: string }>();
 const emit = defineEmits<{ confirm: [] }>();
-const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const visible = defineModel<boolean>("visible", { required: true });
 const id = useId();
 
-defineExpose({ open: () => dialog.value?.showModal() });
+function confirm() {
+  visible.value = false;
+  emit("confirm");
+}
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="popup confirmation"
-    :aria-labelledby="`${id}-title`"
-    :aria-describedby="`${id}-description`"
-    @click.self="dialog?.close()"
+  <Dialog
+    v-model:visible="visible"
+    role="alertdialog"
+    modal
+    dismissable-mask
+    :draggable="false"
+    :closable="false"
+    :aria-labelledby="id"
+    :aria-describedby="id + '-description'"
   >
-    <form method="dialog">
-      <span class="mark"><LogOut /></span>
-      <h2 :id="`${id}-title`">{{ name }}からサインアウトしますか？</h2>
-      <p :id="`${id}-description`">びっくりブログでの{{ name }}の接続を解除します。</p>
-      <div class="actions">
-        <AppButton type="submit" autofocus>キャンセル</AppButton>
-        <AppButton type="submit" variant="danger" @click="emit('confirm')">サインアウト</AppButton>
+    <template #header>
+      <div>
+        <LogOut />
+        <h2 :id="id">{{ name }}からサインアウトしますか？</h2>
       </div>
-    </form>
-  </dialog>
+    </template>
+    <p :id="id + '-description'">びっくりブログでの{{ name }}の接続を解除します。</p>
+    <template #footer>
+      <Button severity="secondary" outlined autofocus @click="visible = false">キャンセル</Button>
+      <Button severity="danger" @click="confirm">サインアウト</Button>
+    </template>
+  </Dialog>
 </template>
