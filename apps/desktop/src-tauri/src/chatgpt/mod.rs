@@ -4,7 +4,7 @@ mod responses;
 mod validation;
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use credentials::{delete_credential, read_credential, revoke_credential};
 use oauth::OAuthState;
@@ -93,6 +93,27 @@ async fn run_prompt(
     responses::run_prompt(model, messages, web_search).await
 }
 
+#[tauri::command]
+async fn run_prompt_with_progress(
+    app: AppHandle,
+    request_id: String,
+    model: String,
+    messages: Vec<ChatMessage>,
+    web_search: bool,
+) -> Result<responses::ChatResponse, String> {
+    if request_id.is_empty() || request_id.len() > 128 || model.is_empty() || model.encode_utf16().count() > 200 {
+        return Err(ERROR_REQUEST_FAILED.to_owned());
+    }
+    let messages = validate_messages(messages)?;
+    responses::run_prompt_with_delta(model, messages, web_search, |delta| {
+        let _ = app.emit(
+            "chatgpt-response-delta",
+            serde_json::json!({ "requestId": request_id, "delta": delta }),
+        );
+    })
+    .await
+}
+
 pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
         .manage(OAuthState::default())
@@ -101,6 +122,7 @@ pub fn register_commands(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<
             begin_sign_in,
             sign_out,
             list_models,
-            run_prompt
+            run_prompt,
+            run_prompt_with_progress
         ])
 }

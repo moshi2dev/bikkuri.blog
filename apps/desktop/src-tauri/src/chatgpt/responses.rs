@@ -91,6 +91,15 @@ pub async fn run_prompt(
     messages: Vec<ChatMessage>,
     web_search: bool,
 ) -> Result<ChatResponse, String> {
+    run_prompt_with_delta(model, messages, web_search, |_| {}).await
+}
+
+pub async fn run_prompt_with_delta(
+    model: String,
+    messages: Vec<ChatMessage>,
+    web_search: bool,
+    mut on_delta: impl FnMut(&str),
+) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
@@ -104,7 +113,7 @@ pub async fn run_prompt(
         .create_stream_byot(request)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
-    read_response_stream(events).await
+    read_response_stream_with_delta(events, |delta| on_delta(delta)).await
 }
 
 fn create_response_request(
@@ -156,12 +165,19 @@ fn client_with_api_base(
 }
 
 async fn read_response_stream(mut events: StreamResponse<Value>) -> Result<ChatResponse, String> {
+    read_response_stream_with_delta(events, |_| {}).await
+}
+
+async fn read_response_stream_with_delta(
+    mut events: StreamResponse<Value>,
+    mut on_delta: impl FnMut(&str),
+) -> Result<ChatResponse, String> {
     let mut text = String::new();
     let mut citations = Vec::new();
     let mut completed = false;
     while let Some(result) = events.next().await {
         let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
-        process_event(&event, &mut text, &mut citations, &mut completed)?;
+        process_event_with_delta(&event, &mut text, &mut citations, &mut completed, &mut on_delta)?;
     }
     if !completed {
         return Err(ERROR_RESPONSE_FAILED.to_owned());
@@ -175,10 +191,21 @@ fn process_event(
     citations: &mut Vec<Citation>,
     completed: &mut bool,
 ) -> Result<(), String> {
+    process_event_with_delta(event, text, citations, completed, |_| {})
+}
+
+fn process_event_with_delta(
+    event: &Value,
+    text: &mut String,
+    citations: &mut Vec<Citation>,
+    completed: &mut bool,
+    on_delta: &mut impl FnMut(&str),
+) -> Result<(), String> {
     match event.get("type").and_then(Value::as_str) {
         Some("response.output_text.delta") => {
             if let Some(delta) = event.get("delta").and_then(Value::as_str) {
                 text.push_str(delta);
+                on_delta(delta);
             }
         }
         Some("response.output_text.annotation.added") => {
