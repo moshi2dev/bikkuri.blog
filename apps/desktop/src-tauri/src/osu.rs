@@ -59,6 +59,39 @@ fn read_config() -> Result<Option<OsuConfig>, String> {
     }
 }
 
+pub(crate) async fn public_api_token() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let config = read_config()?.ok_or_else(|| "OSU_NOT_CONFIGURED".to_owned())?;
+        let client = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| "REQUEST_FAILED".to_owned())?;
+        let token: serde_json::Value = client
+            .post("https://osu.ppy.sh/oauth/token")
+            .form(&[
+                ("client_id", config.client_id),
+                ("client_secret", config.client_secret),
+                ("grant_type", "client_credentials".to_owned()),
+                ("scope", "public".to_owned()),
+            ])
+            .send()
+            .map_err(|_| "REQUEST_FAILED".to_owned())?
+            .error_for_status()
+            .map_err(|_| "REQUEST_FAILED".to_owned())?
+            .json()
+            .map_err(|_| "REQUEST_FAILED".to_owned())?;
+        token
+            .get("access_token")
+            .and_then(serde_json::Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| "REQUEST_FAILED".to_owned())
+    })
+    .await
+    .map_err(|_| "REQUEST_FAILED".to_owned())?
+}
+
 fn read_profile() -> Result<Option<OsuProfile>, String> {
     match entry(PROFILE_ACCOUNT)?.get_password() {
         Ok(value) => serde_json::from_str(&value)
@@ -115,7 +148,10 @@ pub(crate) fn sign_out_osu() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) fn begin_osu_sign_in(app: AppHandle, state: State<'_, OsuState>) -> Result<String, String> {
+pub(crate) fn begin_osu_sign_in(
+    app: AppHandle,
+    state: State<'_, OsuState>,
+) -> Result<String, String> {
     let config = read_config()?.ok_or_else(|| "OSU_NOT_CONFIGURED".to_owned())?;
     let listener = TcpListener::bind(("127.0.0.1", CALLBACK_PORT))
         .map_err(|_| "OSU_CALLBACK_PORT_IN_USE".to_owned())?;
@@ -125,7 +161,8 @@ pub(crate) fn begin_osu_sign_in(app: AppHandle, state: State<'_, OsuState>) -> R
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let mut authorization = Url::parse("https://osu.ppy.sh/oauth/authorize")
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
-    authorization.query_pairs_mut()
+    authorization
+        .query_pairs_mut()
         .append_pair("client_id", &config.client_id)
         .append_pair("redirect_uri", &redirect_uri)
         .append_pair("response_type", "code")
@@ -147,7 +184,14 @@ pub(crate) fn begin_osu_sign_in(app: AppHandle, state: State<'_, OsuState>) -> R
     thread::Builder::new()
         .name("bikkuri-osu-callback".to_owned())
         .spawn(move || {
-            accept_callback(server, config, redirect_uri, state_value, app, callback_state)
+            accept_callback(
+                server,
+                config,
+                redirect_uri,
+                state_value,
+                app,
+                callback_state,
+            )
         })
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
 
@@ -165,13 +209,7 @@ fn accept_callback(
     let Some(request) = server.recv_timeout(Duration::from_secs(600)).ok().flatten() else {
         return;
     };
-    let status = process_callback(
-        &request,
-        &config,
-        &redirect_uri,
-        &expected_state,
-        &state,
-    );
+    let status = process_callback(&request, &config, &redirect_uri, &expected_state, &state);
     let _ = request.respond(callback_response(status));
     let _ = app.emit("osu-auth-result", serde_json::json!({ "status": status }));
 }
@@ -193,7 +231,10 @@ fn process_callback(
     {
         return "invalid_callback";
     }
-    let Ok(url) = Url::parse(&format!("http://localhost:{CALLBACK_PORT}{}", request.url())) else {
+    let Ok(url) = Url::parse(&format!(
+        "http://localhost:{CALLBACK_PORT}{}",
+        request.url()
+    )) else {
         return "invalid_callback";
     };
     if url.path() != "/auth/osu/callback" {
