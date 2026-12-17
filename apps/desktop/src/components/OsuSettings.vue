@@ -63,7 +63,7 @@ function signOut() {
 </script>
 
 <template>
-  <div v-if="session.profile" class="controls">
+  <div v-if="session.profile" class="flex flex-wrap items-center gap-x-3 gap-y-2">
     <img :src="logo" alt="osu!" />
     <a :href="`https://osu.ppy.sh/users/${session.profile.id}`" target="_blank" rel="noreferrer">{{
       session.profile.username
@@ -90,7 +90,7 @@ function signOut() {
     :draggable="false"
     @hide="clientSecret = ''"
   >
-    <form class="stack" @submit.prevent="signIn">
+    <form class="grid grid-cols-1 gap-4" @submit.prevent="signIn">
       <label
         >コールバック URL<InputText fluid readonly value="http://localhost:5180/auth/osu/callback"
       /></label>
