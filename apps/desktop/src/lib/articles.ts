@@ -4,12 +4,15 @@ import { SimplePool } from "nostr-tools/pool";
 import { sortEvents, type Event } from "nostr-tools/pure";
 
 const pool = new SimplePool();
-const relayUrl = "ws://127.0.0.1:8080/";
 const timeoutMs = 5_000;
 const limit = 10;
 
-async function fetchEvents(filter: Filter): Promise<Event[]> {
-  const relay = await pool.ensureRelay(relayUrl, { connectionTimeout: timeoutMs });
+async function fetchEvents(relayUrl: string, filter: Filter): Promise<Event[]> {
+  const url = new URL(relayUrl);
+  if (!/^wss?:\/\//i.test(relayUrl) || url.username || url.password || url.hash) {
+    throw new Error("Invalid relay URL");
+  }
+  const relay = await pool.ensureRelay(url.href, { connectionTimeout: timeoutMs });
   return new Promise((resolve, reject) => {
     const events: Event[] = [];
     const subscription = relay.subscribe([filter], {
@@ -29,8 +32,8 @@ async function fetchEvents(filter: Filter): Promise<Event[]> {
   });
 }
 
-export async function listArticles() {
-  const events = await fetchEvents({ kinds: [LongFormArticle], limit });
+export async function listArticles(relayUrl: string) {
+  const events = await fetchEvents(relayUrl, { kinds: [LongFormArticle], limit });
   return sortEvents(events)
     .filter((event) => Number.isFinite(new Date(event.created_at * 1000).getTime()))
     .slice(0, limit)
