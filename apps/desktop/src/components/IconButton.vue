@@ -13,6 +13,13 @@ defineProps<{ icon: LucideIcon; label: string; primary?: boolean }>();
     :aria-label="label"
     :title="label"
   >
-    <template #icon><component :is="icon" /></template>
+    <template #icon><component :is="icon" :size="18" /></template>
   </Button>
 </template>
+
+<style scoped>
+button[aria-pressed="true"] {
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+}
+</style>

@@ -20,10 +20,8 @@
     "vue-router": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "catalog:",
     "@tauri-apps/cli": "2.13.0",
     "@vizejs/vite-plugin": "catalog:",
-    "tailwindcss": "catalog:",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"

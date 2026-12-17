@@ -1,4 +1,3 @@
-import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "@vizejs/vite-plugin/vite-plus";
 
 const engine = process.env.CONTAINER_ENGINE ?? "docker";
@@ -15,7 +14,6 @@ function compose(command: "up -d" | "down") {
 
 export default defineConfig(
   {
-    plugins: [tailwindcss()],
     run: {
       tasks: {
         dev: { command: "tauri dev", cache: false },

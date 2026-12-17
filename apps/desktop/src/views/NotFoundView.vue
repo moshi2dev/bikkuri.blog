@@ -3,8 +3,7 @@ import AppLayout from "../components/AppLayout.vue";
 </script>
 
 <template>
-  <AppLayout>
-    <h1>ページが見つかりません</h1>
+  <AppLayout title="ページが見つかりません">
     <RouterLink to="/">トップページへ戻る</RouterLink>
   </AppLayout>
 </template>

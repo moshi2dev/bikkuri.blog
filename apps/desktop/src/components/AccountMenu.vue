@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBar from "./ActionBar.vue";
 import { ChevronDown, LogOut, UserRound } from "@lucide/vue";
 import Button from "primevue/button";
 import Popover from "primevue/popover";
@@ -30,11 +31,11 @@ function confirmSignOut() {
 
 <template>
   <Button severity="secondary" rounded @click="menu?.toggle($event)">
-    <UserRound /> アカウント <ChevronDown />
+    <UserRound :size="18" /> アカウント <ChevronDown :size="18" />
   </Button>
-  <Popover ref="menu" class="max-w-full" aria-label="アカウント">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <img src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
+  <Popover ref="menu" aria-label="アカウント">
+    <ActionBar aria-label="ChatGPT">
+      <img width="18" height="18" src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
       {{ session.email ?? "ChatGPT" }}
       <IconButton
         :icon="LogOut"
@@ -46,16 +47,11 @@ function confirmSignOut() {
       <Button v-if="!session.canRunPrompts" :disabled="signingIn || signingOut" @click="signIn"
         >再接続</Button
       >
-    </div>
+    </ActionBar>
     <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
     <BikkuriBangButton />
   </Popover>
-  <ConfirmDialog
-    class="max-w-full"
-    :closable="false"
-    dismissable-mask
-    :aria-describedby="id + '-description'"
-  >
+  <ConfirmDialog :closable="false" dismissable-mask :aria-describedby="id + '-description'">
     <template #message="{ message }"
       ><span :id="id + '-description'">{{ message.message }}</span></template
     >

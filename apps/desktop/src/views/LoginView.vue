@@ -16,9 +16,9 @@ import { sessionError } from "../lib/session";
       :disabled="!canSignIn || signingIn"
       @click="signIn"
     >
-      <img src="../assets/providers/openai/logo.svg" alt="" />
+      <img width="18" height="18" src="../assets/providers/openai/logo.svg" alt="" />
       Sign in with ChatGPT
-      <ArrowRight />
+      <ArrowRight :size="18" />
     </Button>
     <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
     <p v-if="sessionError" role="alert">{{ sessionError }}</p>

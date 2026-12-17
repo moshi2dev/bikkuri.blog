@@ -1,4 +1,3 @@
-import "./styles/index.css";
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
 import { preset } from "./styles/primevue";

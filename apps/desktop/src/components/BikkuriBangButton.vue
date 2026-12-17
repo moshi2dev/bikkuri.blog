@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBar from "./ActionBar.vue";
 import Button from "primevue/button";
 import { computed, onUnmounted, ref } from "vue";
 import { useTipBatch } from "../composables/useTipBatch";
@@ -303,7 +304,7 @@ async function disconnectWallet() {
 </script>
 
 <template>
-  <section class="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="ウォレット">
+  <ActionBar aria-label="ウォレット">
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
     </p>
@@ -332,5 +333,5 @@ async function disconnectWallet() {
     <p v-else-if="count" role="status">投げ銭の設定を確認してください。</p>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
-  </section>
+  </ActionBar>
 </template>

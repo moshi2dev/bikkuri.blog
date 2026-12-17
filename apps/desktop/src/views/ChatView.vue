@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBar from "../components/ActionBar.vue";
 import { computed, ref, watch } from "vue";
 import ArticleSection from "../components/ArticleSection.vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
@@ -85,16 +86,15 @@ watch(
 </script>
 
 <template>
-  <AppLayout>
+  <AppLayout title="チャット">
     <template #actions><AccountMenu :running="running" /></template>
-    <h1>チャット</h1>
     <ArticleSection />
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <Card>
       <template #content>
         <form @submit.prevent="sendMessage">
           <Textarea
-            class="block min-h-[4.35rem] max-h-64"
+            class="message"
             fluid
             auto-resize
             v-model="messageInput"
@@ -105,48 +105,56 @@ watch(
             required
             :disabled="disabled"
           />
-          <div class="flex flex-wrap items-center justify-end gap-3">
-            <IconButton
-              :icon="Trash2"
-              v-if="messages.length"
-              label="会話をクリア"
-              :disabled="busy"
-              @click="clearConversation"
-            />
-            <IconButton
-              :icon="Globe"
-              label="Web 検索を使う"
-              :aria-pressed="webSearch"
-              :disabled="busy"
-              @click="webSearch = !webSearch"
-            />
-            <ModelPicker
-              v-model="selectedModel"
-              :models="models"
-              :loading="loadingModels"
-              :disabled="disabled"
-              @refresh="refreshModels"
-            />
-            <span v-if="running" role="status">返答を待っています…</span>
-            <IconButton
-              :icon="ArrowUp"
-              type="submit"
-              primary
-              label="送信"
-              :disabled="disabled || !selectedModel || !messageInput.trim()"
-            />
-          </div>
+          <ActionBar aria-label="メッセージ操作"
+            ><template #end>
+              <IconButton
+                :icon="Trash2"
+                v-if="messages.length"
+                label="会話をクリア"
+                :disabled="busy"
+                @click="clearConversation"
+              />
+              <IconButton
+                :icon="Globe"
+                label="Web 検索を使う"
+                :aria-pressed="webSearch"
+                :disabled="busy"
+                @click="webSearch = !webSearch"
+              />
+              <ModelPicker
+                v-model="selectedModel"
+                :models="models"
+                :loading="loadingModels"
+                :disabled="disabled"
+                @refresh="refreshModels"
+              />
+              <span v-if="running" role="status">返答を待っています…</span>
+              <IconButton
+                :icon="ArrowUp"
+                type="submit"
+                primary
+                label="送信"
+                :disabled="disabled || !selectedModel || !messageInput.trim()"
+              /> </template
+          ></ActionBar>
         </form>
       </template>
     </Card>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
-    <ol
-      class="grid grid-cols-1 gap-4 list-none p-0"
-      aria-label="会話"
-      aria-live="polite"
-      :aria-busy="running"
-    >
+    <ol aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
   </AppLayout>
 </template>
+
+<style scoped>
+.message {
+  display: block;
+  min-height: 4.35rem;
+  max-height: 16rem;
+}
+ol {
+  list-style: none;
+  padding: 0;
+}
+</style>

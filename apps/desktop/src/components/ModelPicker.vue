@@ -22,7 +22,7 @@ const model = defineModel<string>({ required: true });
     checkmark
     selection-message="{0} 件選択中"
     empty-selection-message="未選択"
-    class="max-w-full"
+    class="picker"
   >
     <template #empty>
       <Button
@@ -35,3 +35,9 @@ const model = defineModel<string>({ required: true });
     </template>
   </Select>
 </template>
+
+<style scoped>
+.picker {
+  max-width: 100%;
+}
+</style>
