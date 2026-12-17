@@ -4,7 +4,6 @@ use keyring::{Entry, Error as KeyringError};
 use nostr_sdk::prelude::*;
 use uuid::Uuid;
 
-const RELAY: &str = "ws://127.0.0.1:8080/";
 const KEY_ERROR: &str = "ARTICLE_KEY_FAILED";
 const RELAY_ERROR: &str = "ARTICLE_RELAY_FAILED";
 
@@ -39,10 +38,23 @@ fn sign_article(title: &str, content: &str, entry: &Entry) -> Result<Event, &'st
         .map_err(|_| KEY_ERROR)
 }
 
-async fn send_article(event: &Event) -> Result<String, &'static str> {
+fn parse_relay_url(input: &str) -> Result<RelayUrl, &'static str> {
+    let relay = RelayUrl::parse(input).map_err(|_| RELAY_ERROR)?;
+    let url: &Url = (&relay).into();
+    if !input.starts_with(&format!("{}://", url.scheme()))
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(RELAY_ERROR);
+    }
+    Ok(relay)
+}
+
+async fn send_article(event: &Event, url: &RelayUrl) -> Result<String, &'static str> {
     let client = Client::default();
-    client.add_relay(RELAY).await.map_err(|_| RELAY_ERROR)?;
-    let relay = client.relay(RELAY).await.map_err(|_| RELAY_ERROR)?;
+    client.add_relay(url).await.map_err(|_| RELAY_ERROR)?;
+    let relay = client.relay(url).await.map_err(|_| RELAY_ERROR)?;
     relay
         .try_connect(Duration::from_secs(5))
         .await
@@ -53,19 +65,40 @@ async fn send_article(event: &Event) -> Result<String, &'static str> {
 }
 
 #[tauri::command]
-pub async fn publish_article(title: String, content: String) -> Result<String, &'static str> {
+pub async fn publish_article(
+    title: String,
+    content: String,
+    relay_url: String,
+) -> Result<String, &'static str> {
+    let url = parse_relay_url(&relay_url)?;
     let event = tauri::async_runtime::spawn_blocking(move || {
         let entry = Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)?;
         sign_article(&title, &content, &entry)
     })
     .await
     .map_err(|_| KEY_ERROR)??;
-    send_article(&event).await
+    send_article(&event, &url).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validates_publish_destination() {
+        for input in ["ws://127.0.0.1:8080/", "wss://relay.example.com/articles"] {
+            assert_eq!(parse_relay_url(input).unwrap().as_str(), input);
+        }
+        for input in [
+            "https://relay.example.com/",
+            "ws:example.com",
+            "wss://user:pass@relay.example.com/",
+            "ws://relay.example.com/#fragment",
+            "",
+        ] {
+            assert_eq!(parse_relay_url(input).unwrap_err(), RELAY_ERROR);
+        }
+    }
 
     fn mock_entry() -> Entry {
         Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()))
@@ -118,12 +151,16 @@ mod tests {
     #[ignore = "ローカルリレーにテスト記事を保存する"]
     fn round_trip_article() {
         tauri::async_runtime::block_on(async {
+            let port = std::env::var("TEST_RELAY_PORT")
+                .map(|port| port.parse::<u16>().unwrap())
+                .unwrap_or(8080);
+            let url = parse_relay_url(&format!("ws://127.0.0.1:{port}/")).unwrap();
             let event = sign_article("投稿テスト", "確認用の本文", &mock_entry()).unwrap();
-            assert_eq!(send_article(&event).await.unwrap(), event.id.to_hex());
+            assert_eq!(send_article(&event, &url).await.unwrap(), event.id.to_hex());
             let reader = Client::default();
-            reader.add_relay(RELAY).await.unwrap();
+            reader.add_relay(&url).await.unwrap();
             reader
-                .relay(RELAY)
+                .relay(url)
                 .await
                 .unwrap()
                 .try_connect(Duration::from_secs(5))

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import ArticleForm from "../components/ArticleForm.vue";
-import ArticleList from "../components/ArticleList.vue";
+import ArticleSection from "../components/ArticleSection.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
@@ -80,8 +79,7 @@ watch(
 <template>
   <main>
     <h1>bikkuri.blog</h1>
-    <ArticleForm />
-    <ArticleList />
+    <ArticleSection />
     <BikkuriBangButton />
 
     <section>

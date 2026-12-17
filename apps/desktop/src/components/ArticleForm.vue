@@ -3,23 +3,30 @@ import { invoke } from "@tauri-apps/api/core";
 import { computed, ref } from "vue";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 
+const props = defineProps<{ relayUrl: string | null }>();
+const pending = defineModel<boolean>("pending", { required: true });
 const title = ref("");
 const content = ref("");
-const pending = ref(false);
+const publishedTo = ref("");
 const eventId = ref("");
 const error = ref("");
-const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
+const canPublish = computed(
+  () => !!props.relayUrl && !pending.value && !!title.value.trim() && !!content.value.trim(),
+);
 
 async function publish() {
-  if (!canPublish.value) return;
+  const relayUrl = props.relayUrl;
+  if (!canPublish.value || !relayUrl) return;
   pending.value = true;
   eventId.value = "";
   error.value = "";
   try {
     eventId.value = await invoke<string>("publish_article", {
+      relayUrl,
       title: title.value,
       content: content.value,
     });
+    publishedTo.value = relayUrl;
     title.value = "";
     content.value = "";
   } catch (cause) {
@@ -37,10 +44,13 @@ async function publish() {
     <input id="article-title" v-model="title" required :disabled="pending" />
     <label for="article-content">本文（Markdown）</label>
     <textarea id="article-content" v-model="content" rows="5" required :disabled="pending" />
+    <small v-if="relayUrl">投稿先は {{ relayUrl }} です。</small>
     <button type="submit" :disabled="!canPublish">
-      {{ pending ? "投稿中…" : "ローカルリレーに投稿" }}
+      {{ pending ? "投稿中…" : "記事を投稿" }}
     </button>
-    <output v-if="eventId">投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output>
+    <output v-if="eventId"
+      >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
+    >
     <p v-if="error" role="alert">{{ error }}</p>
   </form>
 </template>
@@ -66,6 +76,7 @@ button {
   justify-self: start;
   padding: 0.4rem 0.8rem;
 }
+small,
 output {
   overflow-wrap: anywhere;
 }

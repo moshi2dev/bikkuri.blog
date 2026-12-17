@@ -21,7 +21,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.ARTICLE_KEY_FAILED]:
     "署名鍵を利用できません。OS の資格情報ストアを確認してください。",
   [ERROR_CODES.ARTICLE_RELAY_FAILED]:
-    "投稿を確認できませんでした。ローカルリレーの起動状態を確認してください。",
+    "投稿を確認できませんでした。リレー URL と接続状態を確認してください。",
   [ERROR_CODES.INVALID_ARTICLE]: "タイトルと本文を入力してください。",
   [ERROR_CODES.REQUEST_FAILED]: "ChatGPT のリクエストに失敗しました。",
   [ERROR_CODES.MODEL_LIST_FAILED]: "ChatGPT のモデルを取得できませんでした。",

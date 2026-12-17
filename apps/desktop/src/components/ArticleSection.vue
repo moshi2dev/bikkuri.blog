@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from "vue";
+import { normalizeURL } from "nostr-tools/utils";
+import ArticleForm from "./ArticleForm.vue";
+import { computed, onMounted, ref, shallowRef } from "vue";
 import { listArticles } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
 
 const relayUrlInput = ref(relayUrl.value);
+const changed = computed(() => relayUrlInput.value.trim() !== relayUrl.value);
+const publishing = ref(false);
 const articles = shallowRef<Awaited<ReturnType<typeof listArticles>>>([]);
 const loading = ref(false);
 const failed = ref(false);
@@ -13,14 +17,16 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
 });
 
 async function refresh() {
-  if (loading.value) return;
+  if (loading.value || publishing.value) return;
   const url = relayUrlInput.value.trim();
-  if (url !== relayUrl.value) articles.value = [];
+  if (changed.value) articles.value = [];
   loading.value = true;
   failed.value = false;
   try {
     articles.value = await listArticles(url);
-    relayUrl.value = url;
+    // 一覧取得時に nostr-tools が正規化した接続先に投稿する。
+    relayUrl.value = normalizeURL(url);
+    relayUrlInput.value = relayUrl.value;
   } catch {
     failed.value = true;
   } finally {
@@ -32,19 +38,26 @@ onMounted(refresh);
 </script>
 
 <template>
-  <section aria-labelledby="article-list-title">
-    <h2 id="article-list-title">記事一覧</h2>
+  <section aria-label="記事">
     <form @submit.prevent="refresh">
       <label for="relay-url">リレー URL</label>
-      <input id="relay-url" v-model="relayUrlInput" type="url" required :disabled="loading" />
-      <button type="submit" :disabled="loading">更新</button>
+      <input
+        id="relay-url"
+        v-model="relayUrlInput"
+        type="url"
+        required
+        :disabled="loading || publishing"
+      />
+      <button type="submit" :disabled="loading || publishing">更新</button>
     </form>
-    <small v-if="relayUrlInput.trim() !== relayUrl">選択中のリレーは {{ relayUrl }} です。</small>
+    <small v-if="changed">「更新」で記事一覧を取得すると、投稿先も切り替わります。</small>
     <p v-if="loading" role="status">記事を取得中…</p>
     <p v-else-if="failed" role="alert">
       記事を取得できませんでした。リレー URL（ws:// または wss://）と接続状態を確認してください。
     </p>
-    <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
+    <ArticleForm v-model:pending="publishing" :relay-url="changed || loading ? null : relayUrl" />
+    <h2 id="article-list-title">記事一覧</h2>
+    <p v-if="!loading && !failed && !articles.length" role="status">記事はまだありません。</p>
     <ol v-if="articles.length">
       <li v-for="article in articles" :key="article.id">
         <strong>{{ article.title }}</strong>
