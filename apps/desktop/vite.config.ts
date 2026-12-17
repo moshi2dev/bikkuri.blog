@@ -16,6 +16,7 @@ export default defineConfig(
   {
     run: {
       tasks: {
+        dev: { command: "tauri dev", cache: false },
         "anvil:up": compose("up -d"),
         "anvil:down": compose("down"),
       },
