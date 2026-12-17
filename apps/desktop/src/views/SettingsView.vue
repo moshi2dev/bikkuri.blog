@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, LogOut } from "@lucide/vue";
+import ActionBar from "../components/ActionBar.vue";
+import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import ConfirmDialog from "primevue/confirmdialog";
@@ -9,7 +10,7 @@ import AppLayout from "../components/AppLayout.vue";
 import { session, sessionError } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
-import IconButton from "../components/IconButton.vue";
+import SignOutButton from "../components/SignOutButton.vue";
 
 const id = useId();
 const confirm = useConfirm();
@@ -37,12 +38,11 @@ function confirmSignOut() {
       <Card>
         <template #title>アカウント</template>
         <template #content>
-          <div class="controls">
+          <ActionBar>
             <img width="18" height="18" src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
             {{ session.email ?? "ChatGPT" }}
-            <IconButton
-              :icon="LogOut"
-              label="ChatGPTからサインアウト"
+            <SignOutButton
+              provider="ChatGPT"
               aria-haspopup="dialog"
               :disabled="signingIn || signingOut"
               @click="confirmSignOut"
@@ -53,7 +53,7 @@ function confirmSignOut() {
               @click="signIn"
               >再接続</Button
             >
-          </div>
+          </ActionBar>
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
           <p v-if="sessionError" role="alert">{{ sessionError }}</p>
         </template>
@@ -76,5 +76,9 @@ function confirmSignOut() {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+.sign-out {
+  margin-inline-start: auto;
 }
 </style>
