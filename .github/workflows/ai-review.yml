@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -19,8 +20,6 @@ jobs:
       github.event.pull_request.user.type != 'Bot'
     runs-on: macos-latest
     timeout-minutes: 10
-    outputs:
-      body: ${{ steps.codex.outputs.body }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,53 +27,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install Codex CLI
-        working-directory: ${{ runner.temp }}
-        run: npm install --global --ignore-scripts @openai/codex@0.178.0
+      - run: npm install --global --ignore-scripts @openai/codex@0.178.0
 
       - name: Review with Sakura AI Engine
-        id: codex
         env:
-          CODEX_HOME: ${{ runner.temp }}/codex
+          CODEX_HOME: ${{ github.workspace }}/.github/ai-review
           SAKURA_TOKEN: ${{ secrets.SAKURA_TOKEN }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          # 接続先と権限はレビュー対象の PR から読み込まない。
-          config=origin/main:.github/ai-review/config.toml
-          if [[ -z "$SAKURA_TOKEN" ]] || ! git cat-file -e "$config"; then
-            echo "SAKURA_TOKEN または main の設定がないためレビューをスキップしました。" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+        run: codex exec review --ephemeral --base "$BASE_SHA" -o "$RUNNER_TEMP/review.md"
 
-          mkdir "$CODEX_HOME"
-          git show "$config" > "$CODEX_HOME/config.toml"
-          review="$RUNNER_TEMP/review.md"
-          # ツールの出力やレビュー本文を Actions のコマンドとして解釈させない。
-          codex exec review --ephemeral --base "$BASE_SHA" --output-last-message "$review" \
-            > "$RUNNER_TEMP/codex.log" 2>&1
-          test -s "$review"
-          cat "$review" >> "$GITHUB_STEP_SUMMARY"
-          jq -Rrs '"body=" + tojson' "$review" >> "$GITHUB_OUTPUT"
-
-  # リポジトリ変数 SAKURA_REVIEW_POST が true のときだけ PR に投稿する。
-  publish:
-    needs: review
-    if: vars.SAKURA_REVIEW_POST == 'true' && needs.review.outputs.body != ''
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
       - name: Post review
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REVIEW: ${{ fromJSON(needs.review.outputs.body) }}
-        run: |
-          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
-          current=$(gh api "$pr" --jq 'select(.state == "open" and .draft == false) | .head.sha')
-          if [[ "$current" != "$HEAD_SHA" ]]; then
-            exit 0
-          fi
-          gh api "$pr/reviews" --method POST \
-            -f event=COMMENT -f commit_id="$HEAD_SHA" -f body="$REVIEW"
+        run: gh pr review "$PR_NUMBER" --comment --body-file "$RUNNER_TEMP/review.md"
