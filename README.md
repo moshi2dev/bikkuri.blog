@@ -71,6 +71,20 @@ macOS アプリをビルドして `/Applications` に配置します。
 vp run desktop#install:macos
 ```
 
+### タスクのキャッシュ
+
+`vp run desktop#build` と `vp run utils#build` は、入力が同じときにキャッシュから生成物を復元します。
+デスクトップ版では `apps/desktop/dist`、リリース用の実行ファイル、`apps/desktop/src-tauri/target/release/bundle` を復元します。
+`utils` では `packages/utils/dist` を復元します。
+開発サーバーや監視の起動、Anvil の起動・停止、macOS へのインストールは毎回実行します。
+
+キャッシュの判定だけを確認するには `--dry-run`、今回だけ再ビルドするには `--no-cache` をタスク名の前に指定します。
+
+```bash
+vp run --dry-run -v desktop#build
+vp run --no-cache desktop#build
+```
+
 ### チェックとテスト
 
 コードの確認とテストには `vp check` と `vp test` を使います。
