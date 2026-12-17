@@ -73,3 +73,64 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 接続できない場合は `docker compose -f apps/desktop/compose.yaml logs anvil` で「Anvil と模擬 JPYC の準備ができました。」と表示されているか確認する。
 以前から使っている作業ディレクトリで `anvil.sh: 2: set: Illegal option` が出る場合は、`apps/desktop/scripts/anvil.sh` の改行コードをエディターで LF に変更して保存し、手順 1 を再実行する。
 通常の `vp run dev` と本番ビルドでは Polygon と WalletConnect を使う。
+
+# Nostr の記事投稿を確認する
+
+各端末はリポジトリのルートから開始する。
+Go 1.27.5、Rust（stable）、Node.js 24 以降、Vite+（`vp`）が使えれば `mise` は不要。
+リレーと自動テストだけなら Go と Rust、Tauri のビルド環境を用意し、手順 1 から「自動テスト」に進む。
+
+## アプリから投稿する
+
+開発用の Tauri アプリと同梱リレーを使う。
+投稿にウォレットは不要。
+初回投稿時に OS の資格情報ストア（サービス `bikkuri.blog`、アカウント `nostr`）に秘密鍵を作成する。
+鍵を削除すると次の投稿から著者が変わる。
+
+1. 端末 A で `cd apps/relay && go run .` を実行し、待ち受け開始のログを確認する。
+   同梱リレーがすでに `127.0.0.1:8080` で起動中なら、そのまま使う。
+2. 端末 B で `vp install` を実行してから `vp run dev` を実行する。
+   ChatGPT にサインインしてホーム画面を開く。
+   「記事を書く」でタイトルを「投稿テスト」、本文を「確認用の本文」にする。
+   空白だけの欄があると投稿できないことも確認する。
+3. 「ローカルリレーに投稿」を押す。
+   入力欄が空になり、イベント ID が表示されることを確認する。
+4. 端末 C で下の「投稿した記事を取得する」のコマンドを実行する。
+   表示された `id` が手順 3 のイベント ID と一致し、`kind` が 30023、`tags` の `title` と `content` が入力どおりであることを確認する。
+5. アプリを終了し、手順 2〜4 を繰り返す。
+   2 件の `pubkey` が同じで、`d` タグとイベント ID がそれぞれ異なることを確認する。
+6. 端末 A で Ctrl+C を押し、リレーの停止後に投稿する。
+   エラーが表示され、タイトルと本文が残ることを確認する。
+   同じ端末で `go run .` を実行し、再投稿できることを確認する。
+
+## 投稿した記事を取得する
+
+最新の長文記事を最大 10 件表示する。
+
+```bash
+vp run desktop#nostr:articles
+```
+
+投稿した 1 件だけを照合するには、`EVENT_ID` を投稿時に表示された 64 桁のイベント ID に置き換える。
+
+```bash
+vp run desktop#nostr:articles -- EVENT_ID
+```
+
+## 自動テスト
+
+端末 A のリレーを起動したまま、別の端末で次のコマンドを実行する。
+アプリを起動せずに Rust の `nostr-sdk` で「投稿テスト」を投稿し、別接続から同じ記事を取得する。
+`round_trip_article ... ok` と `1 passed` が表示されれば成功。
+記事はリレーに残るので、上の `vp run desktop#nostr:articles` でも確認できる。
+
+```bash
+cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml round_trip_article -- --ignored
+```
+
+リレーを起動した状態で次のコマンドを実行すると、テスト記事の投稿・再取得と、OS に一時保存したテスト鍵の再読み込みを検証できる。
+テスト鍵は検証後に削除され、記事はリレーに残る。
+
+```bash
+cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml article::tests -- --include-ignored
+```

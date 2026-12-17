@@ -1,0 +1,140 @@
+use std::{sync::Mutex, time::Duration};
+
+use keyring::{Entry, Error as KeyringError};
+use nostr_sdk::prelude::*;
+use uuid::Uuid;
+
+const RELAY: &str = "ws://127.0.0.1:8080/";
+const KEY_ERROR: &str = "ARTICLE_KEY_FAILED";
+const RELAY_ERROR: &str = "ARTICLE_RELAY_FAILED";
+
+fn load_or_create_keys(entry: &Entry) -> Result<Keys, &'static str> {
+    match entry.get_secret() {
+        Ok(bytes) => SecretKey::from_slice(&bytes)
+            .map(Keys::new)
+            .map_err(|_| KEY_ERROR),
+        Err(KeyringError::NoEntry) => {
+            let keys = Keys::generate();
+            entry
+                .set_secret(keys.secret_key().as_secret_bytes())
+                .map_err(|_| KEY_ERROR)?;
+            Ok(keys)
+        }
+        Err(_) => Err(KEY_ERROR),
+    }
+}
+
+fn sign_article(title: &str, content: &str, entry: &Entry) -> Result<Event, &'static str> {
+    if title.trim().is_empty() || content.trim().is_empty() {
+        return Err("INVALID_ARTICLE");
+    }
+    // 初回の同時投稿で異なる鍵を保存しないよう、読み出しと作成を直列化する。
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _guard = LOCK.lock().map_err(|_| KEY_ERROR)?;
+    let keys = load_or_create_keys(entry)?;
+    EventBuilder::long_form_text_note(content)
+        .tag(Tag::identifier(Uuid::new_v4().to_string()))
+        .tag(Tag::title(title.trim()))
+        .sign_with_keys(&keys)
+        .map_err(|_| KEY_ERROR)
+}
+
+async fn send_article(event: &Event) -> Result<String, &'static str> {
+    let client = Client::default();
+    client.add_relay(RELAY).await.map_err(|_| RELAY_ERROR)?;
+    let relay = client.relay(RELAY).await.map_err(|_| RELAY_ERROR)?;
+    relay
+        .try_connect(Duration::from_secs(5))
+        .await
+        .map_err(|_| RELAY_ERROR)?;
+    let result = relay.send_event(event).await;
+    relay.disconnect();
+    result.map(|id| id.to_hex()).map_err(|_| RELAY_ERROR)
+}
+
+#[tauri::command]
+pub async fn publish_article(title: String, content: String) -> Result<String, &'static str> {
+    let event = tauri::async_runtime::spawn_blocking(move || {
+        let entry = Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)?;
+        sign_article(&title, &content, &entry)
+    })
+    .await
+    .map_err(|_| KEY_ERROR)??;
+    send_article(&event).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mock_entry() -> Entry {
+        Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()))
+    }
+
+    #[test]
+    fn signs_distinct_articles_with_the_saved_key() {
+        let entry = mock_entry();
+        let sign = || sign_article(" 題名 ", "    code\n", &entry).unwrap();
+        let first = sign();
+        let second = sign();
+        first.verify().unwrap();
+        assert_eq!(first.kind, Kind::LongFormTextNote);
+        assert_eq!(first.content, "    code\n");
+        assert_eq!(
+            first.tags.find(TagKind::Title).unwrap().content(),
+            Some("題名")
+        );
+        assert_eq!(first.pubkey, second.pubkey);
+        assert_ne!(
+            first.tags.identifier().unwrap(),
+            second.tags.identifier().unwrap()
+        );
+    }
+
+    #[test]
+    fn rejects_blank_fields_and_preserves_invalid_keys() {
+        let entry = mock_entry();
+        assert!(sign_article(" ", "本文", &entry).is_err());
+        assert!(sign_article("題名", "\n", &entry).is_err());
+        assert!(matches!(entry.get_secret(), Err(KeyringError::NoEntry)));
+        entry.set_secret(&[0; 32]).unwrap();
+        assert_eq!(sign_article("題名", "本文", &entry).unwrap_err(), KEY_ERROR);
+        assert_eq!(entry.get_secret().unwrap(), [0; 32]);
+    }
+
+    #[test]
+    #[ignore = "OS の資格情報ストアにテスト用の鍵を一時保存する"]
+    fn reload_author_from_keyring() {
+        let account = format!("nostr-test-{}", Uuid::new_v4());
+        let open = || Entry::new("bikkuri.blog.test", &account).unwrap();
+        let entry = open();
+        let first = load_or_create_keys(&entry).unwrap();
+        let second = load_or_create_keys(&open());
+        entry.delete_credential().unwrap();
+        assert_eq!(first.public_key(), second.unwrap().public_key());
+    }
+
+    #[test]
+    #[ignore = "ローカルリレーにテスト記事を保存する"]
+    fn round_trip_article() {
+        tauri::async_runtime::block_on(async {
+            let event = sign_article("投稿テスト", "確認用の本文", &mock_entry()).unwrap();
+            assert_eq!(send_article(&event).await.unwrap(), event.id.to_hex());
+            let reader = Client::default();
+            reader.add_relay(RELAY).await.unwrap();
+            reader
+                .relay(RELAY)
+                .await
+                .unwrap()
+                .try_connect(Duration::from_secs(5))
+                .await
+                .unwrap();
+            let saved = reader
+                .fetch_events(Filter::new().id(event.id), Duration::from_secs(5))
+                .await
+                .unwrap();
+            assert_eq!(saved.iter().next(), Some(&event));
+            reader.shutdown().await;
+        });
+    }
+}

@@ -1,4 +1,8 @@
 export const ERROR_CODES = {
+  ARTICLE_FAILED: "ARTICLE_FAILED",
+  ARTICLE_KEY_FAILED: "ARTICLE_KEY_FAILED",
+  ARTICLE_RELAY_FAILED: "ARTICLE_RELAY_FAILED",
+  INVALID_ARTICLE: "INVALID_ARTICLE",
   REQUEST_FAILED: "REQUEST_FAILED",
   MODEL_LIST_FAILED: "MODEL_LIST_FAILED",
   RESPONSE_FAILED: "RESPONSE_FAILED",
@@ -13,6 +17,12 @@ export const ERROR_CODES = {
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
+  [ERROR_CODES.ARTICLE_FAILED]: "記事を投稿できませんでした。",
+  [ERROR_CODES.ARTICLE_KEY_FAILED]:
+    "署名鍵を利用できません。OS の資格情報ストアを確認してください。",
+  [ERROR_CODES.ARTICLE_RELAY_FAILED]:
+    "投稿を確認できませんでした。ローカルリレーの起動状態を確認してください。",
+  [ERROR_CODES.INVALID_ARTICLE]: "タイトルと本文を入力してください。",
   [ERROR_CODES.REQUEST_FAILED]: "ChatGPT のリクエストに失敗しました。",
   [ERROR_CODES.MODEL_LIST_FAILED]: "ChatGPT のモデルを取得できませんでした。",
   [ERROR_CODES.RESPONSE_FAILED]: "ChatGPT が応答を完了できませんでした。",
