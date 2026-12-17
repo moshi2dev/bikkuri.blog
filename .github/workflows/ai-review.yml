@@ -34,7 +34,10 @@ jobs:
           CODEX_HOME: ${{ github.workspace }}/.github/ai-review
           SAKURA_TOKEN: ${{ secrets.SAKURA_TOKEN }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: codex exec review --ephemeral --base "$BASE_SHA" -o "$RUNNER_TEMP/review.md"
+        shell: bash
+        run: |
+          git diff "$BASE_SHA"...HEAD |
+            codex exec --ephemeral -o "$RUNNER_TEMP/review.md" "次の PR の差分を日本語でレビューしてください。"
 
       - name: Post review
         env:
