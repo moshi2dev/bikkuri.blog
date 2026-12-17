@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from "vue";
 import { listArticles } from "../lib/articles";
+import { relayUrl } from "../lib/relaySettings";
 
-const relayUrl = ref("ws://127.0.0.1:8080/");
-let lastRelayUrl = "";
+const relayUrlInput = ref(relayUrl.value);
 const articles = shallowRef<Awaited<ReturnType<typeof listArticles>>>([]);
 const loading = ref(false);
 const failed = ref(false);
@@ -14,13 +14,13 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
 
 async function refresh() {
   if (loading.value) return;
-  const url = relayUrl.value.trim();
-  if (url !== lastRelayUrl) articles.value = [];
-  lastRelayUrl = url;
+  const url = relayUrlInput.value.trim();
+  if (url !== relayUrl.value) articles.value = [];
   loading.value = true;
   failed.value = false;
   try {
     articles.value = await listArticles(url);
+    relayUrl.value = url;
   } catch {
     failed.value = true;
   } finally {
@@ -36,9 +36,10 @@ onMounted(refresh);
     <h2 id="article-list-title">記事一覧</h2>
     <form @submit.prevent="refresh">
       <label for="relay-url">リレー URL</label>
-      <input id="relay-url" v-model="relayUrl" type="url" required :disabled="loading" />
+      <input id="relay-url" v-model="relayUrlInput" type="url" required :disabled="loading" />
       <button type="submit" :disabled="loading">更新</button>
     </form>
+    <small v-if="relayUrlInput.trim() !== relayUrl">選択中のリレーは {{ relayUrl }} です。</small>
     <p v-if="loading" role="status">記事を取得中…</p>
     <p v-else-if="failed" role="alert">
       記事を取得できませんでした。リレー URL（ws:// または wss://）と接続状態を確認してください。
@@ -92,6 +93,7 @@ li {
 }
 small {
   display: block;
+  overflow-wrap: anywhere;
   margin-top: 0.25rem;
   color: #555;
 }
