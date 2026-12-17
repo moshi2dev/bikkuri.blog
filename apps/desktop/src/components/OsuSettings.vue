@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { LogOut } from "@lucide/vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
 import { onMounted, ref } from "vue";
 import logo from "../assets/providers/osu/logo.png";
 import { osu } from "../lib/osu";
-import IconButton from "./IconButton.vue";
+import SignOutButton from "./SignOutButton.vue";
 import ProviderButton from "./ProviderButton.vue";
 
 const session = ref<Awaited<ReturnType<typeof osu.getSession>>>({
@@ -69,7 +68,7 @@ function signOut() {
     <a :href="`https://osu.ppy.sh/users/${session.profile.id}`" target="_blank" rel="noreferrer">{{
       session.profile.username
     }}</a>
-    <IconButton :icon="LogOut" label="osu!からサインアウト" :disabled="pending" @click="signOut" />
+    <SignOutButton provider="osu!" :disabled="pending" @click="signOut" />
   </div>
   <template v-else>
     <ProviderButton
