@@ -39,7 +39,7 @@ onMounted(refresh);
 
 <template>
   <section aria-label="記事">
-    <form @submit.prevent="refresh">
+    <form class="relay-form" @submit.prevent="refresh">
       <label for="relay-url">リレー URL</label>
       <input
         id="relay-url"
@@ -80,7 +80,7 @@ section {
   max-width: 40rem;
   margin-block: 1.5rem;
 }
-form {
+.relay-form {
   display: flex;
   align-items: center;
   gap: 0.5rem;
