@@ -165,6 +165,7 @@ fn accept_callback(server: Server, port: u16, app: AppHandle, state: OAuthState)
             Ok(Some(request)) => {
                 let status = process_callback(&request, port, &app, &state);
                 let _ = app.emit("chatgpt:sign-in", status);
+                crate::show_main_window(&app);
                 if let Ok(response) = callback_response(status) {
                     let _ = request.respond(response);
                 }
@@ -184,9 +185,7 @@ fn callback_response(status: &'static str) -> Result<Response<std::io::Cursor<Ve
         "expired_sign_in" => "認証期限が切れました。アプリから再試行してください。",
         _ => "認証に失敗しました。アプリから再試行してください。",
     };
-    let html = include_str!("callback.html")
-        .replace("{{message}}", message)
-        .replace("{{status}}", status);
+    let html = include_str!("callback.html").replace("{{message}}", message);
     Ok(Response::from_string(html)
         .with_header(Header::from_bytes("Content-Type", "text/html; charset=utf-8")?)
         .with_header(Header::from_bytes("Cache-Control", "no-store")?)
@@ -428,7 +427,7 @@ mod tests {
             assert_eq!(response.status_code().0, 200);
             let html = String::from_utf8(response.into_reader().into_inner()).unwrap();
             assert!(html.contains(message));
-            assert!(html.contains(&format!("bikkuri://auth/callback?chatgpt={status}")));
+            assert!(html.contains("bikkuri://open/"));
         }
     }
 
