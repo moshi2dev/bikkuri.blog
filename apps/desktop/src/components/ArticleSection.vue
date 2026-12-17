@@ -1,36 +1,50 @@
 <script setup lang="ts">
-import { normalizeURL } from "nostr-tools/utils";
 import ArticleForm from "./ArticleForm.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { listArticles } from "../lib/articles";
+import { connectRelay } from "../lib/nostr";
 import { relayUrl } from "../lib/relaySettings";
 
 const relayUrlInput = ref(relayUrl.value);
 const changed = computed(() => relayUrlInput.value.trim() !== relayUrl.value);
 const publishing = ref(false);
 const articles = shallowRef<Awaited<ReturnType<typeof listArticles>>>([]);
-const loading = ref(false);
-const failed = ref(false);
+const connecting = ref(false);
+const connectionFailed = ref(false);
+const listState = ref<"idle" | "loading" | "ready" | "failed">("idle");
+const busy = computed(() => connecting.value || listState.value === "loading");
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {
   dateStyle: "short",
   timeStyle: "short",
 });
 
-async function refresh() {
-  if (loading.value || publishing.value) return;
-  const url = relayUrlInput.value.trim();
-  if (changed.value) articles.value = [];
-  loading.value = true;
-  failed.value = false;
+async function updateRelay() {
+  if (busy.value || publishing.value) return;
+  connecting.value = true;
+  connectionFailed.value = false;
   try {
-    articles.value = await listArticles(url);
-    // 一覧取得時に nostr-tools が正規化した接続先に投稿する。
-    relayUrl.value = normalizeURL(url);
-    relayUrlInput.value = relayUrl.value;
+    const relay = await connectRelay(relayUrlInput.value.trim());
+    if (relay.url !== relayUrl.value) {
+      articles.value = [];
+      listState.value = "idle";
+    }
+    relayUrl.value = relay.url;
+    relayUrlInput.value = relay.url;
   } catch {
-    failed.value = true;
+    connectionFailed.value = true;
   } finally {
-    loading.value = false;
+    connecting.value = false;
+  }
+}
+
+async function refresh() {
+  if (busy.value) return;
+  listState.value = "loading";
+  try {
+    articles.value = await listArticles(relayUrl.value);
+    listState.value = "ready";
+  } catch {
+    listState.value = "failed";
   }
 }
 
@@ -39,25 +53,36 @@ onMounted(refresh);
 
 <template>
   <section aria-label="記事">
-    <form class="relay-form" @submit.prevent="refresh">
+    <form class="relay-form" @submit.prevent="updateRelay">
       <label for="relay-url">リレー URL</label>
       <input
         id="relay-url"
         v-model="relayUrlInput"
         type="url"
         required
-        :disabled="loading || publishing"
+        :disabled="connecting || publishing"
+        @input="connectionFailed = false"
       />
-      <button type="submit" :disabled="loading || publishing">更新</button>
+      <button type="submit" :disabled="busy || publishing">
+        {{ connecting ? "接続中…" : "接続先を更新" }}
+      </button>
     </form>
-    <small v-if="changed">「更新」で記事一覧を取得すると、投稿先も切り替わります。</small>
-    <p v-if="loading" role="status">記事を取得中…</p>
-    <p v-else-if="failed" role="alert">
-      記事を取得できませんでした。リレー URL（ws:// または wss://）と接続状態を確認してください。
+    <p v-if="connectionFailed" role="alert">
+      接続できませんでした。リレー URL（ws:// または wss://）と接続状態を確認してください。
     </p>
-    <ArticleForm v-model:pending="publishing" :relay-url="changed || loading ? null : relayUrl" />
-    <h2 id="article-list-title">記事一覧</h2>
-    <p v-if="!loading && !failed && !articles.length" role="status">記事はまだありません。</p>
+    <small v-if="changed">現在の接続先は {{ relayUrl }} です。</small>
+    <ArticleForm
+      v-model:pending="publishing"
+      :relay-url="changed || connecting ? null : relayUrl"
+    />
+    <div class="list-heading">
+      <h2 id="article-list-title">記事一覧</h2>
+      <button type="button" :disabled="busy" @click="refresh">一覧を更新</button>
+    </div>
+    <p v-if="listState === 'idle'" role="status">「一覧を更新」で記事を取得できます。</p>
+    <p v-else-if="listState === 'loading'" role="status">記事を取得中…</p>
+    <p v-else-if="listState === 'failed'" role="alert">記事を取得できませんでした。</p>
+    <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
     <ol v-if="articles.length">
       <li v-for="article in articles" :key="article.id">
         <strong>{{ article.title }}</strong>
@@ -80,7 +105,8 @@ section {
   max-width: 40rem;
   margin-block: 1.5rem;
 }
-.relay-form {
+.relay-form,
+.list-heading {
   display: flex;
   align-items: center;
   gap: 0.5rem;
