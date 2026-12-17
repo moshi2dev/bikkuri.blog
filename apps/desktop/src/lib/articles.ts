@@ -37,6 +37,7 @@ export async function listArticles() {
     .map((event) => ({
       id: event.id,
       pubkey: event.pubkey,
+      d: event.tags.find(([name]) => name === "d")?.[1],
       title: event.tags.find(([name]) => name === "title")?.[1]?.trim() || "無題",
       updatedAt: new Date(event.created_at * 1000),
       content: event.content,

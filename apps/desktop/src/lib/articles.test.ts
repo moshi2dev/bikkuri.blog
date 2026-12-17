@@ -60,6 +60,7 @@ test("長文記事を更新日時の降順で最大 10 件取得し、本文を�
   expect(articles[0]).toMatchObject({
     title: "新着",
     pubkey: posts[11].pubkey,
+    d: "11",
     updatedAt: new Date(11000),
     content: "本文11",
   });
