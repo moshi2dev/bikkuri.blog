@@ -9,8 +9,8 @@ const reply = computed(() => renderReply(props.message.content, props.message.ci
 </script>
 
 <template>
-  <li v-if="message.role === 'user'" class="question" aria-label="あなた">
-    <Chip :label="message.content" />
+  <li v-if="message.role === 'user'" class="my-6 text-end" aria-label="あなた">
+    <Chip class="max-w-[85%] whitespace-pre-wrap text-start" :label="message.content" />
   </li>
-  <li v-else class="prose" aria-label="ChatGPT" v-html="reply" />
+  <li v-else class="overflow-auto [&_pre]:overflow-auto" aria-label="ChatGPT" v-html="reply" />
 </template>

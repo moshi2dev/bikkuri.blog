@@ -1,7 +1,6 @@
 import { definePreset } from "@primeuix/themes";
 import Aura from "@primeuix/themes/aura";
 
-// カードと操作部品の枠が二重に見えないようにする。
 const borderless = {
   borderColor: "transparent",
   hoverBorderColor: "transparent",
@@ -13,7 +12,6 @@ export const preset = definePreset(Aura, {
   semantic: {
     colorScheme: {
       light: {
-        // 背景から本文まで、従来の紫がかったグレーで統一する。
         surface: {
           50: "#f7f6f8",
           100: "#f3eff4",
@@ -30,7 +28,6 @@ export const preset = definePreset(Aura, {
           hoverColor: "{surface.700}",
           activeColor: "{surface.800}",
         },
-        // 選択中の項目と検索のオン状態だけにアクセント色を使う。
         highlight: {
           background: "{surface.200}",
           color: "#8b2c59",
@@ -52,6 +49,7 @@ export const preset = definePreset(Aura, {
     textarea: { root: { ...borderless, background: "transparent" } },
     select: {
       root: { ...borderless, background: "{surface.100}", borderRadius: "999px" },
+      option: { borderRadius: "1rem" },
       dropdown: { color: "{text.color}" },
     },
     button: { root: { iconOnlyWidth: "2.75rem" } },

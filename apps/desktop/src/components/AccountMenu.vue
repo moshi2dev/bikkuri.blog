@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, LogOut, UserRound } from "@lucide/vue";
 import Button from "primevue/button";
-import Card from "primevue/card";
+import Popover from "primevue/popover";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useId, useTemplateRef } from "vue";
@@ -12,11 +12,11 @@ import IconButton from "./IconButton.vue";
 
 defineProps<{ running: boolean }>();
 const id = useId();
-const menu = useTemplateRef<HTMLElement>("menu");
+const menu = useTemplateRef<InstanceType<typeof Popover>>("menu");
 const confirm = useConfirm();
 
 function confirmSignOut() {
-  menu.value?.hidePopover();
+  menu.value?.hide();
   confirm.require({
     header: "ChatGPTからサインアウトしますか？",
     message: "びっくりブログでのChatGPTの接続を解除します。",
@@ -29,32 +29,33 @@ function confirmSignOut() {
 </script>
 
 <template>
-  <Button severity="secondary" rounded :popovertarget="id">
+  <Button severity="secondary" rounded @click="menu?.toggle($event)">
     <UserRound /> アカウント <ChevronDown />
   </Button>
-  <div ref="menu" :id="id" popover="auto" role="group" aria-label="アカウント">
-    <Card>
-      <template #content>
-        <div class="controls">
-          <img src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
-          {{ session.email ?? "ChatGPT" }}
-          <IconButton
-            :icon="LogOut"
-            label="ChatGPTからサインアウト"
-            aria-haspopup="dialog"
-            :disabled="running || signingIn || signingOut"
-            @click="confirmSignOut"
-          />
-          <Button v-if="!session.canRunPrompts" :disabled="signingIn || signingOut" @click="signIn"
-            >再接続</Button
-          >
-        </div>
-        <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-        <BikkuriBangButton />
-      </template>
-    </Card>
-  </div>
-  <ConfirmDialog :closable="false" dismissable-mask :aria-describedby="id + '-description'">
+  <Popover ref="menu" class="max-w-full" aria-label="アカウント">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <img src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
+      {{ session.email ?? "ChatGPT" }}
+      <IconButton
+        :icon="LogOut"
+        label="ChatGPTからサインアウト"
+        aria-haspopup="dialog"
+        :disabled="running || signingIn || signingOut"
+        @click="confirmSignOut"
+      />
+      <Button v-if="!session.canRunPrompts" :disabled="signingIn || signingOut" @click="signIn"
+        >再接続</Button
+      >
+    </div>
+    <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+    <BikkuriBangButton />
+  </Popover>
+  <ConfirmDialog
+    class="max-w-full"
+    :closable="false"
+    dismissable-mask
+    :aria-describedby="id + '-description'"
+  >
     <template #message="{ message }"
       ><span :id="id + '-description'">{{ message.message }}</span></template
     >

@@ -94,6 +94,7 @@ watch(
       <template #content>
         <form @submit.prevent="sendMessage">
           <Textarea
+            class="block min-h-[4.35rem] max-h-64"
             fluid
             auto-resize
             v-model="messageInput"
@@ -104,7 +105,7 @@ watch(
             required
             :disabled="disabled"
           />
-          <div class="actions">
+          <div class="flex flex-wrap items-center justify-end gap-3">
             <IconButton
               :icon="Trash2"
               v-if="messages.length"
@@ -139,7 +140,12 @@ watch(
       </template>
     </Card>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
-    <ol class="stack" aria-label="会話" aria-live="polite" :aria-busy="running">
+    <ol
+      class="grid grid-cols-1 gap-4 list-none p-0"
+      aria-label="会話"
+      aria-live="polite"
+      :aria-busy="running"
+    >
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
   </AppLayout>

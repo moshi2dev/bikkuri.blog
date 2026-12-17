@@ -1,106 +1,46 @@
-/* PrimeVueの詳細度に依存せず共通レイアウトを優先する。 */
-@layer primevue, app;
+@layer theme, primevue, app, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../..");
 
 @layer app {
   body {
-    margin: 0; /* ページの余白にブラウザ既定の余白を重ねない。 */
     font:
       1rem/1.6 system-ui,
-      sans-serif; /* 日本語の複数行に行間を確保する。 */
-    color: var(--p-text-color); /* 見出しと本文もテーマの文字色に揃える。 */
-    background: var(--p-surface-50); /* 白いカードとページの境界を示す。 */
-    overflow-wrap: anywhere; /* 長いURLで画面全体が横に広がるのを防ぐ。 */
-  }
-  .page {
-    max-width: 58rem; /* 大画面でヘッダーの両端が離れすぎないようにする。 */
-    margin: auto; /* 左右に残る幅を均等に分ける。 */
-    padding: clamp(1rem, 4vw, 2rem); /* 狭い画面でも端に操作部品を接触させない。 */
-  }
-  header.controls {
-    justify-content: space-between; /* アカウント操作をロゴの反対側に置く。 */
-    padding-block: 0.5rem 0.75rem; /* ボタンと区切り線の間に余白を残す。 */
-    border-bottom: 1px solid var(--p-surface-300); /* 共通ナビと本文の境界を示す。 */
+      sans-serif;
+    color: var(--p-text-color);
+    background: var(--p-surface-50);
+    overflow-wrap: anywhere;
   }
   header > strong {
-    font-size: clamp(1.1rem, 3.5vw, 1.375rem); /* スマホでアカウントボタンと並べる。 */
-    font-weight: 750; /* ロゴを本文の太字と区別する。 */
-    letter-spacing: -0.04em; /* 従来のロゴの字詰めを保つ。 */
+    font-size: clamp(1.1rem, 3.5vw, 1.375rem);
+    font-weight: 750;
+    letter-spacing: -0.04em;
   }
   header .p-button {
-    font-size: 0.875rem; /* ロゴより控えめにして横幅を確保する。 */
-  }
-  main {
-    max-width: 44rem; /* 長い返答でも一行を読みやすい長さに抑える。 */
-    margin: clamp(1.5rem, 5vw, 3rem) auto; /* 本文を中央に寄せ、ヘッダーから離す。 */
+    font-size: 0.875rem;
   }
   h1 {
-    font-size: clamp(1.45rem, 4vw, 1.95rem); /* 小画面で見出しが入力欄を押し下げないようにする。 */
-    line-height: 1.3; /* 本文用の広い行間を見出しに持ち込まない。 */
-    margin: 0 0 1.35rem; /* 上の余白はmainに任せ、最初のカードと間隔を取る。 */
-  }
-  .controls,
-  .actions {
-    display: flex; /* 操作部品を一列に並べる。 */
-    flex-wrap: wrap; /* モデル名が長いときも送信ボタンを画面内に保つ。 */
-    align-items: center; /* 高さの違うボタンと選択欄の中心を合わせる。 */
-    gap: 0.5rem 0.75rem; /* 隣の操作を誤ってタップしにくくする。 */
-  }
-  .actions {
-    justify-content: end; /* クリア操作が増えても送信位置を右端に保つ。 */
-  }
-  [popover] {
-    inset: auto; /* ブラウザ既定の中央配置を解除する。 */
-    position-area: bottom span-left; /* メニューを起点の下に開く。 */
-    justify-self: end; /* 起点とメニューの右端を揃える。 */
-    margin: 0.5rem 0; /* 起点のボタンと重ねない。 */
-    border: 0; /* カードの外に二重枠を作らない。 */
-    padding: 0; /* カードの外に白い余白を作らない。 */
-    max-width: min(22rem, 92vw); /* 小画面でもメニューを画面内に収める。 */
+    font-size: clamp(1.45rem, 4vw, 1.95rem);
+    line-height: 1.3;
   }
   .lucide,
-  .page img {
-    width: 1.125rem; /* ロゴとアイコンでボタンの幅が変わらないようにする。 */
-    height: 1.125rem; /* 正方形のアイコンの比率を保つ。 */
+  main img {
+    width: 1.125rem;
+    height: 1.125rem;
   }
   .p-button[aria-pressed="true"] {
-    background: var(--p-highlight-background); /* 検索のオン状態をタップ後も示す。 */
-    color: var(--p-highlight-color); /* 選択済みの項目と同じ強調色で示す。 */
-  }
-  .p-select,
-  .p-dialog {
-    max-width: 100%; /* 長い選択肢や確認文が画面幅を超えないようにする。 */
-  }
-  .p-textarea {
-    display: block; /* インライン要素の下に生じる余白を除く。 */
-    min-height: 4.35rem; /* 空でも複数行の入力スペースを確保する。 */
-    max-height: 16rem; /* 長文入力時に送信ボタンが画面外へ押し出されるのを抑える。 */
-  }
-  .stack {
-    list-style: none; /* 会話に連番を表示しない。 */
-    padding: 0; /* リストの字下げを除き入力欄と左端を揃える。 */
-  }
-  .question {
-    text-align: end; /* 利用者の発言と返答を位置で区別する。 */
-    margin-block: 1.5rem; /* 前後の返答と吹き出しを離す。 */
-  }
-  .question .p-chip {
-    white-space: pre-wrap; /* 入力した改行を保つ。 */
-    text-align: start; /* 右寄せの吹き出し内でも本文は行頭から読めるようにする。 */
-    max-width: 85%; /* 長文でも返答側に余白を残す。 */
-  }
-  .prose,
-  .prose pre {
-    overflow: auto; /* 幅の広い表やコードだけを横スクロールさせる。 */
+    background: var(--p-highlight-background);
+    color: var(--p-highlight-color);
   }
   [role="alert"] {
-    color: var(--p-red-700); /* エラーを通常の案内と区別する。 */
+    color: var(--p-red-700);
   }
   :root:not([data-tab-focus]) :is(:focus, .p-focus, .p-inputwrapper-focus) {
-    box-shadow: none; /* タップ時にテーマのリングを残さない。 */
-    outline: none; /* 自動フォーカスでもブラウザの枠を出さない。 */
+    box-shadow: none;
+    outline: none;
   }
   :root[data-tab-focus] :focus-visible {
-    outline: 2px solid var(--p-primary-color); /* Tab移動先を明示する。 */
-    outline-offset: 2px; /* 濃いボタンとリングの間に隙間を作る。 */
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
   }
 }

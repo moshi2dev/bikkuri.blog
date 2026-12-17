@@ -303,7 +303,7 @@ async function disconnectWallet() {
 </script>
 
 <template>
-  <section class="controls" aria-label="ウォレット">
+  <section class="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="ウォレット">
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
     </p>
@@ -314,14 +314,15 @@ async function disconnectWallet() {
       {{ amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で 1 回あたり {{ amount }}
       {{ currency }} を {{ recipient }} に送金します。
     </p>
-    <Button severity="secondary"
+    <Button
       v-if="!connected"
+      severity="secondary"
       :disabled="!chain || pending || sending"
       @click="connectWallet"
     >
       {{ local ? "テスト口座に接続" : "ウォレットを接続" }}
     </Button>
-    <Button severity="secondary" v-else :disabled="pending || sending" @click="disconnectWallet">
+    <Button v-else severity="secondary" :disabled="pending || sending" @click="disconnectWallet">
       {{ local ? "テスト口座を切断" : "ウォレットを変更" }}
     </Button>
     <Button severity="secondary" :disabled="pending || !connected" @click="add">びっくりバン</Button>

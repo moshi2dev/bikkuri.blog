@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { RotateCw } from "@lucide/vue";
+import Button from "primevue/button";
 import Select from "primevue/select";
 import type { Model } from "../lib/chatgpt";
-import IconButton from "./IconButton.vue";
 
 defineProps<{ models: Model[]; loading: boolean; disabled: boolean }>();
 defineEmits<{ refresh: [] }>();
@@ -23,17 +22,16 @@ const model = defineModel<string>({ required: true });
     checkmark
     selection-message="{0} 件選択中"
     empty-selection-message="未選択"
-    :empty-message="loading ? '取得中…' : 'モデルがありません。'"
+    class="max-w-full"
   >
-    <template #footer>
-      <div class="actions">
-        <IconButton
-          :icon="RotateCw"
-          label="モデル一覧を更新"
-          :disabled="loading"
-          @click="$emit('refresh')"
-        />
-      </div>
+    <template #empty>
+      <Button
+        text
+        severity="secondary"
+        :loading="loading"
+        label="モデルを再取得"
+        @click="$emit('refresh')"
+      />
     </template>
   </Select>
 </template>
