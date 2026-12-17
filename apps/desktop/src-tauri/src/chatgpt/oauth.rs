@@ -18,7 +18,7 @@ use openidconnect::{
     RedirectUrl, RefreshToken, RevocationUrl, TokenResponse,
 };
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tiny_http::{Header, Method, Response, Server};
 use url::Url;
 
@@ -164,6 +164,7 @@ fn accept_callback(server: Server, port: u16, app: AppHandle, state: OAuthState)
         match server.recv_timeout(Duration::from_millis(250)) {
             Ok(Some(request)) => {
                 let status = process_callback(&request, port, &app, &state);
+                let _ = app.emit("chatgpt:sign-in", status);
                 if let Ok(response) = callback_response(status) {
                     let _ = request.respond(response);
                 }

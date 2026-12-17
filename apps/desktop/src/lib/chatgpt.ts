@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { mockChatGPT } from "../mock/chatgpt";
 import type { Citation } from "./citations";
@@ -31,27 +31,7 @@ const desktop: ChatGPT = {
   async *runPrompt(prompt) {
     yield await invoke<Reply>("run_prompt", prompt);
   },
-  async onCallback(handler) {
-    async function handleUrls(urls: string[]) {
-      const status = urls
-        .map((value) => new URL(value))
-        .find(
-          (url) =>
-            url.protocol === "bikkuri:" && url.hostname === "auth" && url.pathname === "/callback",
-        )
-        ?.searchParams.get("chatgpt");
-      if (status) await handler(status);
-    }
-    const unsubscribe = await onOpenUrl(handleUrls);
-    try {
-      const urls = await getCurrent();
-      if (urls) await handleUrls(urls);
-      return unsubscribe;
-    } catch (error) {
-      unsubscribe();
-      throw error;
-    }
-  },
+  onCallback: (handler) => listen<string>("chatgpt:sign-in", ({ payload }) => handler(payload)),
 };
 
 export const chatgpt: ChatGPT =
