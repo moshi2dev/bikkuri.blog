@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tauri dev",
     "build": "tauri build",
     "install:macos": "vp -C . exec tauri build --bundles app && vpx scripts/install-macos.ts"
   },
