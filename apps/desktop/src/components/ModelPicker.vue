@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Select from "primevue/select";
+import { borderless } from "../styles/primevue";
 import type { Model } from "../lib/chatgpt";
+
+const pickerTheme = {
+  root: { ...borderless, background: "{surface.100}", borderRadius: "999px" },
+  option: { borderRadius: "1rem" },
+  dropdown: { color: "{text.color}" },
+};
 
 defineProps<{ models: Model[]; loading: boolean; disabled: boolean }>();
 defineEmits<{ refresh: [] }>();
@@ -22,6 +29,7 @@ const model = defineModel<string>({ required: true });
     checkmark
     selection-message="{0} 件選択中"
     empty-selection-message="未選択"
+    :dt="pickerTheme"
     class="picker"
   >
     <template #empty>

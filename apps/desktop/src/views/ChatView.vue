@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionBar from "../components/ActionBar.vue";
+import { borderless } from "../styles/primevue";
 import { computed, ref, watch } from "vue";
 import ArticleSection from "../components/ArticleSection.vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
@@ -95,6 +96,7 @@ watch(
         <form @submit.prevent="sendMessage">
           <Textarea
             class="message"
+            :dt="{ root: { ...borderless, background: 'transparent' } }"
             fluid
             auto-resize
             v-model="messageInput"

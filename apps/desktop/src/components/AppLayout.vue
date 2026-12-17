@@ -21,6 +21,7 @@ defineProps<{ title?: string }>();
 <style scoped>
 .page {
   min-height: 100dvh;
+  padding: clamp(1rem, 4vw, 2rem);
   font:
     1rem/1.6 system-ui,
     sans-serif;
@@ -31,11 +32,11 @@ defineProps<{ title?: string }>();
 header,
 main {
   margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 2rem);
 }
 header {
   max-width: 58rem;
-  padding-top: clamp(1rem, 4vw, 2rem);
+}
+header :deep(.p-button) {
   font-size: 0.875rem;
 }
 header .bar {
@@ -50,7 +51,7 @@ strong {
 }
 main {
   max-width: 44rem;
-  padding-block: clamp(1.5rem, 5vw, 3rem);
+  margin-block: clamp(1.5rem, 5vw, 3rem);
 }
 h1 {
   font-size: clamp(1.45rem, 4vw, 1.95rem);

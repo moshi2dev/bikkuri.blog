@@ -1,7 +1,7 @@
 import { definePreset } from "@primeuix/themes";
 import Aura from "@primeuix/themes/aura";
 
-const borderless = {
+export const borderless = {
   borderColor: "transparent",
   hoverBorderColor: "transparent",
   focusBorderColor: "transparent",
@@ -45,12 +45,6 @@ export const preset = definePreset(Aura, {
         shadow: "0 0 0 1px #e9e5eb, 0 2px 5px #29242d0a, 0 14px 34px #29242d12",
       },
       body: { padding: "clamp(0.65rem, 2vw, 0.9rem)" },
-    },
-    textarea: { root: { ...borderless, background: "transparent" } },
-    select: {
-      root: { ...borderless, background: "{surface.100}", borderRadius: "999px" },
-      option: { borderRadius: "1rem" },
-      dropdown: { color: "{text.color}" },
     },
     button: { root: { iconOnlyWidth: "2.75rem" } },
   },
