@@ -1,4 +1,4 @@
-package main
+package relay
 
 import (
 	"io"
@@ -12,7 +12,8 @@ type Logger interface {
 	Error(msg string, args ...any)
 }
 
-func newLogger(out io.Writer, env string) Logger {
+// 本番環境では JSON 形式、それ以外ではテキスト形式
+func NewLogger(out io.Writer, env string) Logger {
 	if env == "production" {
 		return slog.New(slog.NewJSONHandler(out, nil))
 	}

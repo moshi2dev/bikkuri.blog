@@ -1,43 +1,32 @@
-package main
+package relay
 
 import (
 	"context"
 	"fmt"
 	"net"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
+
+	"github.com/moshi2dev/bikkuri.blog/apps/relay/internal/config"
 )
 
-func main() {
-	logger := newLogger(os.Stdout, os.Getenv("APP_ENV"))
-	if err := run(logger); err != nil {
-		logger.Error("リレーが異常終了しました", "error", err)
-		os.Exit(1)
-	}
-}
-
-func run(logger Logger) error {
-	db, err := openStore("./data")
+// Run はリレーを起動し、ctx がキャンセルされると停止します。
+func Run(ctx context.Context, cfg config.Config, logger Logger) error {
+	db, err := openStore(cfg.DataDir)
 	if err != nil {
 		return fmt.Errorf("Badger の初期化に失敗しました: %w", err)
 	}
 	defer db.Close()
 
-	handler := newServer(newRelay(db, logger))
+	handler := newServer(newRelay(db, logger), cfg)
 	defer handler.Close()
 	mux := http.NewServeMux()
 	mux.Handle("/{$}", handler)
 	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
+		Addr:              cfg.Addr,
 		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {
 		return err
@@ -49,7 +38,7 @@ func run(logger Logger) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdown, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
 			return err

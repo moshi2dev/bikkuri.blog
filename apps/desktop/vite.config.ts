@@ -16,6 +16,24 @@ export default defineConfig(
   {
     run: {
       tasks: {
+        dev: { command: "tauri dev", cache: false },
+        build: {
+          command: "tauri build",
+          cache: {
+            // Cargo の中間ファイルを除外し、アプリの中身も含めて復元する。
+            input: [{ auto: true }, "!dist/**", "!src-tauri/target/**"],
+            output: [
+              "dist/**",
+              "src-tauri/target/release/bikkuri-blog-desktop",
+              "src-tauri/target/release/bikkuri-blog-desktop.exe",
+              "src-tauri/target/release/bundle/**",
+            ],
+          },
+        },
+        "install:macos": {
+          command: "vp -C . exec tauri build --bundles app && vpx scripts/install-macos.ts",
+          cache: false,
+        },
         "anvil:up": compose("up -d"),
         "anvil:down": compose("down"),
         "nostr:articles": { command: "vpx scripts/fetch-articles.ts", cache: false },

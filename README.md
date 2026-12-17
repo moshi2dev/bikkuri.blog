@@ -4,7 +4,22 @@ Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシス
 
 ## 開発
 
-開発モードで起動します。
+### 前提条件
+
+- [mise](https://mise.jdx.dev/getting-started.html)
+- [OS ごとの Tauri のビルド環境](https://v2.tauri.app/start/prerequisites/)
+  - Windows
+  - macOS
+  - Ubuntu / WSL
+
+### セットアップ
+
+```bash
+mise i
+vp install
+```
+
+### 開発サーバーの起動
 
 ```bash
 vp run dev
@@ -56,6 +71,20 @@ macOS アプリをビルドして `/Applications` に配置します。
 vp run desktop#install:macos
 ```
 
+### タスクのキャッシュ
+
+`vp run desktop#build` と `vp run utils#build` は、入力が同じときにキャッシュから生成物を復元します。
+デスクトップ版では `apps/desktop/dist`、リリース用の実行ファイル、`apps/desktop/src-tauri/target/release/bundle` を復元します。
+`utils` では `packages/utils/dist` を復元します。
+開発サーバーや監視の起動、Anvil の起動・停止、macOS へのインストールは毎回実行します。
+
+キャッシュの判定だけを確認するには `--dry-run`、今回だけ再ビルドするには `--no-cache` をタスク名の前に指定します。
+
+```bash
+vp run --dry-run -v desktop#build
+vp run --no-cache desktop#build
+```
+
 ### チェックとテスト
 
 コードの確認とテストには `vp check` と `vp test` を使います。
@@ -69,13 +98,13 @@ mise を有効にしたシェルで、リポジトリのルートから次のコ
 ```bash
 mise i
 cd apps/relay
-go run .
+go run ./cmd/relay
 ```
 
 Nostr クライアントで `ws://127.0.0.1:8080/` に接続できます。
 
 リレーは待ち受けの開始・終了とエラーを標準出力に記録します。
-通常はテキスト形式で、`APP_ENV=production go run .` で起動すると JSON 形式になります。
+通常はテキスト形式で、`APP_ENV=production go run ./cmd/relay` で起動すると JSON 形式になります。
 Badger のログは標準エラー出力に記録されます。
 
 投稿・購読の方法や保存先については [リレーの README](apps/relay/README.md) を参照してください。
