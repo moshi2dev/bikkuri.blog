@@ -2,6 +2,16 @@
 
 リポジトリ直下で `vp -C apps/desktop dev --port 5174 --bypass-lock` を実行し、ブラウザで http://localhost:5174/ を開く。
 
+# 記事一覧の確認
+
+[ローカルリレー](../../README.md#リレーのローカル起動) を起動し、別のターミナルで `vp run dev` を実行する。
+ChatGPT にサインインしてホーム画面を開く。
+アプリ起動時の接続先は `ws://127.0.0.1:8080/` で、長文記事（kind 30023）を更新日時の新しい順に最大 10 件取得する。
+別のリレーから取得するには「リレー URL」に `ws://` または `wss://` で始まる URL を入力して「更新」を押す。
+取得に成功すると、アプリを閉じるまでその URL が選択される。
+
+ビルド済みアプリから接続する場合は、リレーの起動時に [`RELAY_ORIGIN_PATTERNS`](../relay/README.md#起動時の設定) に `localhost:*,127.0.0.1:*,localhost,tauri.localhost` を指定する。
+
 # びっくりバンの設定
 
 `apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
