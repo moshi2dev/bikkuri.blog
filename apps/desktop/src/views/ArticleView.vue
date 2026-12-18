@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
+import AccountMenu from "../components/AccountMenu.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
+import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
+import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
 const {
@@ -15,7 +18,10 @@ const {
 
 <template>
   <main>
-    <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+    <nav aria-label="ナビゲーション">
+      <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+      <AccountMenu :running="runningPrompt" />
+    </nav>
     <p v-if="isFetching" role="status">記事を取得中…</p>
     <div v-else-if="isError">
       <p role="alert">記事を取得できませんでした。</p>
@@ -28,6 +34,9 @@ const {
         <ArticleMeta :article="article" />
       </header>
       <p class="content">{{ article.content }}</p>
+      <footer>
+        <BikkuriBangButton :article-id="article.id" />
+      </footer>
     </article>
   </main>
 </template>
@@ -38,6 +47,13 @@ main {
   margin: 2rem auto;
   padding-inline: 1rem;
   overflow-wrap: anywhere;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 header {
   margin-block: 2rem 1.5rem;

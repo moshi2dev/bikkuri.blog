@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { provideBikkuriBang } from "./composables/useBikkuriBang";
 import { session } from "./lib/session";
 import { useSignInCallback } from "./lib/signIn";
 
 useSignInCallback();
+provideBikkuriBang();
 </script>
 
 <template>
