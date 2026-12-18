@@ -28,7 +28,12 @@ const {
   leaveArticle,
 } = useBikkuriBang();
 const canAdd = computed(
-  () => !!chain && !pending.value && connected.value && !!props.article.tipRecipient,
+  () =>
+    !!chain &&
+    !pending.value &&
+    connected.value &&
+    !!props.article.tipKey &&
+    !!props.article.tipRecipient,
 );
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
@@ -43,17 +48,20 @@ function addSelectedTip() {
 }
 
 watch(
-  [() => props.article.id, confirmedTipVersion],
-  async ([articleId], [previousArticleId], onCleanup) => {
-    if (!chain) return;
-    if (previousArticleId !== articleId) confirmed.value = undefined;
+  [() => props.article.tipKey, () => props.article.tipRecipient, confirmedTipVersion],
+  async ([key, recipient], [previousKey, previousRecipient], onCleanup) => {
+    if (key !== previousKey || recipient !== previousRecipient) {
+      confirmed.value = undefined;
+      if (previousKey) leaveArticle();
+    }
     tipCountFailed.value = false;
+    if (!chain || !key || !recipient) return;
     let current = true;
     onCleanup(() => {
       current = false;
     });
     try {
-      const result = await readArticleTipBreakdown(articleId);
+      const result = await readArticleTipBreakdown(key);
       if (current) confirmed.value = result;
     } catch {
       if (!current) return;
@@ -93,7 +101,8 @@ onUnmounted(leaveArticle);
         </div>
       </fieldset>
     </form>
-    <small v-if="article.tipRecipient">送金先 <code>{{ article.tipRecipient }}</code></small>
+    <p v-if="!article.tipKey" role="status">記事の識別子がないため、びっくりバンを送れません。</p>
+    <small v-else-if="article.tipRecipient">送金先 <code>{{ article.tipRecipient }}</code></small>
     <p v-else role="status">この記事には有効な送金先が設定されていません。</p>
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。

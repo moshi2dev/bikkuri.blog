@@ -9,6 +9,7 @@ import {
   parseUnits,
   zeroAddress,
   type Address,
+  type Hex,
   type TransactionReceipt,
 } from "viem";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
@@ -79,29 +80,22 @@ export function tipAmount(decimals: number) {
   );
 }
 
-const nostrHex = (message: string) =>
-  v.pipe(
-    v.string(message),
-    v.regex(/^[0-9a-f]{64}$/, message),
-    v.transform((value) => `0x${value}` as const),
-    v.notValue(zeroHash, message),
-  );
+const message = "送金者の nostr 公開鍵を確認できませんでした。";
+export const tipSenderPubkey = v.pipe(
+  v.string(message),
+  v.regex(/^[0-9a-f]{64}$/, message),
+  v.transform((value) => `0x${value}` as const),
+  v.notValue(zeroHash, message),
+);
 
-export const tipArticleEventId = nostrHex("記事のイベント ID を確認できませんでした。");
-
-export const tipMetadata = v.object({
-  senderPubkey: nostrHex("送金者の nostr 公開鍵を確認できませんでした。"),
-  articleEventId: tipArticleEventId,
-});
-
-type TipBatch = v.InferOutput<typeof tipMetadata> & { unitAmount: bigint; count: bigint };
+type TipBatch = { senderPubkey: Hex; articleKey: Hex; unitAmount: bigint; count: bigint };
 
 export function tipCalls(
   token: Address,
   bang: Address,
   recipient: Address,
   allowance: bigint,
-  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
+  { senderPubkey, articleKey, unitAmount, count }: TipBatch,
 ) {
   const amount = unitAmount * count;
   const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
@@ -115,7 +109,7 @@ export function tipCalls(
       data: encodeFunctionData({
         abi: bikkuriBangAbi,
         functionName: "tipWithCount",
-        args: [recipient, unitAmount, count, senderPubkey, articleEventId],
+        args: [recipient, unitAmount, count, senderPubkey, articleKey],
       }),
     },
   ];
@@ -127,7 +121,7 @@ export function hasTipTransfer(
   bang: Address,
   from: Address,
   to: Address,
-  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
+  { senderPubkey, articleKey, unitAmount, count }: TipBatch,
 ): boolean {
   if (receipt.status !== "success") return false;
   const value = unitAmount * count;
@@ -142,7 +136,7 @@ export function hasTipTransfer(
       isAddressEqual(args.recipient, to) &&
       args.amount === value &&
       args.senderPubkey === senderPubkey &&
-      args.articleEventId === articleEventId,
+      args.articleEventId === articleKey,
   );
   return (
     tipped &&
@@ -151,7 +145,7 @@ export function hasTipTransfer(
         isAddressEqual(address, bang) &&
         isAddressEqual(args.sender, from) &&
         isAddressEqual(args.recipient, to) &&
-        args.articleEventId === articleEventId &&
+        args.articleEventId === articleKey &&
         args.unitAmount === unitAmount &&
         args.count === count,
     ) &&

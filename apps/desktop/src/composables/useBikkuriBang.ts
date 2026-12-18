@@ -22,9 +22,8 @@ import {
   formatTipTotal,
   hasTipTransfer,
   tipAddress,
-  tipArticleEventId,
   tipAmount,
-  tipMetadata,
+  tipSenderPubkey,
   tipRequestError,
   tipSettings,
   walletConnectProjectId,
@@ -35,7 +34,7 @@ import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
 import { groupTipColors, readTipHistory } from "../lib/tipHistory";
 import { session } from "../lib/session";
 import * as v from "valibot";
-import type { WalletClient, Transport, Chain } from "viem";
+import type { Address, Hex, WalletClient, Transport, Chain } from "viem";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 function createBikkuriBang() {
@@ -68,25 +67,25 @@ function createBikkuriBang() {
 
   let revision = 0;
   let tipRevision = 0;
-  let queuedArticle: Pick<Article, "id" | "tipRecipient"> | undefined;
+  let queuedArticle: { tipKey: Hex; tipRecipient: Address } | undefined;
 
-  async function readArticleTipCount(articleId: string, blockNumber?: bigint) {
+  async function readArticleTipCount(articleKey: Hex, blockNumber?: bigint) {
     if (!client) throw new Error("投げ銭のネットワークを確認してください。");
     return client.readContract({
       address: v.parse(tipAddress, bang),
       abi: bikkuriBangAbi,
       functionName: "tipCount",
-      args: [v.parse(tipArticleEventId, articleId)],
+      args: [articleKey],
       blockNumber,
     });
   }
 
-  async function readArticleTipBreakdown(articleId: string) {
+  async function readArticleTipBreakdown(articleKey: Hex) {
     if (!client) throw new Error("投げ銭のネットワークを確認してください。");
     const address = v.parse(tipAddress, bang);
-    const args = [v.parse(tipArticleEventId, articleId)] as const;
+    const args = [articleKey] as const;
     const head = await client.getBlockNumber({ cacheTime: 0 });
-    const total = await readArticleTipCount(articleId, head);
+    const total = await readArticleTipCount(articleKey, head);
     if (total === 0n) return { total, colors: [], other: 0n, historyFailed: false };
 
     try {
@@ -137,13 +136,13 @@ function createBikkuriBang() {
     }
   }
 
-  function add({ id, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
-    if (!tipRecipient) return;
-    if (queuedArticle?.id !== id || queuedArticle.tipRecipient !== tipRecipient) {
+  function add({ tipKey, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
+    if (!tipKey || !tipRecipient) return;
+    if (queuedArticle?.tipKey !== tipKey || queuedArticle.tipRecipient !== tipRecipient) {
       tipRevision++;
       cancel();
     }
-    queuedArticle = { id, tipRecipient };
+    queuedArticle = { tipKey, tipRecipient };
     enqueue(amount);
   }
 
@@ -232,7 +231,7 @@ function createBikkuriBang() {
 
   async function sendTip(amount: string, times: number) {
     if (!queuedArticle || !chain || !client || pending.value || !connected.value) return;
-    const { id: articleEventId, tipRecipient: recipient } = queuedArticle;
+    const { tipKey: articleKey, tipRecipient: recipient } = queuedArticle;
     const wallet: WalletClient<Transport, Chain> | undefined = local
       ? testWallet
       : provider?.session
@@ -284,7 +283,7 @@ function createBikkuriBang() {
         functionName: "token",
       });
       if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
-      await readArticleTipCount(articleEventId).catch(() => {
+      await readArticleTipCount(articleKey).catch(() => {
         throw new Error("送金コントラクトの回数記録機能を確認できませんでした。");
       });
       const decimals = await client.readContract({
@@ -302,8 +301,12 @@ function createBikkuriBang() {
           "送金者の nostr 公開鍵を取得できませんでした。OS の資格情報ストアを確認してください。",
         );
       });
-      const metadata = v.parse(tipMetadata, { senderPubkey, articleEventId });
-      const batch = { ...metadata, unitAmount, count: BigInt(times) };
+      const batch = {
+        articleKey,
+        senderPubkey: v.parse(tipSenderPubkey, senderPubkey),
+        unitAmount,
+        count: BigInt(times),
+      };
       const allowance = () =>
         client.readContract({
           address: tokenAddress,

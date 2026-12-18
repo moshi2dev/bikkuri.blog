@@ -15,7 +15,7 @@ import {
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
-  tipMetadata,
+  tipSenderPubkey,
   tipRequestError,
   tipSettings,
   tipCalls,
@@ -32,7 +32,7 @@ const count = 2n;
 const value = unitAmount * count;
 const senderPubkey = `0x${"12".repeat(32)}` as const;
 const articleEventId = `0x${"34".repeat(32)}` as const;
-const metadata = { senderPubkey, articleEventId };
+const metadata = { senderPubkey, articleKey: articleEventId };
 const batch = { ...metadata, unitAmount, count };
 
 test.each([true, false])("接続先を判定し、未知の値では送金しない（開発モード %s）", (dev) => {
@@ -91,12 +91,10 @@ test("小数桁数を検証して投げ銭の金額を最小単位に変換す�
   expect(() => v.parse(schema, "0.00")).toThrow("金額は 0 より大きくしてください。");
 });
 
-test("nostr 公開鍵と記事のイベント ID を bytes32 に変換し、不正な値を拒否する", () => {
-  const input = { senderPubkey: senderPubkey.slice(2), articleEventId: articleEventId.slice(2) };
-  expect(v.parse(tipMetadata, input)).toEqual(metadata);
+test("送金者の nostr 公開鍵を bytes32 に変換し、不正な値を拒否する", () => {
+  expect(v.parse(tipSenderPubkey, senderPubkey.slice(2))).toBe(senderPubkey);
   for (const invalid of ["", "x".repeat(64), "a".repeat(63), zeroHash.slice(2)]) {
-    expect(v.safeParse(tipMetadata, { ...input, senderPubkey: invalid }).success).toBe(false);
-    expect(v.safeParse(tipMetadata, { ...input, articleEventId: invalid }).success).toBe(false);
+    expect(v.safeParse(tipSenderPubkey, invalid).success).toBe(false);
   }
 });
 
@@ -164,7 +162,7 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
   expect(verify(receipt, token)).toBe(false);
   expect(verify(receipt, bang, { ...batch, unitAmount: value, count: 1n })).toBe(false);
   expect(verify(receipt, bang, { ...batch, senderPubkey: articleEventId })).toBe(false);
-  expect(verify(receipt, bang, { ...batch, articleEventId: senderPubkey })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, articleKey: senderPubkey })).toBe(false);
   expect(verify({ ...receipt, status: "reverted" })).toBe(false);
 });
 

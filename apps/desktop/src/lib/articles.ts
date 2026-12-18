@@ -1,5 +1,6 @@
 import { LongFormArticle } from "nostr-tools/kinds";
 import { sortEvents, type Event } from "nostr-tools/pure";
+import { keccak256, stringToBytes } from "viem";
 import * as v from "valibot";
 import { fetchEvents } from "./nostr";
 import { tipAddress } from "./tip";
@@ -54,6 +55,7 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
     updatedAt,
     content,
     imageUrl,
+    tipKey: d === undefined ? undefined : keccak256(stringToBytes(address)),
     tipRecipient: v.is(tipAddress, recipient) ? recipient : undefined,
   };
 }
