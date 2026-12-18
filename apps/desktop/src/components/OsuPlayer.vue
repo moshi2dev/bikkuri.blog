@@ -338,9 +338,9 @@ useMediaSession({
   </div>
 </template>
 
-<style scoped>
-.player-bar,
-:global(.osu-popover) {
+<style>
+.osu-player .player-bar,
+.osu-popover.p-popover {
   /* https://github.com/ppy/osu-web/blob/master/resources/css/colors.less */
   --p-slider-background: hsl(333 10% 10%);
   --p-slider-range-background: hsl(333 100% 70%);
@@ -352,6 +352,21 @@ useMediaSession({
   border-color: hsl(333 10% 10%);
   color: hsl(333 40% 100%);
 }
+.osu-popover.p-popover {
+  --p-listbox-background: var(--p-popover-background);
+  --p-listbox-color: hsl(333 40% 100%);
+  --p-listbox-option-color: var(--p-listbox-color);
+  --p-listbox-option-focus-color: var(--p-listbox-color);
+  --p-listbox-option-focus-background: hsl(333 10% 25%);
+  --p-listbox-option-selected-color: hsl(333 100% 70%);
+  --p-listbox-option-selected-focus-color: var(--p-listbox-option-selected-color);
+  --p-listbox-option-selected-background: hsl(333 10% 20%);
+  --p-listbox-option-selected-focus-background: var(--p-listbox-option-selected-background);
+  --p-text-muted-color: hsl(333 40% 90%);
+}
+</style>
+
+<style scoped>
 .player-bar {
   --p-button-text-secondary-color: hsl(333 40% 100%);
   --p-button-text-secondary-hover-background: hsl(333 10% 25%);
