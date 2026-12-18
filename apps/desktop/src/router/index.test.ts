@@ -6,6 +6,7 @@ import { routes } from "./routes";
 
 vi.mock("../views/LoginView.vue", () => ({ default: {} }));
 vi.mock("../views/ChatView.vue", () => ({ default: {} }));
+vi.mock("../views/ArticleView.vue", () => ({ default: {} }));
 vi.mock("../views/NotFoundView.vue", () => ({ default: {} }));
 
 test("直リンクとログイン状態の変化に同じアクセス条件を適用する", async ({ onTestFinished }) => {
@@ -27,4 +28,22 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   expect(current()).toBe(chat);
   connected.value = false;
   await vi.waitFor(() => expect(current()).toBe(login));
+});
+
+test("記事詳細はログイン後だけ開けて、URL から記事のアドレスを復元できる", async ({
+  onTestFinished,
+}) => {
+  const connected = ref(false);
+  const router = createRouter({ history: createMemoryHistory(), routes });
+  onTestFinished(installAccessGuard(router, Promise.resolve(), () => connected.value));
+  const address = `30023:${"a".repeat(64)}: 記事/1:追記?#% `;
+  const { href } = router.resolve({ name: "article", params: { address } });
+
+  await router.push(href);
+  expect(router.currentRoute.value.name).toBe("login");
+  connected.value = true;
+  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe("chat"));
+  await router.push(href);
+  expect(router.currentRoute.value.name).toBe("article");
+  expect(router.currentRoute.value.params.address).toBe(address);
 });

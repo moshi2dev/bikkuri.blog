@@ -1,0 +1,46 @@
+name: AI Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: npm install --global --ignore-scripts @openai/codex@0.178.0
+
+      - name: Review with Sakura AI Engine
+        env:
+          CODEX_HOME: ${{ github.workspace }}/.github/ai-review
+          SAKURA_TOKEN: ${{ secrets.SAKURA_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          git diff "$BASE_SHA"...HEAD |
+            codex exec --ephemeral -o "$RUNNER_TEMP/review.md" "次の PR の差分を日本語でレビューしてください。"
+
+      - name: Post review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr review "$PR_NUMBER" --comment --body-file "$RUNNER_TEMP/review.md"
