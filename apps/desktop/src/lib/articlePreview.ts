@@ -76,23 +76,29 @@ export const articleFrame = `<!doctype html><html lang="ja"><head><meta charset=
 <style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}</style>
 <style id="article-style"></style>
 <style>
-#article-progress{box-sizing:border-box;max-width:52rem;margin:auto;padding:clamp(1rem,5vw,2rem);color:#626079}
-#article-progress div{display:grid;grid-template-columns:2fr 1fr;gap:.65rem;margin-top:.8rem}
-#article-progress span{display:block;height:1rem;border-radius:.25rem;background:#e5e2ef}
-#article-progress span:nth-child(-n+2){height:2.35rem}
 @media (prefers-reduced-motion:no-preference) {
   body > article > * { animation: bikkuri-assemble 420ms cubic-bezier(.18,.8,.3,1) both; }
-  #article-progress span{background:linear-gradient(100deg,#e5e2ef 20%,#f6f3fa 49%,#e5e2ef 78%);background-size:260% 100%;animation:bikkuri-shimmer 1.35s linear infinite}
-  #article-progress span:nth-child(even){animation-delay:.18s}
   @keyframes bikkuri-assemble {
     from { opacity: 0; transform: translateY(14px) scale(.98); }
     to { opacity: 1; }
   }
-  @keyframes bikkuri-shimmer{to{background-position:-260% 0}}
 }
 </style>
 </head><body><article id="article-content"></article>
 <section id="article-progress" role="status" aria-label="記事を生成中">
+<template shadowrootmode="open">
+<style>
+:host{display:block;box-sizing:border-box;max-width:52rem;margin:auto;padding:clamp(1rem,5vw,2rem);color:#626079;font-family:system-ui,sans-serif}
+div{display:grid;grid-template-columns:2fr 1fr;gap:.65rem;margin-top:.8rem}
+span{position:relative;overflow:hidden;display:block;height:1rem;border-radius:.25rem;background:#e5e2ef}
+span:nth-child(-n+2){height:2.35rem}
+@media (prefers-reduced-motion:no-preference){
+  span::after{content:"";position:absolute;inset:0;background:linear-gradient(95deg,transparent,#f6f3fa,transparent);animation:bikkuri-shimmer 1.4s linear infinite;transform:translateX(-105%)}
+  span:nth-child(even)::after{animation-delay:.18s}
+  @keyframes bikkuri-shimmer{to{transform:translateX(105%)}}
+}
+</style>
 <strong>記事を生成中…</strong>
 <div aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</template>
 </section></body></html>`;
