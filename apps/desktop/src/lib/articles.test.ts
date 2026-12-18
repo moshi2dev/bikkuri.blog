@@ -9,7 +9,11 @@ const pubkey = "a".repeat(64);
 
 test("画像タグからHTTPまたはHTTPSのOGP画像だけを取得する", async () => {
   const withImage = post(2);
-  withImage.tags.push(["image", "file:///private.png"], ["image", "https://example.com/cover.png"]);
+  withImage.tags.push(
+    ["image", "not a URL"],
+    ["image", "file:///private.png"],
+    ["image", "https://example.com/cover.png"],
+  );
   const withoutImage = post(1);
   withoutImage.tags.push(["image", "https://user:password@example.com/cover.png"]);
   vi.mocked(fetchEvents).mockResolvedValueOnce([withImage, withoutImage]);
