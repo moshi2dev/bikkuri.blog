@@ -27,3 +27,5 @@ provideBikkuriBang();
     <component :is="Component" :key="route.name === 'article' ? route.fullPath : route.path" />
   </RouterView>
 </template>
+
+<style src="./styles/scrollbar.css"></style>

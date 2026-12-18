@@ -15,7 +15,6 @@ const items = [{ label: "設定", command: () => router.push({ name: "settings" 
 <template>
   <Button
     severity="secondary"
-    rounded
     aria-haspopup="menu"
     :aria-controls="id"
     :disabled="running"

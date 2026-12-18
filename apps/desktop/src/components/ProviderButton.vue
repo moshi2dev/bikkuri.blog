@@ -17,7 +17,6 @@ defineProps<{
     :severity="primary ? undefined : 'secondary'"
     :outlined="!primary"
     :size="size"
-    rounded
     :lang="label ? undefined : 'en'"
   >
     <img

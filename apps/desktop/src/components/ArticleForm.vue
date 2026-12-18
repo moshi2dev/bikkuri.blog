@@ -132,7 +132,7 @@ function publish() {
       </small>
     </div>
     <template #actions>
-      <Button type="submit" rounded label="記事を投稿" :loading="pending" :disabled="!canPublish">
+      <Button type="submit" label="記事を投稿" :loading="pending" :disabled="!canPublish">
         <template #icon><ArrowUp :size="18" /></template>
       </Button>
     </template>

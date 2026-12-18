@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Select from "primevue/select";
-import { borderless } from "../styles/primevue";
+import { borderless, controlRadius } from "../styles/primevue";
 import type { Model } from "../lib/chatgpt";
 
 const pickerTheme = {
-  root: { ...borderless, background: "{surface.100}", borderRadius: "999px" },
-  option: { borderRadius: "1rem" },
+  root: { ...borderless, background: "{surface.100}", borderRadius: controlRadius },
+  option: { borderRadius: controlRadius },
   dropdown: { color: "{text.color}" },
 };
 

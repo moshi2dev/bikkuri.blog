@@ -10,7 +10,6 @@ defineProps<{ provider: string }>();
     class="sign-out"
     outlined
     severity="secondary"
-    rounded
     :aria-label="provider + 'からサインアウト'"
   >
     <LogOut />サインアウト

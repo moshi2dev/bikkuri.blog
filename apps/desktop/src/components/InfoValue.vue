@@ -16,7 +16,6 @@ const popover = useTemplateRef<InstanceType<typeof Popover>>("popover");
       pt: { text: { style: { overflowWrap: 'anywhere' } } },
     }"
     type="button"
-    rounded
     text
     size="small"
     severity="secondary"

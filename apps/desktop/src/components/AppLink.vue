@@ -13,7 +13,6 @@ defineProps<
   <Button
     :as="to ? 'router-link' : 'a'"
     v-bind="{ ...$attrs, ...(to ? { to } : { href, target, rel }) }"
-    rounded
     class="app-link"
   >
     <slot />
