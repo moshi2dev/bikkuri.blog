@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use async_openai::{
     config::OpenAIConfig,
+    error::OpenAIError,
     types::responses::{
         CreateResponse, EasyInputContent, EasyInputMessage, InputItem, InputParam, Role as ApiRole,
         Tool, WebSearchTool,
@@ -107,13 +108,32 @@ pub async fn run_prompt(
         // so an unfamiliar event does not discard the entire response.
         .create_stream_byot(request)
         .await
-        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
+        .map_err(|error| response_error(&error, ERROR_REQUEST_FAILED))?;
     read_response_stream(events, |delta| {
         on_delta
             .send(delta.to_owned())
             .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
     })
     .await
+}
+
+fn response_error(error: &OpenAIError, fallback: &str) -> String {
+    let status = match error {
+        OpenAIError::Reqwest(error) if error.is_timeout() => return "RESPONSE_TIMEOUT".to_owned(),
+        OpenAIError::Reqwest(error) if error.is_connect() => return "RESPONSE_OFFLINE".to_owned(),
+        OpenAIError::Reqwest(error) => error.status(),
+        OpenAIError::ApiError(error) => Some(error.status_code),
+        _ => None,
+    };
+    match status.map(|status| status.as_u16()) {
+        Some(401) => "RESPONSE_SESSION_EXPIRED",
+        Some(403 | 404) => "RESPONSE_MODEL_UNAVAILABLE",
+        Some(408 | 504) => "RESPONSE_TIMEOUT",
+        Some(429) => "RESPONSE_RATE_LIMITED",
+        Some(500..=599) => "RESPONSE_SERVICE_UNAVAILABLE",
+        _ => fallback,
+    }
+    .to_owned()
 }
 
 fn create_response_request(
@@ -181,7 +201,7 @@ async fn read_response_stream(
     let mut citations = Vec::new();
     let mut completed = false;
     while let Some(result) = events.next().await {
-        let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
+        let event = result.map_err(|error| response_error(&error, ERROR_RESPONSE_FAILED))?;
         let before = text.len();
         process_event(&event, &mut text, &mut citations, &mut completed)?;
         if text.len() > before {
@@ -241,6 +261,31 @@ fn parse_citation(annotation: &Value) -> Option<Citation> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explains_request_failures_without_exposing_the_server_message() {
+        use async_openai::error::{ApiError, ApiErrorResponse, OpenAIError};
+
+        for (status, code) in [
+            (401, "RESPONSE_SESSION_EXPIRED"),
+            (404, "RESPONSE_MODEL_UNAVAILABLE"),
+            (429, "RESPONSE_RATE_LIMITED"),
+            (503, "RESPONSE_SERVICE_UNAVAILABLE"),
+            (504, "RESPONSE_TIMEOUT"),
+        ] {
+            let error = OpenAIError::ApiError(ApiErrorResponse {
+                status_code: reqwest_13::StatusCode::from_u16(status).unwrap(),
+                api_error: ApiError {
+                    message: "server details".to_owned(),
+                    r#type: None,
+                    param: None,
+                    code: None,
+                    misalignment: None,
+                },
+            });
+            assert_eq!(super::response_error(&error, "REQUEST_FAILED"), code);
+        }
+    }
+
     use super::{
         client_with_api_base, create_response_request, parse_citation, process_event,
         read_response_stream, ChatResponse, Citation,
