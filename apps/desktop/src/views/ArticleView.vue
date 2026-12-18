@@ -1,46 +1,33 @@
 <script setup lang="ts">
+import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
-import { onMounted, ref, shallowRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
-import { getArticle, type Article } from "../lib/articles";
+import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 
 const props = defineProps<{ address: string }>();
-const article = shallowRef<Article>();
-const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
-
-async function load() {
-  state.value = "loading";
-  try {
-    article.value = await getArticle(relayUrl.value, props.address);
-    state.value = article.value ? "ready" : "missing";
-  } catch {
-    state.value = "failed";
-  }
-}
-
-onMounted(load);
+const {
+  data: article,
+  isFetching,
+  isError,
+  refetch,
+} = useQuery(() => articleQuery(relayUrl.value, props.address));
 </script>
 
 <template>
   <AppLayout>
-    <template #system><ArticleHeader :article="article" /></template>
-    <div v-if="state !== 'ready'" class="article-status">
-      <p v-if="state === 'loading'" role="status">記事を取得中…</p>
-      <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
-      <template v-else>
+    <template #system><ArticleHeader :article="article ?? undefined" /></template>
+    <div v-if="isFetching || isError || !article" class="article-status">
+      <p v-if="isFetching" role="status">記事を取得中…</p>
+      <template v-else-if="isError">
         <p role="alert">記事を取得できませんでした。</p>
-        <Button type="button" severity="secondary" label="再試行" @click="load" />
+        <Button type="button" severity="secondary" label="再試行" @click="refetch()" />
       </template>
+      <p v-else role="status">記事が見つかりませんでした。</p>
     </div>
-    <ArticleCanvas
-      v-else-if="article"
-      :key="article.id"
-      :id="article.id"
-      :prompt="article.content"
-    />
+    <ArticleCanvas v-else :key="article.id" :id="article.id" :prompt="article.content" />
   </AppLayout>
 </template>
 

@@ -1,45 +1,41 @@
 <script setup lang="ts">
-import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp } from "@lucide/vue";
+import { useMutation } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import ComposerCard from "./ComposerCard.vue";
 import InfoValue from "./InfoValue.vue";
+import { publishArticleMutation } from "../lib/articleQueries";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
 import { composerField } from "../styles/primevue";
 
-const pending = ref(false);
 const title = ref("");
 const content = ref("");
-const publishedTo = ref("");
-const eventId = ref("");
-const error = ref("");
+const {
+  mutate,
+  isPending: pending,
+  isSuccess,
+  isError,
+  error,
+  data: eventId,
+  variables,
+} = useMutation(publishArticleMutation);
 const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
 
-async function publish() {
-  const destination = relayUrl.value;
+function publish() {
   if (!canPublish.value) return;
-  pending.value = true;
-  publishedTo.value = "";
-  eventId.value = "";
-  error.value = "";
-  try {
-    eventId.value = await invoke<string>("publish_article", {
-      relayUrl: destination,
-      title: title.value,
-      content: content.value,
-    });
-    publishedTo.value = destination;
-    title.value = "";
-    content.value = "";
-  } catch (cause) {
-    error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
-  } finally {
-    pending.value = false;
-  }
+  mutate(
+    { relayUrl: relayUrl.value, title: title.value, content: content.value },
+    {
+      onSuccess() {
+        title.value = "";
+        content.value = "";
+      },
+    },
+  );
 }
 </script>
 
@@ -74,11 +70,11 @@ async function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <div v-if="publishedTo" class="publication">
-    <output>{{ publishedTo }} に投稿しました。</output>
+  <div v-if="isSuccess" class="publication">
+    <output>{{ variables?.relayUrl }} に投稿しました。</output>
     <InfoValue v-if="eventId" label="イベントID" :value="eventId" />
   </div>
-  <p v-if="error" role="alert">{{ error }}</p>
+  <p v-if="isError" role="alert">{{ getErrorMessage(error, ERROR_CODES.ARTICLE_FAILED) }}</p>
 </template>
 
 <style scoped>

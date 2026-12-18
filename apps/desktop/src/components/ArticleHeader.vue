@@ -5,8 +5,10 @@ import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import ArticleTipPopover from "./ArticleTipPopover.vue";
+import { useBikkuriBang } from "../composables/useBikkuriBang";
 
 defineProps<{ article?: Article }>();
+const { chain, recipient } = useBikkuriBang();
 </script>
 
 <template>
@@ -24,7 +26,11 @@ defineProps<{ article?: Article }>();
       <ArticleCover v-if="article.imageUrl" class="cover" :image-url="article.imageUrl" />
       <div class="heading">
         <h1>{{ article.title }}</h1>
-        <ArticleMeta :article="article" class="metadata" />
+        <ArticleMeta
+          :article="article"
+          :tip-recipient="chain ? recipient : undefined"
+          class="metadata"
+        />
       </div>
     </div>
     <div class="actions">
