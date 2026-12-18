@@ -2,17 +2,18 @@
 import { Zap } from "@lucide/vue";
 import Popover from "primevue/popover";
 import { useTemplateRef } from "vue";
+import type { Article } from "../lib/articles";
 import BikkuriBangButton from "./BikkuriBangButton.vue";
 import IconButton from "./IconButton.vue";
 
-defineProps<{ articleId: string }>();
+defineProps<{ article: Article }>();
 const popover = useTemplateRef<InstanceType<typeof Popover>>("popover");
 </script>
 
 <template>
   <IconButton :icon="Zap" label="びっくりバン" @click="popover?.toggle($event)" />
   <Popover ref="popover" aria-label="びっくりバン" class="tip-popover">
-    <BikkuriBangButton :article-id="articleId" />
+    <BikkuriBangButton :article="article" />
   </Popover>
 </template>
 

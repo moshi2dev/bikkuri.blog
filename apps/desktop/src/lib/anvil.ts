@@ -2,10 +2,9 @@ import { createWalletClient, http } from "viem";
 import { getCode } from "viem/actions";
 import { anvil } from "viem/chains";
 
-// 新しい Anvil の先頭口座が最初にデプロイする MockJPYC と 2 番目の口座。
+// 新しい Anvil の先頭口座が順にデプロイする MockJPYC と BikkuriBang。
 export const mockJpyc = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 export const testBang = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
-export const testRecipient = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
 
 export async function connectAnvil() {
   const client = createWalletClient({ chain: anvil, transport: http() });
