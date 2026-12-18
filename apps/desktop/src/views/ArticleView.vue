@@ -9,11 +9,13 @@ import ArticleChat from "../components/ArticleChat.vue";
 import ArticleCover from "../components/ArticleCover.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
+import { useBikkuriBang } from "../composables/useBikkuriBang";
 import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
+const { chain, recipient } = useBikkuriBang();
 const {
   data: article,
   isFetching,
@@ -37,7 +39,7 @@ const {
     <article v-else>
       <header>
         <h1>{{ article.title }}</h1>
-        <ArticleMeta :article="article" />
+        <ArticleMeta :article="article" :tip-recipient="chain ? recipient : undefined" />
       </header>
       <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
       <footer>

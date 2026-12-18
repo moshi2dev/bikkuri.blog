@@ -26,7 +26,7 @@ const popover = useTemplateRef<InstanceType<typeof Popover>>("popover");
     <template #icon><Info :size="16" /></template>
   </Button>
   <Popover ref="popover" :aria-label="label">
-    <code>{{ value }}</code>
+    <slot><code>{{ value }}</code></slot>
   </Popover>
 </template>
 
