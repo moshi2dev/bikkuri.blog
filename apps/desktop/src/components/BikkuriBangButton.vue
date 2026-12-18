@@ -103,6 +103,7 @@ onUnmounted(leaveArticle);
     <div
       v-if="confirmed && confirmed.total > 0n"
       class="bang-counts"
+      :class="{ 'bang-icons': !showTipCounts }"
       role="status"
       aria-label="送金済みのびっくりバン"
     >
@@ -173,6 +174,11 @@ onUnmounted(leaveArticle);
 
 .bang-count {
   flex-wrap: wrap;
+}
+
+.bang-icons,
+.bang-icons .bang-count {
+  gap: 0;
 }
 
 .bang-option label {
