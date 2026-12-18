@@ -12,6 +12,7 @@ import {
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 import {
+  formatArticleTipCount,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
@@ -49,6 +50,14 @@ test("連打中の合計金額を小数の丸め誤差なく表示する", () =>
   expect(formatTipTotal("10", 12)).toBe("120");
   expect(formatTipTotal("0.000000000000000001", 3)).toBe("0.000000000000000003");
   expect(formatTipTotal("invalid", 2)).toBeUndefined();
+});
+
+test("記事のびっくりバンは 10 個から合計個数を併記する", () => {
+  expect(formatArticleTipCount(0n)).toBe("💥 0");
+  expect(formatArticleTipCount(3n)).toBe("💥💥💥");
+  expect(formatArticleTipCount(9n)).toBe("💥".repeat(9));
+  expect(formatArticleTipCount(10n)).toBe(`${"💥".repeat(10)} 10`);
+  expect(formatArticleTipCount(9007199254740993n)).toBe(`${"💥".repeat(10)} 9007199254740993`);
 });
 
 test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
