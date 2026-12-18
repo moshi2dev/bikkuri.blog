@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ActionBar from "./ActionBar.vue";
 import BikkuriBangIcon from "./BikkuriBangIcon.vue";
+import ComposerCard from "./ComposerCard.vue";
 import Button from "primevue/button";
 import RadioButton from "primevue/radiobutton";
 import { computed, onUnmounted, ref, useId, watch } from "vue";
@@ -31,6 +31,7 @@ const {
   add,
   leaveArticle,
 } = useBikkuriBang();
+const canAdd = computed(() => !!chain && !pending.value && connected.value && !!recipient);
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
 const uncoloredCount = computed(() => {
@@ -38,6 +39,10 @@ const uncoloredCount = computed(() => {
   return result?.historyFailed ? result.total : (result?.other ?? 0n);
 });
 const tipCountFailed = ref(false);
+
+function addSelectedTip() {
+  if (canAdd.value) add(props.articleId, selectedAmount.value);
+}
 
 watch(
   [() => props.articleId, confirmedTipVersion],
@@ -65,41 +70,44 @@ onUnmounted(leaveArticle);
 </script>
 
 <template>
-  <ActionBar aria-label="びっくりバン">
-    <p v-if="!chain" role="alert">
-      VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
-    </p>
-    <p v-else-if="recipient">
-      {{ local ? "Anvil（開発用）" : amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で
-      {{ recipient }} に送金します。
-    </p>
-    <p v-if="chain">送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。</p>
-    <fieldset class="bang-prices">
-      <legend>びっくりバンの金額</legend>
-      <div class="bang-options">
-        <div v-for="{ name, color, amount } in bangPrices" :key="amount" class="bang-option">
-          <RadioButton
-            v-model="selectedAmount"
-            :input-id="`${priceGroupId}-${amount}`"
-            :name="priceGroupId"
-            :value="amount"
-            :aria-label="`${name} ${amount} ${currency}`"
-          />
-          <label :for="`${priceGroupId}-${amount}`">
-            <BikkuriBangIcon :color="color" />{{ amount }} {{ currency }}
-          </label>
+  <section class="bang-section" aria-label="びっくりバン">
+    <ComposerCard actions-label="びっくりバンの操作" @submit="addSelectedTip">
+      <fieldset class="bang-prices">
+        <legend>びっくりバンの金額</legend>
+        <div class="bang-options">
+          <div v-for="{ name, color, amount } in bangPrices" :key="amount" class="bang-option">
+            <RadioButton
+              v-model="selectedAmount"
+              :input-id="`${priceGroupId}-${amount}`"
+              :name="priceGroupId"
+              :value="amount"
+              :aria-label="`${name} ${amount} ${currency}`"
+            />
+            <label :for="`${priceGroupId}-${amount}`">
+              <BikkuriBangIcon :color="color" />{{ amount }} {{ currency }}
+            </label>
+          </div>
         </div>
-      </div>
-    </fieldset>
-    <Button
-      type="button"
-      severity="secondary"
-      label="びっくりバン"
-      :disabled="!chain || pending || !connected || !recipient"
-      @click="add(articleId, selectedAmount)"
-    >
-      <template #icon><BikkuriBangIcon :color="selectedColor" /></template>
-    </Button>
+      </fieldset>
+      <p v-if="!chain" role="alert">
+        VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
+      </p>
+      <p v-else-if="recipient" class="bang-note">
+        {{ local ? "Anvil（開発用）" : amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で
+        {{ recipient }} に送金します。
+      </p>
+      <p v-if="chain" class="bang-note">
+        送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。
+      </p>
+      <p v-if="chain && !connected" class="bang-note">
+        「アカウント」→「設定」でウォレットを接続してください。
+      </p>
+      <template #actions>
+        <Button type="submit" rounded label="びっくりバン" :disabled="!canAdd">
+          <template #icon><BikkuriBangIcon :color="selectedColor" /></template>
+        </Button>
+      </template>
+    </ComposerCard>
     <div
       v-if="confirmed && confirmed.total > 0n"
       class="bang-counts"
@@ -138,13 +146,35 @@ onUnmounted(leaveArticle);
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
     </p>
     <p v-else-if="count" role="status">投げ銭の設定を確認してください。</p>
-    <p v-if="chain && !connected">「アカウント」→「設定」でウォレットを接続してください。</p>
     <p v-if="tipMessage" role="status">{{ tipMessage }}</p>
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
-  </ActionBar>
+  </section>
 </template>
 
 <style scoped>
+.bang-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bang-section p {
+  margin: 0;
+}
+
+.bang-section [role="alert"] {
+  color: var(--p-red-700);
+}
+
+.bang-note {
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.bang-section :deep(.p-toolbar) {
+  justify-content: flex-start;
+  margin-block-start: 0.5rem;
+}
+
 .bang-prices {
   min-inline-size: 0;
   margin: 0;
@@ -154,6 +184,7 @@ onUnmounted(leaveArticle);
 
 .bang-prices legend {
   padding: 0;
+  font-weight: 650;
 }
 
 .bang-options,
