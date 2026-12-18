@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import ActionBar from "./ActionBar.vue";
-defineProps<{ title?: string }>();
+defineProps<{ title?: string; immersive?: boolean }>();
 </script>
 
 <template>
-  <div class="page">
-    <header>
+  <div class="page" :class="{ immersive }">
+    <header v-if="!immersive">
       <ActionBar aria-label="ナビゲーション">
         <strong>bikkuri.blog</strong>
         <template #end><slot name="actions" /></template>
@@ -32,6 +32,13 @@ defineProps<{ title?: string }>();
 header,
 main {
   margin-inline: auto;
+}
+.immersive {
+  padding: 0;
+}
+.immersive main {
+  max-width: none;
+  margin: 0;
 }
 header {
   max-width: 58rem;

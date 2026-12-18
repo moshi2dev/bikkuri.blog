@@ -14,6 +14,7 @@ import { relayUrl } from "../lib/relaySettings";
 const props = defineProps<{ address: string }>();
 const article = shallowRef<Article>();
 const running = ref(false);
+const generated = ref(false);
 const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
 
 async function load() {
@@ -30,9 +31,9 @@ onMounted(load);
 </script>
 
 <template>
-  <AppLayout>
+  <AppLayout :immersive="generated">
     <template #actions><AccountMenu :running="running" /></template>
-    <AppLink to="/#article-list-title" severity="secondary" text>
+    <AppLink v-if="!generated" to="/#article-list-title" severity="secondary" text>
       <ArrowLeft :size="16" />記事一覧に戻る
     </AppLink>
     <p v-if="state === 'loading'" role="status">記事を取得中…</p>
@@ -42,12 +43,20 @@ onMounted(load);
       <Button type="button" severity="secondary" label="再試行" @click="load" />
     </div>
     <article v-else-if="article">
-      <header>
+      <header v-if="!generated">
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
-      <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
-      <ArticleChat :prompt="article.content" v-model:running="running" />
+      <ArticleCover
+        v-if="!generated && article.imageUrl"
+        class="article-cover"
+        :image-url="article.imageUrl"
+      />
+      <ArticleChat
+        :prompt="article.content"
+        v-model:running="running"
+        v-model:generated="generated"
+      />
     </article>
   </AppLayout>
 </template>

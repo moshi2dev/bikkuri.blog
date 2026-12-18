@@ -2,9 +2,7 @@ import type { Citation } from "./citations";
 
 export type ArticleDocument = { html: string; css: string };
 
-export type ArticleChatMessage =
-  | { role: "user"; content: string }
-  | { role: "assistant"; content: string; preview: string; citations?: Citation[] };
+export type GeneratedArticle = { preview: string; citations?: Citation[] };
 
 export function parseArticleDocument(text: string): ArticleDocument | undefined {
   if (text.length > 48_000) return;

@@ -18,6 +18,19 @@ export function createArticlePreview({ html, css }: ArticleDocument): string | u
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}${style}</style>
+<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}</style>
+<style>${style}</style>
+<style>
+@media (prefers-reduced-motion:no-preference) {
+  body > article > * { animation: bikkuri-assemble 580ms ease-out 280ms both; }
+  body > article > :first-child { animation-delay: 60ms; }
+  body > article > :nth-child(2) { animation-delay: 160ms; }
+  body > article > :nth-child(3) { animation-delay: 240ms; }
+  @keyframes bikkuri-assemble {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; }
+  }
+}
+</style>
 </head><body>${root.outerHTML}</body></html>`;
 }

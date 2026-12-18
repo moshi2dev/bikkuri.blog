@@ -8,10 +8,10 @@ import IconButton from "./IconButton.vue";
 import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
-import ChatMessage from "./ChatMessage.vue";
+import GeneratedArticleView from "./GeneratedArticleView.vue";
 import ChatDock from "./ChatDock.vue";
-import { recentConversation } from "../lib/conversation";
-import { parseArticleDocument, type ArticleChatMessage } from "../lib/articleDocument";
+import { recentConversation, type Message } from "../lib/conversation";
+import { parseArticleDocument, type GeneratedArticle } from "../lib/articleDocument";
 import { createArticlePreview } from "../lib/articlePreview";
 import type { Citation } from "../lib/citations";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
@@ -21,11 +21,13 @@ const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref(props.prompt);
-const messages = ref<ArticleChatMessage[]>([]);
+const messages = ref<Message[]>([]);
+const result = ref<GeneratedArticle>();
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
 const running = defineModel<boolean>("running", { required: true });
+const generated = defineModel<boolean>("generated", { required: true });
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
@@ -57,10 +59,7 @@ async function sendMessage() {
     const stream = chatgpt.runPrompt({
       model: selectedModel.value,
       webSearch: webSearch.value,
-      messages: recentConversation(messages.value, user).map(({ role, content }) => ({
-        role,
-        content,
-      })),
+      messages: recentConversation(messages.value, user),
     });
     for await (const chunk of stream) {
       text += chunk.text;
@@ -69,7 +68,9 @@ async function sendMessage() {
     const article = parseArticleDocument(text);
     const preview = article && createArticlePreview(article);
     if (!preview) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
-    messages.value.push(user, { role: "assistant", content: text, preview, citations });
+    messages.value.push(user, { role: "assistant", content: text });
+    result.value = { preview, citations };
+    generated.value = true;
     messageInput.value = "";
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
@@ -80,6 +81,9 @@ async function sendMessage() {
 
 function clearConversation() {
   messages.value = [];
+  result.value = undefined;
+  generated.value = false;
+  messageInput.value = props.prompt;
   errorMessage.value = "";
 }
 
@@ -93,13 +97,11 @@ watch(
 </script>
 
 <template>
-  <section aria-label="チャット">
-    <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
-    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
-    <ol aria-label="会話" aria-live="polite" :aria-busy="running">
-      <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
-    </ol>
+  <section aria-label="チャット" :class="{ 'generated-layout': result }">
+    <GeneratedArticleView v-if="result" :key="messages.length" :article="result" />
+    <p v-if="!result && !session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <ChatDock>
+      <p v-if="errorMessage" class="generation-error" role="alert">{{ errorMessage }}</p>
       <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
         <Textarea
           class="message"
@@ -156,8 +158,16 @@ watch(
   min-height: 4.35rem;
   max-height: 16rem;
 }
-ol {
-  list-style: none;
-  padding: 0;
+.generated-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+.generation-error {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--p-card-border-radius);
+  background: var(--p-red-50);
+  color: var(--p-red-700);
 }
 </style>
