@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 
@@ -41,13 +44,13 @@ async function publish() {
   <form aria-labelledby="article-heading" @submit.prevent="publish">
     <h2 id="article-heading">記事を書く</h2>
     <label for="article-title">タイトル</label>
-    <input id="article-title" v-model="title" required :disabled="pending" />
+    <InputText id="article-title" v-model="title" fluid required :disabled="pending" />
     <label for="article-content">本文（Markdown）</label>
-    <textarea id="article-content" v-model="content" rows="5" required :disabled="pending" />
+    <Textarea id="article-content" v-model="content" rows="5" fluid required :disabled="pending" />
     <small v-if="relayUrl">投稿先は {{ relayUrl }} です。</small>
-    <button type="submit" :disabled="!canPublish">
-      {{ pending ? "投稿中…" : "記事を投稿" }}
-    </button>
+    <div>
+      <Button type="submit" :label="pending ? '投稿中…' : '記事を投稿'" :disabled="!canPublish" />
+    </div>
     <output v-if="eventId"
       >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
     >
@@ -65,16 +68,6 @@ form {
 h2,
 p {
   margin: 0;
-}
-input,
-textarea {
-  min-width: 0;
-  padding: 0.5rem;
-  font: inherit;
-}
-button {
-  justify-self: start;
-  padding: 0.4rem 0.8rem;
 }
 small,
 output {

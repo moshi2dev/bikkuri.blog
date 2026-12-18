@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from "primevue/button";
 import { onMounted, ref, shallowRef } from "vue";
 import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
@@ -34,7 +35,7 @@ onMounted(load);
     <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
     <div v-else-if="state === 'failed'">
       <p role="alert">記事を取得できませんでした。</p>
-      <button type="button" @click="load">再試行</button>
+      <Button type="button" severity="secondary" label="再試行" @click="load" />
     </div>
     <article v-else-if="article">
       <header>
