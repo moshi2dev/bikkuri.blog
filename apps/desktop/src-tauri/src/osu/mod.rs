@@ -1,7 +1,9 @@
 mod callback;
 mod oauth;
 mod public_api;
+mod sign_in_state;
 pub(crate) use public_api::{public_api_token, require_player_login};
+pub(crate) use sign_in_state::OsuSignInState;
 
 use keyring::{Entry, Error as KeyringError};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -72,11 +74,16 @@ pub(crate) fn sign_out_osu() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) async fn begin_osu_sign_in(app: AppHandle) -> Result<OsuProfile, String> {
+pub(crate) async fn begin_osu_sign_in(
+    app: AppHandle,
+    state: tauri::State<'_, OsuSignInState>,
+) -> Result<OsuProfile, String> {
+    let attempt = state.start()?;
     tauri::async_runtime::spawn_blocking(move || {
         let owner = profile_key()?;
         let client = read(CLIENT_ACCOUNT)?.ok_or("osu!の接続設定が見つかりません。")?;
-        let profile = oauth::sign_in(app, &client)?;
+        let profile = oauth::sign_in(app, &client, &attempt)?;
+        attempt.check()?;
         if profile_key()? != owner {
             return Err(ERROR.to_owned());
         }
@@ -85,4 +92,11 @@ pub(crate) async fn begin_osu_sign_in(app: AppHandle) -> Result<OsuProfile, Stri
     })
     .await
     .map_err(|_| ERROR.to_owned())?
+}
+
+#[tauri::command]
+pub(crate) fn cancel_osu_sign_in(
+    state: tauri::State<'_, OsuSignInState>,
+) -> Result<(), &'static str> {
+    state.cancel()
 }

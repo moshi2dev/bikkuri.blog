@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import Button from "primevue/button";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import logo from "../assets/providers/osu/logo.png";
 import { osu, osuProfile } from "../lib/osu";
 import ActionBar from "./ActionBar.vue";
@@ -8,6 +9,8 @@ import ProviderButton from "./ProviderButton.vue";
 import SignOutButton from "./SignOutButton.vue";
 
 const pending = ref(false);
+const signingIn = ref(false);
+const cancelling = ref(false);
 const error = ref("");
 
 async function run(operation: () => Promise<unknown>) {
@@ -17,15 +20,39 @@ async function run(operation: () => Promise<unknown>) {
   try {
     await operation();
   } catch (cause) {
-    error.value = typeof cause === "string" ? cause : "osu!に接続できませんでした。";
+    if (cause !== "OSU_SIGN_IN_CANCELLED")
+      error.value = typeof cause === "string" ? cause : "osu!に接続できませんでした。";
   } finally {
     pending.value = false;
+  }
+}
+
+async function signIn() {
+  if (pending.value) return;
+  signingIn.value = true;
+  try {
+    await run(osu.signIn);
+  } finally {
+    signingIn.value = false;
+    cancelling.value = false;
+  }
+}
+
+async function cancel() {
+  if (!signingIn.value || cancelling.value) return;
+  cancelling.value = true;
+  try {
+    await osu.cancelSignIn();
+  } catch {
+    cancelling.value = false;
+    error.value = "osu!の認証をキャンセルできませんでした。";
   }
 }
 
 onMounted(() => {
   if (osu.available) void run(osu.getSession);
 });
+onBeforeUnmount(() => void cancel());
 </script>
 
 <template>
@@ -41,6 +68,14 @@ onMounted(() => {
     >
     <SignOutButton provider="osu!" :disabled="pending" @click="run(osu.signOut)" />
   </ActionBar>
+  <Button
+    v-else-if="signingIn"
+    label="osu!の認証をキャンセル"
+    severity="secondary"
+    rounded
+    :loading="cancelling"
+    @click="cancel"
+  />
   <ProviderButton
     v-else
     name="osu!"
@@ -48,7 +83,7 @@ onMounted(() => {
     :logo="logo"
     :loading="pending"
     :disabled="!osu.available || pending"
-    @click="run(osu.signIn)"
+    @click="signIn"
   />
   <p v-if="error" role="alert">{{ error }}</p>
 </template>

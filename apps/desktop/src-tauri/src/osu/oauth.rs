@@ -1,3 +1,4 @@
+use super::sign_in_state::Attempt;
 use super::{callback, OsuConfig, OsuProfile};
 use oauth2::{
     basic::BasicClient, AuthType, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
@@ -10,7 +11,11 @@ use tiny_http::Server;
 
 const ERROR: &str = "osu! の認証に失敗しました。クライアント設定を確認してください。";
 
-pub(super) fn sign_in(app: AppHandle, config: &OsuConfig) -> Result<OsuProfile, String> {
+pub(super) fn sign_in(
+    app: AppHandle,
+    config: &OsuConfig,
+    attempt: &Attempt,
+) -> Result<OsuProfile, String> {
     let id = config.client_id.trim();
     let secret = config.client_secret.trim();
     if id.is_empty()
@@ -35,10 +40,13 @@ pub(super) fn sign_in(app: AppHandle, config: &OsuConfig) -> Result<OsuProfile, 
         .url();
     let server =
         Server::http("127.0.0.1:5180").map_err(|_| "認証用のポート 5180 は使用中です。")?;
+    attempt.check()?;
     app.opener()
         .open_url(authorization.to_string(), None::<&str>)
         .map_err(|_| ERROR)?;
-    let code = callback::receive(&server, state)?;
+    let code = callback::receive(&server, state, attempt)?;
+    drop(server);
+    attempt.check()?;
     let http = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())
@@ -49,6 +57,7 @@ pub(super) fn sign_in(app: AppHandle, config: &OsuConfig) -> Result<OsuProfile, 
         .set_pkce_verifier(verifier)
         .request(&http)
         .map_err(|_| ERROR)?;
+    attempt.check()?;
     let profile: OsuProfile = http
         .get("https://osu.ppy.sh/api/v2/me")
         .header(reqwest::header::ACCEPT, "application/json")

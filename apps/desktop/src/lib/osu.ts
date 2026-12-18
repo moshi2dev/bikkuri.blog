@@ -17,6 +17,7 @@ export const osu = {
     osuProfile.value = profile;
     return profile;
   },
+  cancelSignIn: () => invoke<void>("cancel_osu_sign_in"),
   async signOut() {
     await invoke<void>("sign_out_osu");
     osuProfile.value = null;

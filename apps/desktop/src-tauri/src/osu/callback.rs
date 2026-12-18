@@ -1,3 +1,4 @@
+use super::sign_in_state::Attempt;
 use oauth2::CsrfToken;
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Response, Server};
@@ -26,12 +27,20 @@ fn callback_code(target: &str, state: &str) -> Option<Result<String, &'static st
     }
 }
 
-pub(super) fn receive(server: &Server, state: CsrfToken) -> Result<String, String> {
+pub(super) fn receive(
+    server: &Server,
+    state: CsrfToken,
+    attempt: &Attempt,
+) -> Result<String, String> {
     let deadline = Instant::now() + Duration::from_secs(180);
-    while let Some(request) = server
-        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-        .map_err(|_| super::ERROR)?
-    {
+    while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+        attempt.check()?;
+        let Some(request) = server
+            .recv_timeout(remaining.min(Duration::from_millis(100)))
+            .map_err(|_| super::ERROR)?
+        else {
+            continue;
+        };
         let host = request
             .headers()
             .iter()
@@ -64,7 +73,26 @@ fn callback_response(accepted: bool) -> Response<std::io::Cursor<Vec<u8>>> {
 
 #[cfg(test)]
 mod tests {
-    use super::callback_code;
+    use super::{callback_code, receive, CsrfToken, Server};
+    use crate::osu::sign_in_state::{OsuSignInState, CANCELLED};
+
+    #[test]
+    fn cancelling_stops_the_callback_wait_and_allows_the_next_attempt() {
+        let state = OsuSignInState::default();
+        let attempt = state.start().unwrap();
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let address = server.server_addr().to_ip().unwrap();
+        state.cancel().unwrap();
+        assert_eq!(
+            receive(&server, CsrfToken::new("test".to_owned()), &attempt),
+            Err(CANCELLED.to_owned())
+        );
+        assert!(state.start().is_err());
+        drop(server);
+        assert!(std::net::TcpListener::bind(address).is_ok());
+        drop(attempt);
+        assert!(state.start().unwrap().check().is_ok());
+    }
 
     #[test]
     fn accepts_only_the_expected_callback() {

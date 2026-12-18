@@ -23,6 +23,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
         .manage(chatgpt::OAuthState::default())
+        .manage(osu::OsuSignInState::default())
         .manage(playback::PlaybackState::default())
         .invoke_handler(tauri::generate_handler![
             article::publish_article,
@@ -34,6 +35,7 @@ pub fn run() {
             chatgpt::run_prompt,
             osu::get_osu_session,
             osu::begin_osu_sign_in,
+            osu::cancel_osu_sign_in,
             osu::sign_out_osu,
             playlist::select_playlist,
             media::load_track_media,
