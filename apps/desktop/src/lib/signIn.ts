@@ -3,9 +3,11 @@ import { chatgpt } from "./chatgpt";
 import { ERROR_CODES, getErrorMessage } from "./errors";
 import { endSession, refreshSession, session, sessionError } from "./session";
 
+type StatusNotice = { severity: "info" | "success" | "warn"; summary: string };
+
 export const canSignIn = chatgpt.available;
 export const signingOut = ref(false);
-export const statusNotice = ref<{ severity: "info" | "success" | "warn"; summary: string }>();
+export const statusNotice = ref<StatusNotice | undefined>(undefined);
 export const signingIn = ref(false);
 
 export async function signIn() {
