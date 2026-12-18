@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from "vue";
-import { createPublicClient, createWalletClient, custom, erc20Abi, http } from "viem";
+import { computed, onUnmounted, ref } from "vue";
+import { useTipBatch } from "../composables/useTipBatch";
+import { createPublicClient, createWalletClient, custom, erc20Abi, formatUnits, http } from "viem";
 import { anvil, polygon } from "viem/chains";
 import { connectAnvil, mockJpyc, testRecipient } from "../lib/anvil";
 import {
+  formatTipTotal,
   hasTipTransfer,
   tipAmount,
   tipRequestError,
   tipSettings,
   walletConnectProjectId,
+  walletRejectionCode,
 } from "../lib/tip";
 import * as v from "valibot";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
@@ -17,6 +20,7 @@ const local = import.meta.env.DEV && import.meta.env.VITE_TIP_NETWORK === "anvil
 const chain = local ? anvil : polygon;
 const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
 const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
+const currency = local ? "模擬 JPYC" : "JPYC";
 const token = local ? mockJpyc : import.meta.env.VITE_JPYC_CONTRACT_ADDRESS;
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 const pending = ref(false);
@@ -25,13 +29,19 @@ const transaction = ref("");
 const connected = ref(false);
 let testWallet: Awaited<ReturnType<typeof connectAnvil>> | undefined;
 let provider: EthereumProvider | undefined;
+const { count, sending, add, cancel } = useTipBatch(sendTip);
+const queuedTotal = computed(() => formatTipTotal(amount, count.value));
 
 function handleDisconnect() {
+  cancel();
   connected.value = false;
   if (!pending.value) message.value = "ウォレットの接続が切れました。";
 }
 
-onUnmounted(() => provider?.removeListener("disconnect", handleDisconnect));
+onUnmounted(() => {
+  connected.value = false;
+  provider?.removeListener("disconnect", handleDisconnect);
+});
 
 async function connectWallet() {
   if (pending.value || connected.value) return;
@@ -71,7 +81,7 @@ async function connectWallet() {
   }
 }
 
-async function sendTip() {
+async function sendTip(times: number) {
   if (pending.value || !connected.value) return;
   const wallet = local
     ? testWallet
@@ -82,9 +92,9 @@ async function sendTip() {
     handleDisconnect();
     return;
   }
-  pending.value = true;
-  message.value = "";
   transaction.value = "";
+  message.value = `${times} 回分の送金を準備しています。`;
+  let outcomeUnknown = false;
   try {
     const settings = v.safeParse(tipSettings, { recipient, token, amount });
     if (!settings.success) {
@@ -101,8 +111,13 @@ async function sendTip() {
       abi: erc20Abi,
       functionName: "decimals",
     });
-    const value = v.parse(tipAmount(decimals), settings.output.amount);
-    message.value = local ? "Anvil で送金しています。" : "ウォレットで送金を承認してください。";
+    if (!connected.value) return;
+    const value = v.parse(tipAmount(decimals), settings.output.amount) * BigInt(times);
+    const total = `${times} 回分（${formatUnits(value, decimals)} ${currency}）`;
+    message.value = local
+      ? `Anvil で${total}を送金しています。`
+      : `ウォレットで${total}の送金を承認してください。`;
+    outcomeUnknown = true;
     const hash = await wallet
       .writeContract({
         account,
@@ -112,6 +127,7 @@ async function sendTip() {
         args: [recipientAddress, value],
       })
       .catch(async (error: unknown) => {
+        outcomeUnknown = !walletRejectionCode(error);
         if (local) throw error;
         message.value = await tipRequestError(error, () => {
           message.value = "送金依頼が拒否されました。手数料用の POL 残高を確認しています。";
@@ -122,13 +138,15 @@ async function sendTip() {
     transaction.value = hash;
     message.value = "送金の確定を待っています。";
     const receipt = await client.waitForTransactionReceipt({ hash });
-    if (receipt.status !== "success") {
+    if (receipt.status === "reverted") {
+      outcomeUnknown = false;
       message.value = "送金に失敗しました。";
       return;
     }
     const transferred = hasTipTransfer(receipt, tokenAddress, account, recipientAddress, value);
+    outcomeUnknown = !transferred;
     message.value = transferred
-      ? "びっくりバンを送金しました。"
+      ? `びっくりバン ${total}を送金しました。`
       : "送金を確認できませんでした。トランザクションを確認してください。";
   } catch (error) {
     message.value = transaction.value
@@ -137,11 +155,15 @@ async function sendTip() {
         ? error.message
         : "送金に失敗しました。";
   } finally {
-    pending.value = false;
+    if (outcomeUnknown && count.value) {
+      message.value += ` 送金結果が不明なため、待機中の ${count.value} 回分は取り消しました。`;
+      cancel();
+    }
   }
 }
 async function disconnectWallet() {
-  if (pending.value) return;
+  if (pending.value || sending.value) return;
+  cancel();
   pending.value = true;
   try {
     if (provider?.session) await provider.disconnect();
@@ -158,17 +180,23 @@ async function disconnectWallet() {
 
 <template>
   <section>
-    <p v-if="local">Anvil（開発用）で {{ amount }} 模擬 JPYC を {{ recipient }} に送金します。</p>
-    <p v-else-if="recipient && amount">
-      Polygon で {{ amount }} JPYC を {{ recipient }} に送金します。
+    <p v-if="local">
+      Anvil（開発用）で 1 回あたり {{ amount }} 模擬 JPYC を {{ recipient }} に送金します。
     </p>
-    <button v-if="!connected" type="button" :disabled="pending" @click="connectWallet">
+    <p v-else-if="recipient && amount">
+      Polygon で 1 回あたり {{ amount }} JPYC を {{ recipient }} に送金します。
+    </p>
+    <button v-if="!connected" type="button" :disabled="pending || sending" @click="connectWallet">
       {{ local ? "テスト口座に接続" : "ウォレットを接続" }}
     </button>
-    <button v-else type="button" :disabled="pending" @click="disconnectWallet">
+    <button v-else type="button" :disabled="pending || sending" @click="disconnectWallet">
       {{ local ? "テスト口座を切断" : "ウォレットを変更" }}
     </button>
-    <button type="button" :disabled="pending || !connected" @click="sendTip">びっくりバン</button>
+    <button type="button" :disabled="pending || !connected" @click="add">びっくりバン</button>
+    <p v-if="count && queuedTotal" role="status">
+      送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
+    </p>
+    <p v-else-if="count" role="status">投げ銭の設定を確認してください。</p>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
   </section>

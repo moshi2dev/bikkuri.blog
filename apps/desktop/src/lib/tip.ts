@@ -1,5 +1,6 @@
 import {
   erc20Abi,
+  formatUnits,
   isAddress,
   parseEventLogs,
   parseUnits,
@@ -22,6 +23,13 @@ export const tipSettings = v.object({
 });
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
+
+export function formatTipTotal(amount: string, count: number) {
+  // 連打中はコントラクトを照会せず、設定金額の小数桁数で計算する。
+  const decimals = amount.split(".")[1]?.length ?? 0;
+  const unit = v.safeParse(tipAmount(decimals), amount);
+  return unit.success ? formatUnits(unit.output * BigInt(count), decimals) : undefined;
+}
 
 export function tipAmount(decimals: number) {
   return v.pipe(
@@ -52,7 +60,7 @@ export function hasTipTransfer(
   );
 }
 
-function walletRejectionCode(error: unknown) {
+export function walletRejectionCode(error: unknown) {
   const seen = new Set<object>();
   let current = error;
   while (typeof current === "object" && current !== null && !seen.has(current)) {

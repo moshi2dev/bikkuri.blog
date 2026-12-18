@@ -2,6 +2,7 @@ import { expect, test, vi } from "vite-plus/test";
 import { encodeEventTopics, erc20Abi, toHex, type TransactionReceipt } from "viem";
 import * as v from "valibot";
 import {
+  formatTipTotal,
   hasTipTransfer,
   tipAmount,
   tipRequestError,
@@ -13,6 +14,13 @@ const token = "0x1111111111111111111111111111111111111111";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
+
+test("連打中の合計金額を小数の丸め誤差なく表示する", () => {
+  expect(formatTipTotal("0.1", 3)).toBe("0.3");
+  expect(formatTipTotal("10", 12)).toBe("120");
+  expect(formatTipTotal("0.000000000000000001", 3)).toBe("0.000000000000000003");
+  expect(formatTipTotal("invalid", 2)).toBeUndefined();
+});
 
 test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
   const settings = { token, recipient: to, amount: "10.25" };
