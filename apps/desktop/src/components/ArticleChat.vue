@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowUp, Globe, LoaderCircle, Trash2 } from "@lucide/vue";
+import Button from "primevue/button";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
@@ -78,8 +79,8 @@ function sendShortcut(event: KeyboardEvent) {
   <ChatDock>
     <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
       <li v-for="(message, index) in messages" :key="index" :class="message.role">
-        <strong>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</strong>
-        <p>{{ message.content }}</p>
+        <span class="speaker">{{ message.role === "user" ? "質問：" : "返答：" }}</span>
+        <span class="message-text">{{ message.content }}</span>
       </li>
     </ol>
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
@@ -106,13 +107,19 @@ function sendShortcut(event: KeyboardEvent) {
           :disabled="busy"
           @click="messages = []"
         />
-        <IconButton
-          :icon="Globe"
-          label="Web検索を使う"
+        <Button
+          class="web-search"
+          type="button"
+          label="Web"
+          aria-label="Web検索を使う"
+          severity="secondary"
+          text
           :aria-pressed="webSearch"
           :disabled="busy"
           @click="webSearch = !webSearch"
-        />
+        >
+          <template #icon><Globe :size="18" aria-hidden="true" /></template>
+        </Button>
         <ModelPicker
           v-model="selectedModel"
           :models="models"
@@ -163,23 +170,46 @@ function sendShortcut(event: KeyboardEvent) {
   list-style: none;
 }
 .history li {
+  --bubble-background: var(--p-surface-100);
+  position: relative;
   justify-self: start;
   max-width: 90%;
   padding: 0.55rem 0.8rem;
   border-radius: var(--p-card-border-radius);
-  background: var(--p-surface-100);
+  background: var(--bubble-background);
 }
-.history strong {
-  font-size: 0.875rem;
-}
-.history p {
-  margin: 0.25rem 0 0;
+.message-text {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.history li::before {
+  content: "";
+  position: absolute;
+  bottom: 0.55rem;
+  inset-inline-start: -0.4rem;
+  width: 0.5rem;
+  height: 0.65rem;
+  background: var(--bubble-background);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
 .history .user {
+  --bubble-background: var(--p-surface-200);
   justify-self: end;
-  background: var(--p-surface-200);
+}
+.history .user::before {
+  inset-inline: auto -0.4rem;
+  transform: scaleX(-1);
+}
+.speaker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.web-search[aria-pressed="true"] {
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
 }
 .chat-error {
   margin-inline: 1rem;
