@@ -68,15 +68,19 @@ async function close() {
   width: min(26rem, calc(100vw - 2 * clamp(1rem, 5vw, 5rem)));
   max-height: 68dvh;
   overflow: auto;
+  border: 1px solid var(--p-surface-300);
   border-radius: var(--p-card-border-radius);
   background: var(--p-surface-0);
-  box-shadow: var(--p-card-shadow);
+  box-shadow:
+    0 4px 12px #29242d1f,
+    0 20px 48px #29242d33;
 }
 .chat-panel-header {
   position: sticky;
   top: 0;
   z-index: 1;
   padding: 0.5rem 0.75rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--p-surface-200);
   background: var(--p-surface-100);
 }
 </style>
