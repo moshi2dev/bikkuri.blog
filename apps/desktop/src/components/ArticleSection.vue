@@ -50,13 +50,11 @@ onMounted(refresh);
         >
           <ArticleCover :image-url="article.imageUrl" />
           <span class="article-caption">
-            <span>
-              <strong>{{ article.title }}</strong>
-              <ArticleMeta :article="article" />
-            </span>
+            <strong>{{ article.title }}</strong>
             <ChevronRight :size="18" aria-hidden="true" />
           </span>
         </AppLink>
+        <ArticleMeta class="article-meta" :article="article" />
       </li>
     </ol>
   </section>
@@ -90,10 +88,12 @@ ol {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  height: 100%;
   width: 100%;
   text-align: start;
   border-radius: var(--p-card-border-radius);
+}
+.article-meta {
+  margin-inline: var(--p-button-padding-x);
 }
 .article-caption {
   display: flex;
