@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import ActionBar from "./ActionBar.vue";
+import BikkuriBangIcon from "./BikkuriBangIcon.vue";
 import Button from "primevue/button";
 import { onUnmounted, ref, watch } from "vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
-import { formatArticleTipCount } from "../lib/tip";
+import { bangPrices } from "../lib/tip";
 
 const props = defineProps<{ articleId: string }>();
 
@@ -12,7 +13,6 @@ const {
   local,
   amoy,
   recipient,
-  amount,
   currency,
   connected,
   pending,
@@ -21,29 +21,29 @@ const {
   tipMessage,
   transaction,
   confirmedTipVersion,
-  readArticleTipCount,
+  readArticleTipBreakdown,
   add,
   leaveArticle,
 } = useBikkuriBang();
-const articleTipCount = ref<bigint>();
+const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const tipCountFailed = ref(false);
 
 watch(
   [() => props.articleId, confirmedTipVersion],
   async ([articleId], [previousArticleId], onCleanup) => {
     if (!chain) return;
-    if (previousArticleId !== articleId) articleTipCount.value = undefined;
+    if (previousArticleId !== articleId) confirmed.value = undefined;
     tipCountFailed.value = false;
     let current = true;
     onCleanup(() => {
       current = false;
     });
     try {
-      const confirmed = await readArticleTipCount(articleId);
-      if (current) articleTipCount.value = confirmed;
+      const result = await readArticleTipBreakdown(articleId);
+      if (current) confirmed.value = result;
     } catch {
       if (!current) return;
-      articleTipCount.value = undefined;
+      confirmed.value = undefined;
       tipCountFailed.value = true;
     }
   },
@@ -58,22 +58,45 @@ onUnmounted(leaveArticle);
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
     </p>
-    <p v-else-if="local">
-      Anvil（開発用）で 1 回あたり {{ amount }} 模擬 JPYC を {{ recipient }} に送金します。
-    </p>
-    <p v-else-if="recipient && amount">
-      {{ amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で 1 回あたり {{ amount }}
-      {{ currency }} を {{ recipient }} に送金します。
+    <p v-else-if="recipient">
+      {{ local ? "Anvil（開発用）" : amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で
+      {{ recipient }} に送金します。
     </p>
     <p v-if="chain">送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。</p>
-    <Button severity="secondary" :disabled="pending || !connected" @click="add(articleId)"
-      >びっくりバン</Button
-    >
-    <span v-if="articleTipCount !== undefined" role="status">
-      <span role="img" :aria-label="`びっくりバン ${articleTipCount} 個`">
-        {{ formatArticleTipCount(articleTipCount) }}
+    <div class="bang-options" role="group" aria-label="びっくりバンの金額">
+      <Button
+        v-for="{ name, color, amount } in bangPrices"
+        :key="name"
+        severity="secondary"
+        :label="`${amount} ${currency}`"
+        :aria-label="`${name}のびっくりバン ${amount} ${currency}`"
+        :disabled="!chain || pending || !connected || !recipient"
+        @click="add(articleId, amount)"
+      >
+        <template #icon><BikkuriBangIcon :color="color" /></template>
+      </Button>
+    </div>
+    <div v-if="confirmed" class="bang-counts" role="status" aria-label="送金済みのびっくりバン">
+      <span
+        v-for="{ name, color, amount, count: times } in confirmed.colors"
+        :key="name"
+        class="bang-count"
+        role="img"
+        :aria-label="`${name}のびっくりバン ${times} 個`"
+        :title="`${amount} ${currency}`"
+      >
+        <BikkuriBangIcon :color="color" />{{ times }}
       </span>
-    </span>
+      <span
+        v-if="confirmed.other > 0n || confirmed.total === 0n || confirmed.historyFailed"
+        class="bang-count"
+        role="img"
+        :aria-label="`びっくりバン ${confirmed.historyFailed ? confirmed.total : confirmed.other} 個`"
+      >
+        <BikkuriBangIcon />{{ confirmed.historyFailed ? confirmed.total : confirmed.other }}
+      </span>
+      <span v-if="confirmed.historyFailed">色ごとの個数を取得できませんでした。</span>
+    </div>
     <p v-else-if="tipCountFailed" role="status">びっくりバンの個数を取得できませんでした。</p>
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
@@ -84,3 +107,19 @@ onUnmounted(leaveArticle);
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
   </ActionBar>
 </template>
+
+<style scoped>
+.bang-options,
+.bang-counts,
+.bang-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bang-options,
+.bang-counts {
+  gap: 0.5rem;
+}
+</style>

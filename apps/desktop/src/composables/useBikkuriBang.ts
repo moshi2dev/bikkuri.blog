@@ -5,6 +5,8 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
+  decodeFunctionResult,
+  encodeFunctionData,
   isAddressEqual,
   erc20Abi,
   formatUnits,
@@ -15,6 +17,7 @@ import { connectAnvil, testBang, mockJpyc, testRecipient } from "../lib/anvil";
 import {
   tipCalls,
   tipChain,
+  bangPrices,
   formatTipTotal,
   hasTipTransfer,
   tipAddress,
@@ -27,6 +30,7 @@ import {
   walletRejectionCode,
 } from "../lib/tip";
 import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
+import { groupTipColors, readTipHistory } from "../lib/tipHistory";
 import { session } from "../lib/session";
 import * as v from "valibot";
 import type { WalletClient, Transport, Chain } from "viem";
@@ -38,7 +42,6 @@ function createBikkuriBang() {
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
   const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
-  const amount = import.meta.env.VITE_TIP_AMOUNT_JPYC || (local ? "10" : "");
   const currency = local ? "模擬 JPYC" : amoy ? "テスト用 JPYC" : "JPYC";
   const token = local
     ? mockJpyc
@@ -59,27 +62,87 @@ function createBikkuriBang() {
   const connected = ref(false);
   let testWallet: Awaited<ReturnType<typeof connectAnvil>> | undefined;
   let provider: Awaited<ReturnType<typeof EthereumProvider.init>> | undefined;
-  const { count, sending, add: enqueue, cancel } = useTipBatch(sendTip);
-  const queuedTotal = computed(() => formatTipTotal(amount, count.value));
+  const { amounts, count, sending, add: enqueue, cancel } = useTipBatch(sendTip);
+  const queuedTotal = computed(() => formatTipTotal(amounts));
 
   let revision = 0;
   let tipRevision = 0;
   let queuedArticleId: string | undefined;
 
-  async function readArticleTipCount(articleId: string) {
+  async function readArticleTipCount(articleId: string, blockNumber?: bigint) {
     if (!client) throw new Error("投げ銭のネットワークを確認してください。");
     return client.readContract({
       address: v.parse(tipAddress, bang),
       abi: bikkuriBangAbi,
       functionName: "tipCount",
       args: [v.parse(tipArticleEventId, articleId)],
+      blockNumber,
     });
   }
 
-  function add(articleId: string) {
-    if (queuedArticleId !== articleId) cancel();
+  async function readArticleTipBreakdown(articleId: string) {
+    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
+    const address = v.parse(tipAddress, bang);
+    const args = [v.parse(tipArticleEventId, articleId)] as const;
+    const head = await client.getBlockNumber({ cacheTime: 0 });
+    const total = await readArticleTipCount(articleId, head);
+    if (total === 0n) return { total, colors: [], other: 0n, historyFailed: false };
+
+    try {
+      const data = encodeFunctionData({ abi: bikkuriBangAbi, functionName: "tipCount", args });
+      const [counts, tokenAddress] = await Promise.all([
+        readTipHistory(
+          head,
+          total,
+          async (blockNumber) => {
+            const { data: result } = await client.call({ to: address, data, blockNumber });
+            // デプロイ前のブロックにはコントラクトが存在しない。
+            if (!result || result === "0x") return 0n;
+            return decodeFunctionResult({
+              abi: bikkuriBangAbi,
+              functionName: "tipCount",
+              data: result,
+            });
+          },
+          async (fromBlock, toBlock) => {
+            const logs = await client.getContractEvents({
+              address,
+              abi: bikkuriBangAbi,
+              eventName: "TipBatchRecorded",
+              args: { articleEventId: args[0] },
+              fromBlock,
+              toBlock,
+              strict: true,
+            });
+            return logs.map((log) => log.args);
+          },
+        ),
+        client.readContract({
+          address,
+          abi: bikkuriBangAbi,
+          functionName: "token",
+          blockNumber: head,
+        }),
+      ]);
+      const decimals = await client.readContract({
+        address: tokenAddress,
+        abi: erc20Abi,
+        functionName: "decimals",
+        blockNumber: head,
+      });
+      return { total, ...groupTipColors(counts, decimals), historyFailed: false };
+    } catch {
+      return { total, colors: [], other: 0n, historyFailed: true };
+    }
+  }
+
+  function add(articleId: string, amount: (typeof bangPrices)[number]["amount"]) {
+    if (queuedArticleId !== articleId) {
+      tipRevision++;
+      cancel();
+    }
     queuedArticleId = articleId;
-    enqueue();
+    enqueue(amount);
   }
 
   function leaveArticle() {
@@ -165,7 +228,7 @@ function createBikkuriBang() {
     }
   }
 
-  async function sendTip(times: number) {
+  async function sendTip(amount: string, times: number) {
     const articleEventId = queuedArticleId;
     if (!articleEventId || !chain || !client || pending.value || !connected.value) return;
     const wallet: WalletClient<Transport, Chain> | undefined = local
@@ -369,7 +432,6 @@ function createBikkuriBang() {
     local,
     amoy,
     recipient,
-    amount,
     currency,
     pending,
     connected,
@@ -382,7 +444,7 @@ function createBikkuriBang() {
     tipMessage,
     transaction,
     confirmedTipVersion,
-    readArticleTipCount,
+    readArticleTipBreakdown,
     add,
     leaveArticle,
   };
