@@ -27,9 +27,9 @@ import logo from "../../app-icon.svg";
   overflow: clip;
   color: var(--p-text-color);
   background:
-    radial-gradient(ellipse at 82% 18%, #fff 0%, transparent 38%),
-    radial-gradient(ellipse at 15% 78%, #d6c8f9 0%, transparent 51%),
-    radial-gradient(ellipse at 77% 75%, #d7e9f5 0%, transparent 48%), #f1edf8;
+    radial-gradient(ellipse at 80% 12%, #fff 0%, transparent 47%),
+    radial-gradient(ellipse at 15% 85%, #e3d8fc 0%, transparent 58%),
+    radial-gradient(ellipse at 86% 76%, #dcedfa 0%, transparent 54%), #f7f5fc;
   font:
     1rem/1.6 system-ui,
     sans-serif;
@@ -45,11 +45,9 @@ import logo from "../../app-icon.svg";
 
 .auth-page::before {
   inset: 0;
-  background:
-    linear-gradient(90deg, #65548c20 1px, transparent 1px),
-    linear-gradient(#65548c20 1px, transparent 1px);
-  background-size: 2rem 2rem;
-  mask-image: linear-gradient(150deg, #0000 4%, #000 50%, #0008 92%);
+  background-image: radial-gradient(circle, #66509d54 1px, transparent 1.6px);
+  background-size: 0.9rem 0.9rem;
+  mask-image: radial-gradient(ellipse at 22% 84%, #000 5%, #000b 36%, transparent 76%);
 }
 
 .auth-page::after {
