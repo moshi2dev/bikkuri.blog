@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { listArticles } from "./articles";
+import { getArticle, listArticles } from "./articles";
 import { fetchEvents } from "./nostr";
 
 vi.mock("./nostr", () => ({ fetchEvents: vi.fn() }));
@@ -51,4 +51,54 @@ test("日時を表示できない記事だけを除外する", async () => {
   vi.mocked(fetchEvents).mockResolvedValueOnce([post(Number.MAX_SAFE_INTEGER), post(1)]);
   const articles = await listArticles(relayUrl);
   expect(articles.map((article) => article.id)).toEqual(["1"]);
+});
+
+test("著者と d タグを指定し、編集で ID が変わった記事の最新版を取得する", async () => {
+  const tags = [["d", " post "]];
+  const original = { ...post(1), tags };
+  const edited = { ...post(2), tags: [...tags, ["title", "更新後"]], content: "1 行目\n  2 行目" };
+  vi.mocked(fetchEvents).mockResolvedValueOnce([original, edited]);
+
+  const article = await getArticle(relayUrl, { id: "1", pubkey: "alice", d: " post " });
+  expect(fetchEvents).toHaveBeenCalledWith(relayUrl, {
+    kinds: [30023],
+    authors: ["alice"],
+    "#d": [" post "],
+    limit: 1,
+  });
+  expect(article).toMatchObject({ id: "2", title: "更新後", content: "1 行目\n  2 行目" });
+});
+
+test("d タグがない記事はイベント ID で取得する", async () => {
+  vi.mocked(fetchEvents).mockResolvedValueOnce([{ ...post(1), tags: [] }]);
+  const article = await getArticle(relayUrl, { id: "1", pubkey: "alice", d: undefined });
+  expect(fetchEvents).toHaveBeenCalledWith(relayUrl, { kinds: [30023], ids: ["1"], limit: 1 });
+  expect(article?.content).toBe("本文1");
+});
+
+test("2 番目の d タグだけが一致する別の記事は表示しない", async () => {
+  const other = {
+    ...post(2),
+    tags: [
+      ["d", "other"],
+      ["d", "target"],
+    ],
+  };
+  vi.mocked(fetchEvents).mockResolvedValueOnce([other]);
+  const article = await getArticle(relayUrl, { id: "1", pubkey: "alice", d: "target" });
+  expect(article).toBeUndefined();
+});
+
+test("空の d タグも指定し、記事が見つからない場合と取得失敗を区別する", async () => {
+  const target = { id: "1", pubkey: "alice", d: "" };
+  vi.mocked(fetchEvents).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("timeout"));
+
+  await expect(getArticle(relayUrl, target)).resolves.toBeUndefined();
+  expect(fetchEvents).toHaveBeenCalledWith(relayUrl, {
+    kinds: [30023],
+    authors: ["alice"],
+    "#d": [""],
+    limit: 1,
+  });
+  await expect(getArticle(relayUrl, target)).rejects.toThrow("timeout");
 });

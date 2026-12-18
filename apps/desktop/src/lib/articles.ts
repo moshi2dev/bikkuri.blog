@@ -4,6 +4,8 @@ import { fetchEvents } from "./nostr";
 
 const limit = 10;
 
+export type Article = NonNullable<ReturnType<typeof toArticle>>;
+
 function toArticle({ id, pubkey, tags, created_at, content }: Event) {
   const updatedAt = new Date(created_at * 1000);
   if (Number.isNaN(updatedAt.getTime())) return;
@@ -25,4 +27,17 @@ export async function listArticles(relayUrl: string) {
     .map(toArticle)
     .filter((article) => article !== undefined)
     .slice(0, limit);
+}
+
+export async function getArticle(
+  relayUrl: string,
+  { id, pubkey, d }: Pick<Article, "id" | "pubkey" | "d">,
+) {
+  // 編集でイベント ID が変わるため、d タグがない場合だけ ID を使う。
+  const target = d === undefined ? { ids: [id] } : { authors: [pubkey], "#d": [d] };
+  const events = await fetchEvents(relayUrl, { kinds: [LongFormArticle], ...target, limit: 1 });
+  // #d は複数の d タグのどれにも一致するため、一覧と同じく先頭の値で判定する。
+  return sortEvents(events)
+    .map(toArticle)
+    .find((article) => article && (d === undefined || article.d === d));
 }
