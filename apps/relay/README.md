@@ -3,6 +3,41 @@
 署名済みの投稿を保存し、購読中のクライアントに WebSocket で配信するローカル開発用のリレーです。
 [起動手順と接続先](../../README.md#リレーのローカル起動) はトップの README にあります。
 
+## Compose で Caddy と一緒に起動する
+
+以下は `apps/relay` で実行します。
+Podman には `podman-compose` などの Compose プロバイダーが必要です。
+Docker Compose を使う場合は `sudo podman compose` を `docker compose` に読み替えてください。
+
+ホストの Caddy などが TCP 80・443 番を使用している場合は、先に停止してください。
+初回は設定例をコピーします。
+
+```bash
+cp .env.example .env
+sudo podman compose up -d --build
+sudo podman compose logs -f
+```
+
+既定では `ws://<サーバーの IP アドレス>/` で暗号化せずに試験公開します。
+外部から接続できる人は誰でも署名済みのイベントを投稿できます。
+リレーの 8080 番はホストに公開しません。
+
+`.env.example` の `RELAY_ORIGIN_PATTERNS` は開発環境とビルド済みのデスクトップアプリに対応しています。
+別のホストで配信する Web アプリからも接続する場合は、そのホスト名をカンマ区切りで追加してください。
+
+WSS を使うには、ドメインの DNS をサーバーに向け、外部から TCP 80・443 番に接続できるようにします。
+`.env` の `RELAY_DOMAIN` を `relay.bikkuri.blog` などのホスト名に変更し、次のコマンドで反映します。
+
+```bash
+sudo podman compose up -d
+npx --yes wscat -c wss://relay.bikkuri.blog/
+```
+
+接続後に下記の「記事を購読する」の例を送り、`EOSE` が返ることを確認します。
+停止とコンテナの削除には `sudo podman compose down` を使います。
+記事と証明書は名前付きボリュームに残ります。
+`go run` で使う `./data/` の記事は自動で移行されません。
+
 ## 起動時の設定
 
 環境変数で設定を上書きできます。
