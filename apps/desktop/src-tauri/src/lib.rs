@@ -1,4 +1,6 @@
 mod article;
+#[cfg(target_os = "macos")]
+mod article_navigation;
 mod chatgpt;
 mod osu;
 
@@ -25,7 +27,11 @@ fn init_tls_provider() {
 pub fn run() {
     init_tls_provider();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(article_navigation::init());
+
+    builder
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
