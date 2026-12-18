@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ArticleForm from "./ArticleForm.vue";
-import ArticleItem from "./ArticleItem.vue";
+import ArticleMeta from "./ArticleMeta.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { listArticles, type Article } from "../lib/articles";
 import { connectRelay } from "../lib/nostr";
@@ -82,7 +82,12 @@ onMounted(refresh);
     <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
     <ol v-if="articles.length">
       <li v-for="article in articles" :key="article.id">
-        <ArticleItem :article="article" :relay-url="relayUrl" />
+        <strong>
+          <RouterLink :to="{ name: 'article', params: { address: article.address } }">
+            {{ article.title }}
+          </RouterLink>
+        </strong>
+        <ArticleMeta :article="article" />
       </li>
     </ol>
   </section>

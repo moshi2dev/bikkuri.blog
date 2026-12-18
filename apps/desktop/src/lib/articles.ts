@@ -3,6 +3,7 @@ import { sortEvents, type Event } from "nostr-tools/pure";
 import { fetchEvents } from "./nostr";
 
 const limit = 10;
+const articleAddress = new RegExp(`^${LongFormArticle}:([0-9a-f]{64}):(.*)$`, "s");
 
 export type Article = NonNullable<ReturnType<typeof toArticle>>;
 
@@ -17,8 +18,9 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
     if (name === "title") title ??= value;
   }
 
-  // 他のクライアントからの投稿も読むため、表示用のタイトルだけを取得時に整える。
-  return { id, pubkey, d, title: title?.trim() || "無題", updatedAt, content };
+  // 編集後も同じ URL で開けるよう、d タグがない場合だけイベント ID を使う。
+  const address = d === undefined ? id : `${LongFormArticle}:${pubkey}:${d}`;
+  return { id, address, pubkey, d, title: title?.trim() || "無題", updatedAt, content };
 }
 
 export async function listArticles(relayUrl: string) {
@@ -29,15 +31,13 @@ export async function listArticles(relayUrl: string) {
     .slice(0, limit);
 }
 
-export async function getArticle(
-  relayUrl: string,
-  { id, pubkey, d }: Pick<Article, "id" | "pubkey" | "d">,
-) {
-  // 編集でイベント ID が変わるため、d タグがない場合だけ ID を使う。
-  const target = d === undefined ? { ids: [id] } : { authors: [pubkey], "#d": [d] };
+export async function getArticle(relayUrl: string, address: string) {
+  const match = articleAddress.exec(address);
+  if (!match && !/^[0-9a-f]{64}$/.test(address)) return;
+  const target = match ? { authors: [match[1]], "#d": [match[2]] } : { ids: [address] };
   const events = await fetchEvents(relayUrl, { kinds: [LongFormArticle], ...target, limit: 1 });
   // #d は複数の d タグのどれにも一致するため、一覧と同じく先頭の値で判定する。
   return sortEvents(events)
     .map(toArticle)
-    .find((article) => article && (d === undefined || article.d === d));
+    .find((article) => article?.address === address);
 }
