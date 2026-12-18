@@ -187,7 +187,10 @@ fn callback_response(status: &'static str) -> Result<Response<std::io::Cursor<Ve
     };
     let html = include_str!("callback.html").replace("{{message}}", message);
     Ok(Response::from_string(html)
-        .with_header(Header::from_bytes("Content-Type", "text/html; charset=utf-8")?)
+        .with_header(Header::from_bytes(
+            "Content-Type",
+            "text/html; charset=utf-8",
+        )?)
         .with_header(Header::from_bytes("Cache-Control", "no-store")?)
         .with_header(Header::from_bytes("Referrer-Policy", "no-referrer")?))
 }
@@ -401,13 +404,10 @@ pub(super) fn revoke_refresh_token(client_id: &str, refresh_token: &str) -> Resu
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
     let endpoint = RevocationUrl::new(metadata.additional_metadata().revocation_endpoint.clone())
         .map_err(|_| "REQUEST_FAILED".to_owned())?;
-    let client = CoreClient::from_provider_metadata(
-        metadata,
-        ClientId::new(client_id.to_owned()),
-        None,
-    )
-    .set_auth_type(AuthType::RequestBody)
-    .set_revocation_url(endpoint);
+    let client =
+        CoreClient::from_provider_metadata(metadata, ClientId::new(client_id.to_owned()), None)
+            .set_auth_type(AuthType::RequestBody)
+            .set_revocation_url(endpoint);
     client
         .revoke_token(RefreshToken::new(refresh_token.to_owned()).into())
         .map_err(|_| "REQUEST_FAILED".to_owned())?
