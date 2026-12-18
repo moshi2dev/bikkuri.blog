@@ -18,14 +18,17 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
     if (name === "d") d ??= value;
     if (name === "title") title ??= value;
     if (name === "image" && !imageUrl && value) {
-      const url = URL.parse(value);
-      if (
-        url &&
-        (url.protocol === "https:" || url.protocol === "http:") &&
-        !url.username &&
-        !url.password
-      ) {
-        imageUrl = url.href;
+      try {
+        const url = new URL(value);
+        if (
+          (url.protocol === "https:" || url.protocol === "http:") &&
+          !url.username &&
+          !url.password
+        ) {
+          imageUrl = url.href;
+        }
+      } catch {
+        continue;
       }
     }
   }
