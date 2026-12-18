@@ -14,6 +14,18 @@ const reply = JSON.stringify({
       <li><strong>帰り道</strong><p>歩き始めたときとの空の色の違いを記録します。</p></li>
     </ol>
   </section>
+  <figure class="route">
+    <svg viewBox="0 0 640 180" role="img" aria-label="橋、草地、帰り道を結ぶ散歩コース">
+      <rect x="0" y="0" width="640" height="180" rx="18" fill="#d5e6da"/>
+      <path d="M0 105 C145 48 256 150 392 87 S548 44 640 60" fill="none" stroke="#72a595" stroke-width="36"/>
+      <path d="M80 122 Q250 62 310 112 T558 82" fill="none" stroke="#183a32" stroke-width="4"/>
+      <circle cx="80" cy="122" r="9" fill="#183a32"/>
+      <circle cx="310" cy="112" r="9" fill="#183a32"/>
+      <circle cx="558" cy="82" r="9" fill="#183a32"/>
+    </svg>
+    <figcaption>橋から草地を経て、空の色を見ながらもとの道に戻ります。</figcaption>
+  </figure>
+  <p>水辺を歩く前に、[川の防災情報](https://www.river.go.jp/)で近くの水位を確認してください。</p>
   <aside><strong>足元に注意。</strong> 増水した川や濡れた斜面には近づかないでください。</aside>
 </article>`,
   css: `:root{color:#183a32;background:#eaf1e8}
@@ -27,6 +39,10 @@ h2{margin:1.2em 0 .55em;font-family:serif}
 .stops li{counter-increment:stop;padding:.9rem;border-radius:.8rem;background:#fafbf3;border:1px solid #cadac7}
 .stops li::before{content:counter(stop,decimal-leading-zero);display:block;color:#376b59;font:600 .85rem system-ui;margin-bottom:.4rem}
 .stops p{margin:.3em 0 0;line-height:1.5}
+.route{margin:1.4rem 0}
+.route svg{display:block;width:100%}
+figcaption{font-size:.9rem;margin-top:.45rem}
+a{color:#205c49;text-underline-offset:.2em}
 aside{border-inline-start:3px solid #76927b;padding:.45rem .8rem;margin-top:1.25rem}`,
 });
 

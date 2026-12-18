@@ -13,6 +13,7 @@ catalog:
   "@vizejs/vite-plugin": ^0.878.0
   "@walletconnect/ethereum-provider": 2.26.1
   dompurify: ^3.5.1
+  marked: ^18.4.2
   nostr-tools: ^2.26.1
   primevue: ^4.5.5
   typescript: ^7.0.2
