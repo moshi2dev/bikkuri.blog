@@ -10,6 +10,7 @@ const messages = new Map([
   ["plan_usage_disabled", "ChatGPTで利用を許可してください"],
   ["permission_not_granted", "ChatGPTの利用が許可されませんでした"],
   ["expired_sign_in", "時間が経ったため、もう一度お試しください"],
+  ["cancelled", "接続をキャンセルしました"],
 ]);
 const title = connected ? "準備ができました" : (messages.get(status) ?? "もう一度お試しください");
 </script>

@@ -10,6 +10,7 @@ import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
 import ModelPicker from "./ModelPicker.vue";
+import OsuPlayer from "./OsuPlayer.vue";
 
 const props = defineProps<{ id: string; prompt: string }>();
 const generation = shallowRef<ReturnType<typeof articleGeneration>>();
@@ -114,6 +115,7 @@ watch(
       :models="generation.models"
       :model="generation.model"
     />
+    <OsuPlayer v-if="generation?.status === 'ready'" :article="context" :model="generation.model" />
     <Dialog v-model:visible="dialog" modal header="記事生成モデルを選ぶ">
       <ModelPicker
         v-model="draft"
@@ -140,6 +142,17 @@ watch(
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
+  box-sizing: border-box;
+}
+.canvas:has(.osu-player) {
+  --osu-bar-space: calc(3.9rem + env(safe-area-inset-bottom));
+  --chat-dock-min-bottom: calc(var(--osu-bar-space) + 0.65rem);
+  padding-bottom: var(--osu-bar-space);
+}
+@media (max-width: 42rem) {
+  .canvas:has(.osu-player) {
+    --osu-bar-space: calc(6rem + env(safe-area-inset-bottom));
+  }
 }
 .status {
   justify-self: center;

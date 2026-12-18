@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bikkuri-auth",
+  "routes": [{ "pattern": "osu-auth.bikkuri.moshi2.dev", "custom_domain": true }],
+  "observability": { "logs": { "enabled": true } },
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+}

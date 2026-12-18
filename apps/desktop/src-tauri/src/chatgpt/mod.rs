@@ -1,8 +1,9 @@
 mod credentials;
 mod oauth;
 mod responses;
-mod result_page;
 mod validation;
+
+pub(crate) use responses::run_playlist_prompt;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};

@@ -58,7 +58,11 @@ async function close() {
   position: fixed;
   z-index: 2;
   inset-inline-end: clamp(1rem, 5vw, 5rem);
-  bottom: max(clamp(1rem, 12vh, 7rem), env(safe-area-inset-bottom));
+  bottom: max(
+    var(--chat-dock-min-bottom, 0px),
+    clamp(1rem, 12vh, 7rem),
+    env(safe-area-inset-bottom)
+  );
 }
 .chat-panel {
   width: min(26rem, calc(100vw - 2 * clamp(1rem, 5vw, 5rem)));

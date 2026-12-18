@@ -1,137 +1,89 @@
 <script setup lang="ts">
+import Button from "primevue/button";
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import logo from "../assets/providers/osu/logo.png";
+import { osu, osuProfile } from "../lib/osu";
 import ActionBar from "./ActionBar.vue";
 import AppLink from "./AppLink.vue";
-import Button from "primevue/button";
-import Dialog from "primevue/dialog";
-import InputText from "primevue/inputtext";
-import { onMounted, ref } from "vue";
-import logo from "../assets/providers/osu/logo.png";
-import { osu } from "../lib/osu";
-import SignOutButton from "./SignOutButton.vue";
 import ProviderButton from "./ProviderButton.vue";
+import SignOutButton from "./SignOutButton.vue";
 
-const session = ref<Awaited<ReturnType<typeof osu.getSession>>>({
-  available: false,
-  profile: null,
-});
 const pending = ref(false);
+const signingIn = ref(false);
+const cancelling = ref(false);
 const error = ref("");
-const configuring = ref(false);
-const clientId = ref("");
-const clientSecret = ref("");
 
-async function run(operation: () => Promise<void>) {
+async function run(operation: () => Promise<unknown>) {
   if (pending.value) return;
   pending.value = true;
   error.value = "";
   try {
     await operation();
   } catch (cause) {
-    error.value = typeof cause === "string" ? cause : "osu! に接続できませんでした。";
+    if (cause !== "OSU_SIGN_IN_CANCELLED")
+      error.value = typeof cause === "string" ? cause : "osu!に接続できませんでした。";
   } finally {
     pending.value = false;
   }
 }
 
-onMounted(() => {
-  if (osu.available)
-    void run(async () => {
-      session.value = await osu.getSession();
-    });
-});
-
-function signIn() {
-  if (!session.value.available && !configuring.value) {
-    configuring.value = true;
-    return;
+async function signIn() {
+  if (pending.value) return;
+  signingIn.value = true;
+  try {
+    await run(osu.signIn);
+  } finally {
+    signingIn.value = false;
+    cancelling.value = false;
   }
-  const config = configuring.value
-    ? { client_id: clientId.value, client_secret: clientSecret.value }
-    : undefined;
-  configuring.value = false;
-  clientSecret.value = "";
-  void run(async () => {
-    const profile = await osu.signIn(config);
-    session.value = { available: true, profile };
-  });
 }
 
-function signOut() {
-  void run(async () => {
-    await osu.signOut();
-    session.value.profile = null;
-  });
+async function cancel() {
+  if (!signingIn.value || cancelling.value) return;
+  cancelling.value = true;
+  try {
+    await osu.cancelSignIn();
+  } catch {
+    cancelling.value = false;
+    error.value = "osu!の認証をキャンセルできませんでした。";
+  }
 }
+
+onMounted(() => {
+  if (osu.available) void run(osu.getSession);
+});
+onBeforeUnmount(() => void cancel());
 </script>
 
 <template>
-  <ActionBar v-if="session.profile">
+  <ActionBar v-if="osuProfile">
     <img width="18" height="18" :src="logo" alt="osu!" />
     <AppLink
-      :href="`https://osu.ppy.sh/users/${session.profile.id}`"
+      :href="`https://osu.ppy.sh/users/${osuProfile.id}`"
       target="_blank"
       rel="noreferrer"
       severity="secondary"
       text
-      >{{ session.profile.username }}</AppLink
+      >{{ osuProfile.username }}</AppLink
     >
-    <SignOutButton provider="osu!" :disabled="pending" @click="signOut" />
+    <SignOutButton provider="osu!" :disabled="pending" @click="run(osu.signOut)" />
   </ActionBar>
-  <template v-else>
-    <ProviderButton
-      name="osu!"
-      :logo="logo"
-      :disabled="!osu.available || pending"
-      @click="signIn"
-    />
-    <Button v-if="session.available" text :disabled="pending" @click="configuring = true"
-      >osu! の認証設定を変更</Button
-    >
-  </template>
-  <p v-if="pending" role="status">osu! に接続中…</p>
+  <Button
+    v-else-if="signingIn"
+    label="osu!の認証をキャンセル"
+    severity="secondary"
+    rounded
+    :loading="cancelling"
+    @click="cancel"
+  />
+  <ProviderButton
+    v-else
+    name="osu!"
+    label="osu!で続ける"
+    :logo="logo"
+    :loading="pending"
+    :disabled="!osu.available || pending"
+    @click="signIn"
+  />
   <p v-if="error" role="alert">{{ error }}</p>
-  <Dialog
-    v-model:visible="configuring"
-    modal
-    header="osu! の認証設定"
-    :draggable="false"
-    @hide="clientSecret = ''"
-  >
-    <form @submit.prevent="signIn">
-      <label
-        >コールバック URL<InputText fluid readonly value="http://localhost:5180/auth/osu/callback"
-      /></label>
-      <label
-        >Client ID<InputText
-          fluid
-          v-model.trim="clientId"
-          inputmode="numeric"
-          pattern="[0-9]+"
-          maxlength="32"
-          required
-      /></label>
-      <label
-        >Client Secret<InputText
-          fluid
-          v-model="clientSecret"
-          type="password"
-          autocomplete="new-password"
-          maxlength="512"
-          required
-      /></label>
-      <Button type="submit">保存して認証する</Button>
-    </form>
-  </Dialog>
 </template>
-
-<style scoped>
-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-
-.sign-out {
-  margin-inline-start: auto;
-}
-</style>

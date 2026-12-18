@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: &paths
       - ".github/workflows/check.yml"
+      - "apps/auth/**"
       - "apps/desktop/**"
       - "!apps/desktop/src-tauri/**"
       - "apps/desktop/src-tauri/**/*.json"
@@ -40,5 +41,6 @@ jobs:
           cache: true
       - run: vp check
       - run: vp test
+      - run: vp run auth#build
       - run: vp -C apps/desktop build
       - run: vp -C packages/utils pack

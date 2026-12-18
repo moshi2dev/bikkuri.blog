@@ -1,8 +1,7 @@
+use super::sign_in_state::Attempt;
 use oauth2::CsrfToken;
 use std::time::{Duration, Instant};
-use tiny_http::{Header, Method, Response, Server};
-
-pub(super) const REDIRECT: &str = "http://localhost:5180/auth/osu/callback";
+use tiny_http::{Method, Request, Response, Server};
 
 fn callback_code(target: &str, state: &str) -> Option<Result<String, &'static str>> {
     let query = target.strip_prefix("/auth/osu/callback?")?;
@@ -26,12 +25,20 @@ fn callback_code(target: &str, state: &str) -> Option<Result<String, &'static st
     }
 }
 
-pub(super) fn receive(server: &Server, state: CsrfToken) -> Result<String, String> {
+pub(super) fn receive(
+    server: &Server,
+    state: CsrfToken,
+    attempt: &Attempt,
+) -> Result<(Request, Result<String, &'static str>), String> {
     let deadline = Instant::now() + Duration::from_secs(180);
-    while let Some(request) = server
-        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-        .map_err(|_| super::ERROR)?
-    {
+    while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+        attempt.check()?;
+        let Some(request) = server
+            .recv_timeout(remaining.min(Duration::from_millis(100)))
+            .map_err(|_| super::ERROR)?
+        else {
+            continue;
+        };
         let host = request
             .headers()
             .iter()
@@ -39,8 +46,7 @@ pub(super) fn receive(server: &Server, state: CsrfToken) -> Result<String, Strin
             .map(|header| header.value.as_str());
         if request.method() == &Method::Get && host == Some("localhost:5180") {
             if let Some(result) = callback_code(request.url(), state.secret()) {
-                let _ = request.respond(callback_response(result.is_ok()));
-                return result.map_err(str::to_owned);
+                return Ok((request, result));
             }
         }
         let _ = request.respond(Response::empty(400));
@@ -48,23 +54,34 @@ pub(super) fn receive(server: &Server, state: CsrfToken) -> Result<String, Strin
     Err("osu! の認証がタイムアウトしました。".into())
 }
 
-fn callback_response(accepted: bool) -> Response<std::io::Cursor<Vec<u8>>> {
-    let message = if accepted {
-        "アプリに戻って osu! の認証結果を確認してください。"
-    } else {
-        "osu! への接続が許可されませんでした。アプリに戻ってください。"
-    };
-    Response::from_string(format!(
-        "<!doctype html><html lang=ja><meta charset=utf-8><title>bikkuri.blog</title><p>{message}</p>"
-    ))
-    .with_header(Header::from_bytes("Content-Type", "text/html; charset=utf-8").unwrap())
-    .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
-    .with_header(Header::from_bytes("Referrer-Policy", "no-referrer").unwrap())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::callback_code;
+    use super::{callback_code, receive, CsrfToken, Server};
+    use crate::osu::sign_in_state::{OsuSignInState, CANCELLED};
+
+    #[test]
+    fn cancelling_stops_the_callback_wait_and_allows_the_next_attempt() {
+        let state = OsuSignInState::default();
+        let attempt = state.start().unwrap();
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let address = server.server_addr().to_ip().unwrap();
+        state.cancel().unwrap();
+        assert!(matches!(
+            receive(&server, CsrfToken::new("test".to_owned()), &attempt),
+            Err(error) if error == CANCELLED
+        ));
+        assert!(state.start().is_err());
+        drop(server);
+        // tiny_http の待ち受けスレッドは Server の破棄後に終了する。
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while let Err(error) = std::net::TcpListener::bind(address) {
+            assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+            assert!(std::time::Instant::now() < deadline, "{error}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        drop(attempt);
+        assert!(state.start().unwrap().check().is_ok());
+    }
 
     #[test]
     fn accepts_only_the_expected_callback() {

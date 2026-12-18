@@ -21,6 +21,7 @@ export default defineConfig(
         build: {
           command: "tauri build",
           cache: {
+            env: ["OSU_AUTH_URL"],
             // Cargo の中間ファイルを除外し、アプリの中身も含めて復元する。
             input: [{ auto: true }, "!dist/**", "!src-tauri/target/**"],
             output: [
