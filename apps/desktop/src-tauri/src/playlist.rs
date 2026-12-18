@@ -1,3 +1,6 @@
+mod cache;
+pub(crate) use cache::PlaylistCache;
+
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use url::Url;
@@ -58,6 +61,7 @@ fn safe_track(value: &serde_json::Value) -> Option<Track> {
 #[tauri::command]
 pub(crate) async fn select_playlist(
     state: tauri::State<'_, crate::playback::PlaybackState>,
+    cache: tauri::State<'_, PlaylistCache>,
     request_id: String,
     model: String,
     article: String,
@@ -68,11 +72,17 @@ pub(crate) async fn select_playlist(
     if model.trim().is_empty() || model.encode_utf16().count() > 200 {
         return Err("MODEL_LIST_FAILED".to_owned());
     }
-    let token = osu::public_api_token().await?;
+    let (owner, osu_id, token) = osu::public_api_token().await?;
     state.begin(&request_id)?;
     state.ready(&request_id)?;
     state.select(&request_id)?;
-    let result = async {
+    let key = cache::Key {
+        owner,
+        osu_id,
+        model: model.clone(),
+        article: article.clone(),
+    };
+    let selection = async move {
         let plan = run_playlist_prompt(
             model.clone(),
             format!("{}記事: {article}", PLAYLIST_SEARCH_INSTRUCTIONS.trim_end()),
@@ -179,9 +189,8 @@ pub(crate) async fn select_playlist(
             .map(|id| candidates.remove(&id).unwrap())
             .collect();
         Ok(tracks)
-    }
-    .await;
-    match result {
+    };
+    match cache.select(key, selection).await {
         Ok(tracks) => {
             state.set_tracks(&request_id, tracks.clone())?;
             Ok(tracks)

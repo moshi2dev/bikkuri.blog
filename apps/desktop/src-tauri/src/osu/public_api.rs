@@ -98,7 +98,7 @@ pub(crate) fn require_player_login() -> Result<(), String> {
         .ok_or_else(|| REQUIRED.to_owned())
 }
 
-pub(crate) async fn public_api_token() -> Result<String, String> {
+pub(crate) async fn public_api_token() -> Result<(String, u64, String), String> {
     tauri::async_runtime::spawn_blocking(|| {
         // 同時に選曲しても同じリフレッシュトークンは一度だけ交換する。
         static REFRESH: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -106,7 +106,7 @@ pub(crate) async fn public_api_token() -> Result<String, String> {
         let owner = session_key()?;
         let mut session = read(&owner)?.ok_or(REQUIRED)?;
         if session.tokens.usable_at(now()) {
-            return Ok(session.tokens.access_token);
+            return Ok((owner, session.profile.id, session.tokens.access_token));
         }
         let http = Client::builder()
             .timeout(Duration::from_secs(15))
@@ -130,7 +130,7 @@ pub(crate) async fn public_api_token() -> Result<String, String> {
         }
         session.tokens = result?;
         save(&owner, &session)?;
-        Ok(session.tokens.access_token)
+        Ok((owner, session.profile.id, session.tokens.access_token))
     })
     .await
     .map_err(|_| FAILED)?
