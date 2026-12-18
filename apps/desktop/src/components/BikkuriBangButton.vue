@@ -32,6 +32,11 @@ const {
   leaveArticle,
 } = useBikkuriBang();
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
+const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
+const uncoloredCount = computed(() => {
+  const result = confirmed.value;
+  return result?.historyFailed ? result.total : (result?.other ?? 0n);
+});
 const tipCountFailed = ref(false);
 
 watch(
@@ -95,7 +100,12 @@ onUnmounted(leaveArticle);
     >
       <template #icon><BikkuriBangIcon :color="selectedColor" /></template>
     </Button>
-    <div v-if="confirmed" class="bang-counts" role="status" aria-label="送金済みのびっくりバン">
+    <div
+      v-if="confirmed && confirmed.total > 0n"
+      class="bang-counts"
+      role="status"
+      aria-label="送金済みのびっくりバン"
+    >
       <span
         v-for="{ name, color, amount, count: times } in confirmed.colors"
         :key="name"
@@ -104,15 +114,21 @@ onUnmounted(leaveArticle);
         :aria-label="`${name}のびっくりバン ${times} 個`"
         :title="`${amount} ${currency}`"
       >
-        <BikkuriBangIcon :color="color" />{{ times }}
+        <BikkuriBangIcon
+          v-for="icon in showTipCounts ? 1 : Number(times)"
+          :key="icon"
+          :color="color"
+        />
+        <span v-if="showTipCounts">{{ times }}</span>
       </span>
       <span
-        v-if="confirmed.other > 0n || confirmed.total === 0n || confirmed.historyFailed"
+        v-if="uncoloredCount > 0n"
         class="bang-count"
         role="img"
-        :aria-label="`びっくりバン ${confirmed.historyFailed ? confirmed.total : confirmed.other} 個`"
+        :aria-label="`びっくりバン ${uncoloredCount} 個`"
       >
-        <BikkuriBangIcon />{{ confirmed.historyFailed ? confirmed.total : confirmed.other }}
+        <BikkuriBangIcon v-for="icon in showTipCounts ? 1 : Number(uncoloredCount)" :key="icon" />
+        <span v-if="showTipCounts">{{ uncoloredCount }}</span>
       </span>
       <span v-if="confirmed.historyFailed">色ごとの個数を取得できませんでした。</span>
     </div>
@@ -153,6 +169,10 @@ onUnmounted(leaveArticle);
 .bang-counts {
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
+}
+
+.bang-count {
+  flex-wrap: wrap;
 }
 
 .bang-option label {
