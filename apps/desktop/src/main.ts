@@ -1,5 +1,6 @@
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
+import ToastService from "primevue/toastservice";
 import { primeVueOptions } from "./styles/primevue";
 import { createApp } from "vue";
 import App from "./App.vue";
@@ -14,6 +15,7 @@ if (navigator.userAgent.includes("iPhone")) {
 createApp(App)
   .use(PrimeVue, primeVueOptions)
   .use(ConfirmationService)
+  .use(ToastService)
   .use(installRouter)
   .use(useTabFocus)
   .mount("#app");

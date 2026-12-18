@@ -5,18 +5,21 @@ import { endSession, refreshSession, session, sessionError } from "./session";
 
 export const canSignIn = chatgpt.available;
 export const signingOut = ref(false);
-export const statusMessage = ref("");
+export const statusNotice = ref<{ severity: "info" | "success" | "warn"; summary: string }>();
 export const signingIn = ref(false);
 
 export async function signIn() {
   if (signingIn.value) return;
   signingIn.value = true;
-  statusMessage.value = "ブラウザーに表示された手順を続けてください。";
+  statusNotice.value = {
+    severity: "info",
+    summary: "ブラウザーに表示された手順を続けてください。",
+  };
   sessionError.value = "";
   try {
     await chatgpt.signIn();
   } catch (error) {
-    statusMessage.value = "";
+    statusNotice.value = undefined;
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
     signingIn.value = false;
@@ -26,12 +29,16 @@ export async function signIn() {
 export async function signOut() {
   if (signingOut.value) return;
   signingOut.value = true;
+  statusNotice.value = undefined;
   sessionError.value = "";
   try {
     const result = await endSession();
-    statusMessage.value = result.remoteRevocationConfirmed
-      ? "サインアウトしました。"
-      : "端末からサインアウトしました。OpenAI 側の失効は確認できませんでした。";
+    statusNotice.value = result.remoteRevocationConfirmed
+      ? { severity: "success", summary: "サインアウトしました。" }
+      : {
+          severity: "warn",
+          summary: "この端末からサインアウトしました。OpenAI側の接続解除は確認できませんでした。",
+        };
   } catch (error) {
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
@@ -41,21 +48,29 @@ export async function signOut() {
 
 function showCallbackFailure(status: string) {
   if (status === "plan_usage_disabled")
-    statusMessage.value = "プラン利用を許可して再接続してください。";
+    statusNotice.value = { severity: "warn", summary: "プラン利用を許可して再接続してください。" };
   if (status === "permission_not_granted")
-    statusMessage.value = "プラン利用が許可されませんでした。";
-  if (status === "expired_sign_in") statusMessage.value = "認証期限切れ。再接続してください。";
+    statusNotice.value = { severity: "warn", summary: "プラン利用が許可されませんでした。" };
+  if (status === "expired_sign_in")
+    statusNotice.value = {
+      severity: "warn",
+      summary: "時間が経ったため、もう一度お試しください。",
+    };
   if (status === "sign_in_failed" || status === "invalid_callback") {
+    statusNotice.value = undefined;
     sessionError.value = "認証に失敗しました。再試行してください。";
   }
 }
 
 export async function handleSignInCallback(callbackStatus: string) {
   if (callbackStatus === "connected") {
-    statusMessage.value = "";
+    statusNotice.value = undefined;
     await refreshSession();
     if (!sessionError.value && !session.value.connected)
-      statusMessage.value = "認証状態を確認できませんでした。もう一度お試しください。";
+      statusNotice.value = {
+        severity: "warn",
+        summary: "接続を確認できませんでした。もう一度お試しください。",
+      };
     return;
   }
   showCallbackFailure(callbackStatus);

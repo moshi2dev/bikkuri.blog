@@ -3,8 +3,7 @@ import logo from "../assets/providers/openai/logo.svg";
 import AuthCard from "../components/AuthCard.vue";
 import AuthLayout from "../components/AuthLayout.vue";
 import ProviderButton from "../components/ProviderButton.vue";
-import { canSignIn, signIn, signingIn, statusMessage } from "../lib/signIn";
-import { sessionError } from "../lib/session";
+import { canSignIn, signIn, signingIn } from "../lib/signIn";
 </script>
 
 <template>
@@ -23,8 +22,6 @@ import { sessionError } from "../lib/session";
         :disabled="!canSignIn || signingIn"
         @click="signIn"
       />
-      <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-      <p v-if="sessionError" role="alert">{{ sessionError }}</p>
     </AuthCard>
   </AuthLayout>
 </template>

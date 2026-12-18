@@ -11,7 +11,7 @@ import { signingOut } from "../lib/signIn";
 import ChatMessage from "./ChatMessage.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { session, sessionError } from "../lib/session";
+import { session } from "../lib/session";
 
 const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
@@ -132,7 +132,7 @@ watch(
         />
       </template>
     </ComposerCard>
-    <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
+    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
     <ol aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
