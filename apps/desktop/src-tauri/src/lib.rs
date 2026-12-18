@@ -1,6 +1,9 @@
 mod article;
 mod chatgpt;
+mod media;
 mod osu;
+mod playback;
+mod playlist;
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -20,6 +23,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
         .manage(chatgpt::OAuthState::default())
+        .manage(playback::PlaybackState::default())
         .invoke_handler(tauri::generate_handler![
             article::publish_article,
             article::get_nostr_pubkey,
@@ -31,7 +35,8 @@ pub fn run() {
             osu::get_osu_session,
             osu::begin_osu_sign_in,
             osu::sign_out_osu,
-            osu::previews::search_osu_previews,
+            playlist::select_playlist,
+            media::load_track_media,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

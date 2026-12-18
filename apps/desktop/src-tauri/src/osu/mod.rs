@@ -1,6 +1,7 @@
 mod callback;
 mod oauth;
-pub(crate) mod previews;
+mod public_api;
+pub(crate) use public_api::{public_api_token, require_player_login};
 
 use keyring::{Entry, Error as KeyringError};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};

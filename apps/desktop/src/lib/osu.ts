@@ -4,7 +4,6 @@ import { shallowRef } from "vue";
 type Profile = { id: number; username: string };
 type Session = { available: boolean; profile: Profile | null };
 type Config = { client_id: string; client_secret: string };
-export type OsuPreview = { id: number; title: string; artist: string; audioUrl: string };
 export const osuProfile = shallowRef<Profile | null>(null);
 
 export const osu = {
@@ -23,5 +22,4 @@ export const osu = {
     await invoke<void>("sign_out_osu");
     osuProfile.value = null;
   },
-  previews: (query: string) => invoke<OsuPreview[]>("search_osu_previews", { query }),
 };

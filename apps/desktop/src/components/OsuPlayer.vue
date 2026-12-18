@@ -1,151 +1,294 @@
 <script setup lang="ts">
-import { Music2, Pause, Play, SkipBack, SkipForward } from "@lucide/vue";
-import Button from "primevue/button";
-import InputText from "primevue/inputtext";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { Music2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "@lucide/vue";
+import Card from "primevue/card";
 import Popover from "primevue/popover";
 import Select from "primevue/select";
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import { osu, osuProfile, type OsuPreview } from "../lib/osu";
-import { session } from "../lib/session";
+import Slider from "primevue/slider";
+import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { osu, osuProfile } from "../lib/osu";
+import { loadTrackMedia, selectPlaylist, type Track, type TrackMedia } from "../lib/osuSoundtrack";
+import { useMediaSession } from "../lib/osuMediaSession";
 import ActionBar from "./ActionBar.vue";
+import AppLink from "./AppLink.vue";
 import IconButton from "./IconButton.vue";
+import BeatmapVideo from "./soundtrack/BeatmapVideo.vue";
+import TrackTimeline from "./soundtrack/TrackTimeline.vue";
 
+const props = defineProps<{ article: string; model: string }>();
 const audio = useTemplateRef("audio");
-const popover = useTemplateRef<InstanceType<typeof Popover>>("popover");
-const tracks = ref<OsuPreview[]>([]);
-const selected = ref(0);
-const query = ref("");
+const details = useTemplateRef<InstanceType<typeof Popover>>("details");
+const profileReady = ref(false);
+const enabled = computed(() => profileReady.value && !!osuProfile.value);
+const playlist = ref<Track[]>([]);
+const index = ref(0);
+const track = computed(() => playlist.value[index.value]);
+const media = ref<TrackMedia>();
+const pending = ref(false);
 const loading = ref(false);
 const playing = ref(false);
+const position = ref(0);
+const duration = ref(0);
 const error = ref("");
-const track = computed(() => tracks.value.find(({ id }) => id === selected.value));
-const enabled = computed(() => session.value.connected && !!osuProfile.value);
+let requestId = "";
+let operation = 0;
+let disposed = false;
 
-watch(
-  () => session.value.connected,
-  (connected) => {
-    if (connected && osu.available) void osu.getSession().catch(() => {});
-    else osuProfile.value = null;
-  },
-  { immediate: true },
-);
-
-watch(enabled, (allowed) => {
-  if (allowed) return;
-  popover.value?.hide();
-  audio.value?.pause();
-  tracks.value = [];
-  selected.value = 0;
+onMounted(async () => {
+  if (!osu.available) return;
+  try {
+    await osu.getSession();
+    if (!disposed) profileReady.value = true;
+  } catch {
+    profileReady.value = false;
+  }
 });
 
-async function search() {
-  if (!enabled.value || loading.value) return;
-  loading.value = true;
-  error.value = "";
-  try {
-    const results = await osu.previews(query.value.trim());
-    if (!enabled.value) return;
-    audio.value?.pause();
-    tracks.value = results;
-    selected.value = results[0]?.id ?? 0;
-    if (!results.length) error.value = "試聴できる曲が見つかりませんでした。";
-  } catch (cause) {
-    error.value = typeof cause === "string" ? cause : "osu!の曲を取得できませんでした。";
-  } finally {
-    loading.value = false;
+function stop() {
+  operation++;
+  audio.value?.pause();
+  if (audio.value) {
+    audio.value.removeAttribute("src");
+    audio.value.load();
+  }
+  pending.value = false;
+  loading.value = false;
+  playing.value = false;
+  position.value = 0;
+  duration.value = 0;
+  media.value = undefined;
+}
+
+onScopeDispose(() => {
+  disposed = true;
+  stop();
+});
+
+function describeError(cause: unknown) {
+  switch (cause) {
+    case "OSU_SIGN_IN_REQUIRED":
+      return "osu!にログインしてください。";
+    case "NO_TRACKS_FOUND":
+    case "INVALID_PLAYLIST":
+      return "記事に合う曲を選べませんでした。";
+    case "BEATMAP_DOWNLOAD_FAILED":
+      return "譜面をダウンロードできませんでした。";
+    case "BEATMAP_TOO_LARGE":
+    case "MEDIA_TOO_LARGE":
+      return "譜面のデータが大きすぎて再生できません。";
+    default:
+      return "選曲または音源の読み込みに失敗しました。";
   }
 }
 
-function show(event: Event) {
-  popover.value?.toggle(event);
-  if (!tracks.value.length) void search();
+async function prepare() {
+  if (!enabled.value || pending.value || loading.value) return;
+  stop();
+  playlist.value = [];
+  error.value = "";
+  pending.value = true;
+  const current = operation;
+  requestId = crypto.randomUUID();
+  try {
+    const tracks = await selectPlaylist(requestId, props.model, props.article);
+    if (current !== operation) return;
+    playlist.value = tracks;
+    void choose(0);
+  } catch (cause) {
+    if (current === operation) error.value = describeError(cause);
+  } finally {
+    if (current === operation) pending.value = false;
+  }
 }
 
+watch(enabled, (allowed) => {
+  if (allowed) void prepare();
+  else {
+    stop();
+    playlist.value = [];
+  }
+});
+
 async function play() {
+  const player = audio.value;
+  if (!player) return;
+  const current = operation;
   error.value = "";
   try {
-    await audio.value?.play();
-  } catch {
-    error.value = "試聴音源を再生できませんでした。別の曲を選んでください。";
+    await player.play();
+  } catch (cause) {
+    if (current !== operation) return;
+    if (cause instanceof DOMException && cause.name === "AbortError") return;
+    error.value =
+      cause instanceof DOMException && cause.name === "NotAllowedError"
+        ? "自動再生できませんでした。再生ボタンを押してください。"
+        : "この曲を再生できませんでした。";
+  }
+}
+
+async function choose(next: number) {
+  const target = playlist.value[next];
+  if (!target || !enabled.value) return;
+  stop();
+  const current = operation;
+  index.value = next;
+  error.value = "";
+  loading.value = true;
+  try {
+    const result = await loadTrackMedia(requestId, target.id);
+    if (current !== operation || !audio.value) return;
+    media.value = result;
+    audio.value.src = convertFileSrc(result.audioPath);
+    await play();
+  } catch (cause) {
+    if (current === operation) error.value = describeError(cause);
+  } finally {
+    if (current === operation) loading.value = false;
   }
 }
 
 function toggle() {
   if (playing.value) audio.value?.pause();
-  else void play();
+  else if (media.value) void play();
+  else void choose(index.value);
 }
 
-async function skip(step: number) {
-  const index = tracks.value.findIndex(({ id }) => id === selected.value) + step;
-  const next = tracks.value[index];
-  if (!next) return;
-  selected.value = next.id;
-  await nextTick();
-  void play();
+function syncTime() {
+  if (!audio.value) return;
+  position.value = audio.value.currentTime;
+  duration.value = Number.isFinite(audio.value.duration) ? audio.value.duration : 0;
 }
+
+function seek(seconds: number) {
+  if (audio.value && duration.value)
+    audio.value.currentTime = Math.max(0, Math.min(seconds, duration.value));
+}
+
+function time(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}
+
+function retry() {
+  if (track.value && !media.value) void choose(index.value);
+  else void prepare();
+}
+
+useMediaSession({
+  track,
+  playlist,
+  index,
+  playing,
+  duration,
+  position,
+  choose,
+  seek,
+  play,
+  pause: () => audio.value?.pause(),
+});
 </script>
 
 <template>
   <div v-if="enabled" class="osu-player">
     <audio
       ref="audio"
-      :src="track?.audioUrl"
-      preload="none"
+      preload="metadata"
+      @loadedmetadata="syncTime"
+      @timeupdate="syncTime"
       @play="playing = true"
       @pause="playing = false"
       @ended="
         playing = false;
-        skip(1);
+        choose(index + 1);
       "
     />
-    <IconButton :icon="Music2" label="osu!プレイヤー" primary @click="show" />
-    <Popover ref="popover" aria-label="osu!プレイヤー" class="osu-panel">
-      <form class="osu-controls" @submit.prevent="search">
+    <Card class="player-card">
+      <template #content>
         <ActionBar>
-          <InputText
-            v-model="query"
-            aria-label="曲名・アーティスト"
-            placeholder="曲名・アーティスト"
-            maxlength="100"
-          />
-          <Button type="submit" label="検索" :loading="loading" severity="secondary" rounded />
+          <IconButton :icon="Music2" label="osu!プレイリスト" @click="details?.toggle($event)" />
+          <span v-if="pending" role="status">記事に合う曲を選曲中…</span>
+          <template v-else-if="track">
+            <img
+              v-if="track.cover"
+              :src="track.cover"
+              alt=""
+              width="42"
+              height="32"
+              class="cover"
+            />
+            <div class="track">
+              <AppLink
+                :href="`https://osu.ppy.sh/beatmapsets/${track.id}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                severity="secondary"
+                text
+              >
+                {{ track.title }}
+              </AppLink>
+              <small>{{ track.artist }}</small>
+            </div>
+            <BeatmapVideo
+              v-if="media?.videoPath"
+              :key="media.videoPath"
+              :src="convertFileSrc(media.videoPath)"
+              :offset-ms="media.timeline.videoStartMs ?? 0"
+              :position="position"
+              :playing="playing"
+            />
+          </template>
+          <template #end>
+            <IconButton
+              :icon="SkipBack"
+              label="前の曲"
+              :disabled="index === 0"
+              @click="choose(index - 1)"
+            />
+            <IconButton
+              :icon="playing ? Pause : Play"
+              :label="playing ? '一時停止' : '再生'"
+              :disabled="!track || loading"
+              primary
+              @click="toggle"
+            />
+            <IconButton
+              :icon="SkipForward"
+              label="次の曲"
+              :disabled="index + 1 >= playlist.length"
+              @click="choose(index + 1)"
+            />
+          </template>
         </ActionBar>
-        <Select
-          v-model="selected"
-          :options="tracks"
-          option-label="title"
-          option-value="id"
-          aria-label="試聴する曲"
-          placeholder="曲を選ぶ"
-          fluid
-          :disabled="!tracks.length"
-          @change="playing = false"
-        >
-          <template #option="{ option }">{{ option.title }} — {{ option.artist }}</template>
-        </Select>
-        <ActionBar aria-label="再生操作">
-          <IconButton
-            :icon="SkipBack"
-            label="前の曲"
-            :disabled="!track || tracks[0]?.id === selected"
-            @click="skip(-1)"
+        <div v-if="track" class="position">
+          <Slider
+            :model-value="position"
+            :max="duration || 1"
+            :step="0.1"
+            :disabled="!duration"
+            aria-label="再生位置"
+            @update:model-value="(value) => typeof value === 'number' && seek(value)"
           />
-          <IconButton
-            :icon="playing ? Pause : Play"
-            :label="playing ? '一時停止' : '試聴する'"
-            :disabled="!track"
-            primary
-            @click="toggle"
-          />
-          <IconButton
-            :icon="SkipForward"
-            label="次の曲"
-            :disabled="!track || tracks.at(-1)?.id === selected"
-            @click="skip(1)"
-          />
+          <small>{{ time(position) }} / {{ time(duration) }}</small>
+        </div>
+        <ActionBar v-if="error">
+          <p role="alert">{{ error }}</p>
+          <template #end
+            ><IconButton v-if="!media" :icon="RotateCcw" label="再試行" @click="retry"
+          /></template>
         </ActionBar>
-        <p v-if="error" role="alert">{{ error }}</p>
-      </form>
+      </template>
+    </Card>
+    <Popover ref="details" aria-label="osu!プレイリスト" class="osu-panel">
+      <Select
+        v-if="playlist.length"
+        :model-value="index"
+        :options="playlist.map((item, position) => ({ ...item, position }))"
+        option-label="title"
+        option-value="position"
+        aria-label="再生する曲"
+        fluid
+        @update:model-value="choose"
+      />
+      <TrackTimeline v-if="media" :timeline="media.timeline" @seek="seek" />
     </Popover>
   </div>
 </template>
@@ -156,15 +299,31 @@ async function skip(step: number) {
   z-index: 3;
   inset-inline-start: 1rem;
   bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(29rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.player-card {
+  pointer-events: auto;
 }
 .osu-panel {
-  width: min(24rem, calc(100vw - 2rem));
+  width: min(26rem, calc(100vw - 2rem));
 }
-.osu-controls {
+.track {
   display: grid;
-  gap: 0.75rem;
+  min-width: 0;
 }
-.osu-controls input {
-  width: min(13rem, 50vw);
+.track small {
+  padding-inline: 0.5rem;
+}
+.cover {
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+.position {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.7rem 0.5rem 0.25rem;
 }
 </style>

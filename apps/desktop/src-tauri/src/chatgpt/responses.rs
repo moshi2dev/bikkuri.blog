@@ -96,10 +96,39 @@ pub async fn run_prompt(
     article: bool,
     on_delta: tauri::ipc::Channel<String>,
 ) -> Result<ChatResponse, String> {
+    let request = create_response_request(model, messages, web_search, article);
+    run_response(request, |delta| {
+        on_delta
+            .send(delta.to_owned())
+            .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
+    })
+    .await
+}
+
+pub(crate) async fn run_playlist_prompt(
+    model: String,
+    prompt: String,
+) -> Result<ChatResponse, String> {
+    let mut request = create_response_request(
+        model,
+        vec![ChatMessage {
+            role: super::validation::Role::User,
+            content: prompt,
+        }],
+        false,
+        false,
+    );
+    request.instructions = None;
+    run_response(request, |_| Ok(())).await
+}
+
+async fn run_response(
+    request: CreateResponse,
+    on_delta: impl FnMut(&str) -> Result<(), String>,
+) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
-    let request = create_response_request(model, messages, web_search, article);
     let client = client(credential.access_token, Duration::from_secs(120))?;
     let events = client
         .responses()
@@ -109,12 +138,7 @@ pub async fn run_prompt(
         .create_stream_byot(request)
         .await
         .map_err(|error| response_error(&error, ERROR_REQUEST_FAILED))?;
-    read_response_stream(events, |delta| {
-        on_delta
-            .send(delta.to_owned())
-            .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
-    })
-    .await
+    read_response_stream(events, on_delta).await
 }
 
 fn response_error(error: &OpenAIError, fallback: &str) -> String {
