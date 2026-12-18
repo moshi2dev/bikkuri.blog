@@ -13,8 +13,16 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+fn init_tls_provider() {
+    // reqwest 0.12 と 0.13 で ring と aws-lc-rs が両方有効になる。
+    // すでにプロバイダーが登録されている場合はそのまま使う。
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    init_tls_provider();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
         .plugin(tauri_plugin_opener::init())
@@ -48,4 +56,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to build bikkuri.blog desktop app")
         .run(|_app, _event| {});
+}
+
+#[test]
+fn initializes_default_tls_provider() {
+    init_tls_provider();
+    assert!(rustls::crypto::CryptoProvider::get_default().is_some());
 }
