@@ -13,8 +13,18 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+fn init_tls_provider() {
+    // ring と aws-lc-rs が両方有効だと Rustls は既定のプロバイダーを自動選択できない。
+    // そこで reqwest 0.13 に合わせて aws-lc-rs を明示的に指定する。
+    // install_default() が Err を返すのは、すでに既定のプロバイダーが登録されている場合だけ。
+    // その場合は既存の設定が維持され、TLS を使えるので、戻り値を無視して起動を続ける。
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    init_tls_provider();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
         .plugin(tauri_plugin_opener::init())
@@ -48,4 +58,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to build bikkuri.blog desktop app")
         .run(|_app, _event| {});
+}
+
+#[test]
+fn initializes_default_tls_provider() {
+    init_tls_provider();
+    assert!(rustls::crypto::CryptoProvider::get_default().is_some());
 }
