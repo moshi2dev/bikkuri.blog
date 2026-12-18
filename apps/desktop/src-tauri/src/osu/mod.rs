@@ -82,13 +82,12 @@ pub(crate) async fn begin_osu_sign_in(
     tauri::async_runtime::spawn_blocking(move || {
         let owner = profile_key()?;
         let client = read(CLIENT_ACCOUNT)?.ok_or("osu!の接続設定が見つかりません。")?;
-        let profile = oauth::sign_in(app, &client, &attempt)?;
-        attempt.check()?;
-        if profile_key()? != owner {
-            return Err(ERROR.to_owned());
-        }
-        save(&owner, &profile)?;
-        Ok(profile)
+        oauth::sign_in(app, &client, &attempt, |profile| {
+            if profile_key()? != owner {
+                return Err(ERROR.to_owned());
+            }
+            save(&owner, profile)
+        })
     })
     .await
     .map_err(|_| ERROR.to_owned())?

@@ -25,7 +25,7 @@ use url::Url;
 use super::credentials::{
     get_host_id, read_registration, write_credential, write_registration, Credential, Registration,
 };
-use super::result_page;
+use crate::oauth_result::{self, Outcome};
 
 const ISSUER: &str = "https://auth.openai.com";
 const RESOURCE: &str = "https://api.openai.com/v1";
@@ -167,7 +167,14 @@ fn accept_callback(server: Server, port: u16, app: AppHandle, state: OAuthState)
                 let status = process_callback(&request, port, &app, &state);
                 let _ = app.emit("chatgpt:sign-in", status);
                 crate::show_main_window(&app);
-                result_page::respond(&server, request, port, &app, status);
+                let outcome = match status {
+                    "connected" => Outcome::Connected,
+                    "plan_usage_disabled" => Outcome::PlanUsageDisabled,
+                    "permission_not_granted" => Outcome::PermissionDenied,
+                    "expired_sign_in" => Outcome::Expired,
+                    _ => Outcome::Failed,
+                };
+                oauth_result::respond(request, &app, outcome);
                 return;
             }
             Ok(None) => {}

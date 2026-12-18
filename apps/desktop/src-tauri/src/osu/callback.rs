@@ -1,7 +1,7 @@
 use super::sign_in_state::Attempt;
 use oauth2::CsrfToken;
 use std::time::{Duration, Instant};
-use tiny_http::{Header, Method, Response, Server};
+use tiny_http::{Method, Request, Response, Server};
 
 pub(super) const REDIRECT: &str = "http://localhost:5180/auth/osu/callback";
 
@@ -31,7 +31,7 @@ pub(super) fn receive(
     server: &Server,
     state: CsrfToken,
     attempt: &Attempt,
-) -> Result<String, String> {
+) -> Result<(Request, Result<String, &'static str>), String> {
     let deadline = Instant::now() + Duration::from_secs(180);
     while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
         attempt.check()?;
@@ -48,27 +48,12 @@ pub(super) fn receive(
             .map(|header| header.value.as_str());
         if request.method() == &Method::Get && host == Some("localhost:5180") {
             if let Some(result) = callback_code(request.url(), state.secret()) {
-                let _ = request.respond(callback_response(result.is_ok()));
-                return result.map_err(str::to_owned);
+                return Ok((request, result));
             }
         }
         let _ = request.respond(Response::empty(400));
     }
     Err("osu! の認証がタイムアウトしました。".into())
-}
-
-fn callback_response(accepted: bool) -> Response<std::io::Cursor<Vec<u8>>> {
-    let message = if accepted {
-        "アプリに戻って osu! の認証結果を確認してください。"
-    } else {
-        "osu! への接続が許可されませんでした。アプリに戻ってください。"
-    };
-    Response::from_string(format!(
-        "<!doctype html><html lang=ja><meta charset=utf-8><title>bikkuri.blog</title><p>{message}</p>"
-    ))
-    .with_header(Header::from_bytes("Content-Type", "text/html; charset=utf-8").unwrap())
-    .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
-    .with_header(Header::from_bytes("Referrer-Policy", "no-referrer").unwrap())
 }
 
 #[cfg(test)]
@@ -83,10 +68,10 @@ mod tests {
         let server = Server::http("127.0.0.1:0").unwrap();
         let address = server.server_addr().to_ip().unwrap();
         state.cancel().unwrap();
-        assert_eq!(
+        assert!(matches!(
             receive(&server, CsrfToken::new("test".to_owned()), &attempt),
-            Err(CANCELLED.to_owned())
-        );
+            Err(error) if error == CANCELLED
+        ));
         assert!(state.start().is_err());
         drop(server);
         assert!(std::net::TcpListener::bind(address).is_ok());

@@ -1,5 +1,6 @@
 use std::{
     io::Read,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -10,31 +11,71 @@ use url::Url;
 const PAGE: &str = "/oauth-result.html";
 const PAGE_TTL: Duration = Duration::from_secs(30);
 
-pub(super) fn respond(
-    server: &Server,
-    request: Request,
-    port: u16,
-    app: &AppHandle,
-    status: &'static str,
-) {
-    let dev_url = tauri::is_dev()
-        .then_some(app.config().build.dev_url.as_ref())
-        .flatten();
-    let location = result_location(dev_url, status);
-    let Ok(location) = Header::from_bytes("Location", location) else {
-        let _ = request.respond(Response::empty(500));
-        return;
-    };
-    if request
-        .respond(private(Response::empty(303)).with_header(location))
-        .is_err()
-        || dev_url.is_some()
+#[derive(Clone, Copy)]
+pub(crate) enum Outcome {
+    Connected,
+    Cancelled,
+    PermissionDenied,
+    PlanUsageDisabled,
+    Expired,
+    Failed,
+}
+
+impl Outcome {
+    fn fragment(self) -> &'static str {
+        match self {
+            Self::Connected => "connected",
+            Self::Cancelled => "cancelled",
+            Self::PermissionDenied => "permission_not_granted",
+            Self::PlanUsageDisabled => "plan_usage_disabled",
+            Self::Expired => "expired_sign_in",
+            Self::Failed => "sign_in_failed",
+        }
+    }
+}
+
+pub(crate) fn respond(request: Request, app: &AppHandle, status: Outcome) {
+    if let Some(url) = app
+        .config()
+        .build
+        .dev_url
+        .as_ref()
+        .filter(|_| tauri::is_dev())
     {
+        redirect(request, result_location(Some(url), status));
         return;
     }
 
+    let Ok(server) = Server::http(("127.0.0.1", 0)) else {
+        let _ = request.respond(private(Response::empty(500)));
+        return;
+    };
+    let Some(address) = server.server_addr().to_ip() else {
+        let _ = request.respond(private(Response::empty(500)));
+        return;
+    };
+    let Ok(origin) = Url::parse(&format!("http://{address}")) else {
+        let _ = request.respond(private(Response::empty(500)));
+        return;
+    };
+    if redirect(request, result_location(Some(&origin), status)) {
+        let app = app.clone();
+        thread::spawn(move || serve(server, address.to_string(), app));
+    }
+}
+
+fn redirect(request: Request, location: String) -> bool {
+    let Ok(location) = Header::from_bytes("Location", location) else {
+        let _ = request.respond(Response::empty(500));
+        return false;
+    };
+    request
+        .respond(private(Response::empty(303)).with_header(location))
+        .is_ok()
+}
+
+fn serve(server: Server, host: String, app: AppHandle) {
     let deadline = Instant::now() + PAGE_TTL;
-    let host = format!("127.0.0.1:{port}");
     let resolver = app.asset_resolver();
     while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
         let Ok(Some(request)) = server.recv_timeout(remaining) else {
@@ -74,8 +115,8 @@ pub(super) fn respond(
     }
 }
 
-fn result_location(dev_url: Option<&Url>, status: &str) -> String {
-    let path = format!("{PAGE}#{status}");
+fn result_location(dev_url: Option<&Url>, status: Outcome) -> String {
+    let path = format!("{PAGE}#{}", status.fragment());
     dev_url
         .and_then(|base| base.join(&path).ok())
         .map_or(path, |url| url.into())
@@ -119,12 +160,16 @@ mod tests {
     #[test]
     fn result_redirect_contains_only_the_status() {
         assert_eq!(
-            result_location(None, "connected"),
+            result_location(None, Outcome::Connected),
             "/oauth-result.html#connected"
+        );
+        assert_eq!(
+            result_location(None, Outcome::Cancelled),
+            "/oauth-result.html#cancelled"
         );
         let dev = Url::parse("http://127.0.0.1:5174/?code=discarded").unwrap();
         assert_eq!(
-            result_location(Some(&dev), "sign_in_failed"),
+            result_location(Some(&dev), Outcome::Failed),
             "http://127.0.0.1:5174/oauth-result.html#sign_in_failed"
         );
     }

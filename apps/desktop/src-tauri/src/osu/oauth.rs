@@ -1,5 +1,6 @@
 use super::sign_in_state::Attempt;
 use super::{callback, OsuConfig, OsuProfile};
+use crate::oauth_result::{self, Outcome};
 use oauth2::{
     basic::BasicClient, AuthType, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     PkceCodeChallenge, RedirectUrl, Scope, TokenResponse, TokenUrl,
@@ -15,6 +16,7 @@ pub(super) fn sign_in(
     app: AppHandle,
     config: &OsuConfig,
     attempt: &Attempt,
+    save_profile: impl FnOnce(&OsuProfile) -> Result<(), String>,
 ) -> Result<OsuProfile, String> {
     let id = config.client_id.trim();
     let secret = config.client_secret.trim();
@@ -44,31 +46,44 @@ pub(super) fn sign_in(
     app.opener()
         .open_url(authorization.to_string(), None::<&str>)
         .map_err(|_| ERROR)?;
-    let code = callback::receive(&server, state, attempt)?;
-    drop(server);
-    attempt.check()?;
-    let http = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| ERROR)?;
-    let token = client
-        .exchange_code(AuthorizationCode::new(code))
-        .set_pkce_verifier(verifier)
-        .request(&http)
-        .map_err(|_| ERROR)?;
-    attempt.check()?;
-    let profile: OsuProfile = http
-        .get("https://osu.ppy.sh/api/v2/me")
-        .header(reqwest::header::ACCEPT, "application/json")
-        .bearer_auth(token.access_token().secret())
-        .send()
-        .and_then(|r| r.error_for_status())
-        .map_err(|_| ERROR)?
-        .json()
-        .map_err(|_| ERROR)?;
-    if profile.username.trim().is_empty() {
-        return Err(ERROR.into());
-    }
-    Ok(profile)
+    let (request, code) = callback::receive(&server, state, attempt)?;
+    let denied = code.is_err();
+    let result = code.map_err(str::to_owned).and_then(|code| {
+        attempt.check()?;
+        let http = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| ERROR)?;
+        let token = client
+            .exchange_code(AuthorizationCode::new(code))
+            .set_pkce_verifier(verifier)
+            .request(&http)
+            .map_err(|_| ERROR)?;
+        attempt.check()?;
+        let profile: OsuProfile = http
+            .get("https://osu.ppy.sh/api/v2/me")
+            .header(reqwest::header::ACCEPT, "application/json")
+            .bearer_auth(token.access_token().secret())
+            .send()
+            .and_then(|r| r.error_for_status())
+            .map_err(|_| ERROR)?
+            .json()
+            .map_err(|_| ERROR)?;
+        if profile.username.trim().is_empty() {
+            return Err(ERROR.into());
+        }
+        attempt.check()?;
+        save_profile(&profile)?;
+        Ok(profile)
+    });
+    let status = if result.is_ok() {
+        Outcome::Connected
+    } else if denied || attempt.check().is_err() {
+        Outcome::Cancelled
+    } else {
+        Outcome::Failed
+    };
+    oauth_result::respond(request, &app, status);
+    result
 }

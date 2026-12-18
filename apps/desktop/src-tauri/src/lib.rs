@@ -1,6 +1,7 @@
 mod article;
 mod chatgpt;
 mod media;
+mod oauth_result;
 mod osu;
 mod playback;
 mod playlist;
