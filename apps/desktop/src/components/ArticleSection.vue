@@ -2,6 +2,7 @@
 import { ChevronRight } from "@lucide/vue";
 import Button from "primevue/button";
 import AppLink from "./AppLink.vue";
+import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import { onMounted, ref, shallowRef } from "vue";
 import { listArticles, type Article } from "../lib/articles";
@@ -47,11 +48,14 @@ onMounted(refresh);
           severity="secondary"
           text
         >
-          <span>
-            <strong>{{ article.title }}</strong>
-            <ArticleMeta :article="article" />
+          <ArticleCover :image-url="article.imageUrl" />
+          <span class="article-caption">
+            <span>
+              <strong>{{ article.title }}</strong>
+              <ArticleMeta :article="article" />
+            </span>
+            <ChevronRight :size="18" aria-hidden="true" />
           </span>
-          <ChevronRight :size="18" aria-hidden="true" />
         </AppLink>
       </li>
     </ol>
@@ -61,6 +65,7 @@ onMounted(refresh);
 <style scoped>
 section {
   max-width: 40rem;
+  margin-inline: auto;
   margin-block: 1.5rem;
 }
 .list-heading {
@@ -75,13 +80,30 @@ h1 {
   font-size: 1.25rem;
 }
 ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
   list-style: none;
   padding: 0;
   margin-block: 0.5rem;
 }
 .article-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  height: 100%;
+  width: 100%;
+  text-align: start;
+  border-radius: var(--p-card-border-radius);
+}
+.article-caption {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
   justify-content: space-between;
-  text-align: start;
+}
+.article-caption svg {
+  flex: none;
 }
 </style>

@@ -6,6 +6,7 @@ import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
+import ArticleCover from "../components/ArticleCover.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { getArticle, type Article } from "../lib/articles";
@@ -46,6 +47,7 @@ onMounted(load);
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
+      <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
       <footer>
         <BikkuriBangButton :article-id="article.id" />
       </footer>
@@ -63,5 +65,8 @@ header {
 h1 {
   margin: 0;
   line-height: 1.4;
+}
+.article-cover {
+  margin-block-end: 1.5rem;
 }
 </style>
