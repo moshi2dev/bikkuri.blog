@@ -43,7 +43,7 @@ onMounted(refresh);
       <li v-for="article in articles" :key="article.id">
         <AppLink
           :to="{ name: 'article', params: { address: article.address } }"
-          :aria-labelledby="`article-title-${article.id}`"
+          :aria-label="article.title"
           class="article-link"
           severity="secondary"
           text
@@ -51,7 +51,7 @@ onMounted(refresh);
           <ArticleCover :image-url="article.imageUrl" />
           <span class="article-caption">
             <span>
-              <strong :id="`article-title-${article.id}`">{{ article.title }}</strong>
+              <strong>{{ article.title }}</strong>
               <ArticleMeta :article="article" />
             </span>
             <ChevronRight :size="18" aria-hidden="true" />

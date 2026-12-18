@@ -44,7 +44,7 @@ onMounted(load);
     <article v-else-if="article">
       <header>
         <h1>{{ article.title }}</h1>
-        <ArticleMeta :article="article" show-author />
+        <ArticleMeta :article="article" />
       </header>
       <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
       <ArticleChat :prompt="article.content" v-model:running="running" />
