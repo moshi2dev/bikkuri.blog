@@ -14,8 +14,10 @@ fn show_main_window(app: &AppHandle) {
 }
 
 fn init_tls_provider() {
-    // reqwest 0.12 と 0.13 で ring と aws-lc-rs が両方有効になる。
-    // すでにプロバイダーが登録されている場合はそのまま使う。
+    // ring と aws-lc-rs が両方有効だと Rustls は既定のプロバイダーを自動選択できない。
+    // そこで reqwest 0.13 に合わせて aws-lc-rs を明示的に指定する。
+    // install_default() が Err を返すのは、すでに既定のプロバイダーが登録されている場合だけ。
+    // その場合は既存の設定が維持され、TLS を使えるので、戻り値を無視して起動を続ける。
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
