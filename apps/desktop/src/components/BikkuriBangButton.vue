@@ -2,11 +2,17 @@
 import ActionBar from "./ActionBar.vue";
 import BikkuriBangIcon from "./BikkuriBangIcon.vue";
 import Button from "primevue/button";
-import { onUnmounted, ref, watch } from "vue";
+import RadioButton from "primevue/radiobutton";
+import { computed, onUnmounted, ref, useId, watch } from "vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
 import { bangPrices } from "../lib/tip";
 
 const props = defineProps<{ articleId: string }>();
+const priceGroupId = useId();
+const selectedAmount = ref<(typeof bangPrices)[number]["amount"]>(bangPrices[0].amount);
+const selectedColor = computed(
+  () => bangPrices.find(({ amount }) => amount === selectedAmount.value)?.color,
+);
 
 const {
   chain,
@@ -63,19 +69,32 @@ onUnmounted(leaveArticle);
       {{ recipient }} に送金します。
     </p>
     <p v-if="chain">送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。</p>
-    <div class="bang-options" role="group" aria-label="びっくりバンの金額">
-      <Button
-        v-for="{ name, color, amount } in bangPrices"
-        :key="name"
-        severity="secondary"
-        :label="`${amount} ${currency}`"
-        :aria-label="`${name}のびっくりバン ${amount} ${currency}`"
-        :disabled="!chain || pending || !connected || !recipient"
-        @click="add(articleId, amount)"
-      >
-        <template #icon><BikkuriBangIcon :color="color" /></template>
-      </Button>
-    </div>
+    <fieldset class="bang-prices">
+      <legend>びっくりバンの金額</legend>
+      <div class="bang-options">
+        <div v-for="{ name, color, amount } in bangPrices" :key="amount" class="bang-option">
+          <RadioButton
+            v-model="selectedAmount"
+            :input-id="`${priceGroupId}-${amount}`"
+            :name="priceGroupId"
+            :value="amount"
+            :aria-label="`${name} ${amount} ${currency}`"
+          />
+          <label :for="`${priceGroupId}-${amount}`">
+            <BikkuriBangIcon :color="color" />{{ amount }} {{ currency }}
+          </label>
+        </div>
+      </div>
+    </fieldset>
+    <Button
+      type="button"
+      severity="secondary"
+      label="びっくりバン"
+      :disabled="!chain || pending || !connected || !recipient"
+      @click="add(articleId, selectedAmount)"
+    >
+      <template #icon><BikkuriBangIcon :color="selectedColor" /></template>
+    </Button>
     <div v-if="confirmed" class="bang-counts" role="status" aria-label="送金済みのびっくりバン">
       <span
         v-for="{ name, color, amount, count: times } in confirmed.colors"
@@ -109,17 +128,35 @@ onUnmounted(leaveArticle);
 </template>
 
 <style scoped>
+.bang-prices {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.bang-prices legend {
+  padding: 0;
+}
+
 .bang-options,
+.bang-option,
+.bang-option label,
 .bang-counts,
 .bang-count {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
 }
 
 .bang-options,
 .bang-counts {
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.bang-option label {
+  min-height: 2rem;
+  cursor: pointer;
 }
 </style>
