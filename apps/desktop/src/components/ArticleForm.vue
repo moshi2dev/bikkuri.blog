@@ -4,7 +4,6 @@ import { ArrowUp } from "@lucide/vue";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
-import { useToast } from "primevue/usetoast";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import ComposerCard from "./ComposerCard.vue";
@@ -17,7 +16,6 @@ const title = ref("");
 const content = ref("");
 const error = ref("");
 const router = useRouter();
-const toast = useToast();
 const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
 
 async function publish() {
@@ -31,8 +29,11 @@ async function publish() {
       title: title.value,
       content: content.value,
     });
-    await router.replace({ name: "article", params: { address }, query: { relay: destination } });
-    toast.add({ severity: "success", summary: "記事を投稿しました", life: 4000 });
+    await router.replace({
+      name: "article-published",
+      params: { address },
+      query: { relay: destination, title: title.value.trim().slice(0, 200) },
+    });
   } catch (cause) {
     error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
   } finally {

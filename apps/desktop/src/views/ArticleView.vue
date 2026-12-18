@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { Share2 } from "@lucide/vue";
 import Button from "primevue/button";
-import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
 import IconButton from "../components/IconButton.vue";
-import { createArticleLink } from "../lib/articleLinks";
+import { useCopyArticleLink } from "../lib/useCopyArticleLink";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
 
 const props = defineProps<{ address: string; relay?: string }>();
 const article = shallowRef<Article>();
 const sourceRelay = computed(() => props.relay ?? relayUrl.value);
-const toast = useToast();
+const copy = useCopyArticleLink();
 const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
 
 async function load() {
@@ -27,18 +26,6 @@ async function load() {
   }
 }
 
-async function copyLink() {
-  if (!article.value) return;
-  try {
-    await navigator.clipboard.writeText(
-      createArticleLink(article.value.address, sourceRelay.value),
-    );
-    toast.add({ severity: "success", summary: "共有リンクをコピーしました", life: 3500 });
-  } catch {
-    toast.add({ severity: "error", summary: "共有リンクをコピーできませんでした", life: 5000 });
-  }
-}
-
 onMounted(load);
 </script>
 
@@ -47,10 +34,10 @@ onMounted(load);
     <template #system>
       <ArticleHeader :article="article">
         <IconButton
-          v-if="state === 'ready'"
+          v-if="state === 'ready' && article"
           :icon="Share2"
           label="共有リンクをコピー"
-          @click="copyLink"
+          @click="copy(article.address, sourceRelay)"
         />
       </ArticleHeader>
     </template>

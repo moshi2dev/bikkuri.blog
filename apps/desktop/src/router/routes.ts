@@ -28,6 +28,17 @@ export const routes: AppRoute[] = [
     meta: { access: "authenticated" },
   },
   {
+    path: "/published/:address",
+    name: "article-published",
+    component: () => import("../views/ArticlePublishedView.vue"),
+    props: (route) => ({
+      address: route.params.address,
+      relay: typeof route.query.relay === "string" ? route.query.relay : undefined,
+      title: typeof route.query.title === "string" ? route.query.title : undefined,
+    }),
+    meta: { access: "authenticated" },
+  },
+  {
     path: "/articles/:address",
     name: "article",
     component: () => import("../views/ArticleView.vue"),
