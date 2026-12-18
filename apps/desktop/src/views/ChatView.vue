@@ -15,7 +15,7 @@ import { signingOut } from "../lib/signIn";
 import ChatMessage from "../components/ChatMessage.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { session, sessionError } from "../lib/session";
+import { runningPrompt as running, session, sessionError } from "../lib/session";
 
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
@@ -24,7 +24,6 @@ const messages = ref<Message[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
-const running = ref(false);
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
@@ -88,7 +87,7 @@ watch(
 
 <template>
   <AppLayout title="チャット">
-    <template #actions><AccountMenu :running="running" /></template>
+    <template #actions><AccountMenu /></template>
     <ArticleSection />
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <Card>

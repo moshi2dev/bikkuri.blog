@@ -5,15 +5,17 @@ import Button from "primevue/button";
 import Popover from "primevue/popover";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
-import { useId, useTemplateRef } from "vue";
-import { session } from "../lib/session";
+import { onDeactivated, useId, useTemplateRef } from "vue";
+import { runningPrompt, session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
 import IconButton from "./IconButton.vue";
+import WalletConnection from "./WalletConnection.vue";
 
-defineProps<{ running: boolean }>();
 const id = useId();
 const menu = useTemplateRef<InstanceType<typeof Popover>>("menu");
 const confirm = useConfirm();
+
+onDeactivated(() => menu.value?.hide());
 
 function confirmSignOut() {
   menu.value?.hide();
@@ -40,7 +42,7 @@ function confirmSignOut() {
         :icon="LogOut"
         label="ChatGPTからサインアウト"
         aria-haspopup="dialog"
-        :disabled="running || signingIn || signingOut"
+        :disabled="runningPrompt || signingIn || signingOut"
         @click="confirmSignOut"
       />
       <Button v-if="!session.canRunPrompts" :disabled="signingIn || signingOut" @click="signIn"
@@ -48,6 +50,7 @@ function confirmSignOut() {
       >
     </ActionBar>
     <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+    <WalletConnection />
   </Popover>
   <ConfirmDialog :closable="false" dismissable-mask :aria-describedby="id + '-description'">
     <template #message="{ message }"
