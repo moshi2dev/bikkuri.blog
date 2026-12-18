@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBar from "./ActionBar.vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -63,13 +64,13 @@ function signOut() {
 </script>
 
 <template>
-  <div v-if="session.profile" class="flex flex-wrap items-center gap-x-3 gap-y-2">
-    <img :src="logo" alt="osu!" />
+  <ActionBar v-if="session.profile">
+    <img width="18" height="18" :src="logo" alt="osu!" />
     <a :href="`https://osu.ppy.sh/users/${session.profile.id}`" target="_blank" rel="noreferrer">{{
       session.profile.username
     }}</a>
     <SignOutButton provider="osu!" :disabled="pending" @click="signOut" />
-  </div>
+  </ActionBar>
   <template v-else>
     <ProviderButton
       name="osu!"
@@ -90,7 +91,7 @@ function signOut() {
     :draggable="false"
     @hide="clientSecret = ''"
   >
-    <form class="grid grid-cols-1 gap-4" @submit.prevent="signIn">
+    <form @submit.prevent="signIn">
       <label
         >コールバック URL<InputText fluid readonly value="http://localhost:5180/auth/osu/callback"
       /></label>
@@ -116,3 +117,15 @@ function signOut() {
     </form>
   </Dialog>
 </template>
+
+<style scoped>
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sign-out {
+  margin-inline-start: auto;
+}
+</style>
