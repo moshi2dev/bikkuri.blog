@@ -52,6 +52,12 @@ export function formatTipTotal(amount: string, count: number) {
   return unit.success ? formatUnits(unit.output * BigInt(count), decimals) : undefined;
 }
 
+export function formatArticleTipCount(count: bigint) {
+  if (count === 0n) return "💥 0";
+  if (count < 10n) return "💥".repeat(Number(count));
+  return `${"💥".repeat(10)} ${count}`;
+}
+
 export function tipAmount(decimals: number) {
   return v.pipe(
     decimalAmount,

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import ActionBar from "./ActionBar.vue";
 import Button from "primevue/button";
-import { onUnmounted } from "vue";
+import { onUnmounted, ref, watch } from "vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
+import { formatArticleTipCount } from "../lib/tip";
 
-defineProps<{ articleId: string }>();
+const props = defineProps<{ articleId: string }>();
 
 const {
   chain,
@@ -19,9 +20,35 @@ const {
   queuedTotal,
   tipMessage,
   transaction,
+  confirmedTipVersion,
+  readArticleTipCount,
   add,
   leaveArticle,
 } = useBikkuriBang();
+const articleTipCount = ref<bigint>();
+const tipCountFailed = ref(false);
+
+watch(
+  [() => props.articleId, confirmedTipVersion],
+  async ([articleId], [previousArticleId], onCleanup) => {
+    if (!chain) return;
+    if (previousArticleId !== articleId) articleTipCount.value = undefined;
+    tipCountFailed.value = false;
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    try {
+      const confirmed = await readArticleTipCount(articleId);
+      if (current) articleTipCount.value = confirmed;
+    } catch {
+      if (!current) return;
+      articleTipCount.value = undefined;
+      tipCountFailed.value = true;
+    }
+  },
+  { immediate: true },
+);
 
 onUnmounted(leaveArticle);
 </script>
@@ -42,6 +69,12 @@ onUnmounted(leaveArticle);
     <Button severity="secondary" :disabled="pending || !connected" @click="add(articleId)"
       >びっくりバン</Button
     >
+    <span v-if="articleTipCount !== undefined" role="status">
+      <span role="img" :aria-label="`びっくりバン ${articleTipCount} 個`">
+        {{ formatArticleTipCount(articleTipCount) }}
+      </span>
+    </span>
+    <p v-else-if="tipCountFailed" role="status">びっくりバンの個数を取得できませんでした。</p>
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
     </p>

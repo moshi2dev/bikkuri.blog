@@ -55,6 +55,7 @@ function createBikkuriBang() {
   const walletMessage = ref("");
   const tipMessage = ref("");
   const transaction = ref("");
+  const confirmedTipVersion = ref(0);
   const connected = ref(false);
   let testWallet: Awaited<ReturnType<typeof connectAnvil>> | undefined;
   let provider: Awaited<ReturnType<typeof EthereumProvider.init>> | undefined;
@@ -315,7 +316,10 @@ function createBikkuriBang() {
         batch,
       );
       outcomeUnknown = !transferred;
-      if (transferred) approvalPending = false;
+      if (transferred) {
+        approvalPending = false;
+        confirmedTipVersion.value++;
+      }
       tipMessage.value = transferred
         ? `びっくりバン ${total}を送金しました。`
         : "送金を確認できませんでした。トランザクションを確認してください。";
@@ -377,6 +381,8 @@ function createBikkuriBang() {
     queuedTotal,
     tipMessage,
     transaction,
+    confirmedTipVersion,
+    readArticleTipCount,
     add,
     leaveArticle,
   };
