@@ -45,17 +45,26 @@ export const tipSettings = v.object({
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
 
-export function formatTipTotal(amount: string, count: number) {
-  // 連打中はコントラクトを照会せず、設定金額の小数桁数で計算する。
-  const decimals = amount.split(".")[1]?.length ?? 0;
-  const unit = v.safeParse(tipAmount(decimals), amount);
-  return unit.success ? formatUnits(unit.output * BigInt(count), decimals) : undefined;
-}
+export const bangPrices = [
+  { name: "青", color: "#2563eb", amount: "10" },
+  { name: "黄色", color: "#eab308", amount: "30" },
+  { name: "オレンジ", color: "#ea580c", amount: "50" },
+  { name: "紫", color: "#9333ea", amount: "100" },
+] as const;
 
-export function formatArticleTipCount(count: bigint) {
-  if (count === 0n) return "💥 0";
-  if (count < 10n) return "💥".repeat(Number(count));
-  return `${"💥".repeat(10)} ${count}`;
+export function formatTipTotal(amounts: ReadonlyMap<string, number>) {
+  // 連打中はコントラクトを照会せず、各単価を共通の最小単位に変換する。
+  let decimals = 0;
+  for (const amount of amounts.keys()) {
+    decimals = Math.max(decimals, amount.split(".")[1]?.length ?? 0);
+  }
+  let total = 0n;
+  for (const [amount, count] of amounts) {
+    const unit = v.safeParse(tipAmount(decimals), amount);
+    if (!unit.success) return undefined;
+    total += unit.output * BigInt(count);
+  }
+  return formatUnits(total, decimals);
 }
 
 export function tipAmount(decimals: number) {
