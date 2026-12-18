@@ -47,6 +47,7 @@ export async function generateArticle(
   generation.status = "building";
   generation.blocks = [];
   generation.css = "";
+  generation.citations = [];
   generation.error = "";
   const finish = beginPrompt();
   let offset = 0;

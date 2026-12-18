@@ -22,11 +22,12 @@ const modelError = ref("");
 let disposed = false;
 onScopeDispose(() => (disposed = true));
 
-function activate(model: string) {
+function activate(model: string, retry = false) {
   if (disposed || !session.value.canRunPrompts) return;
   const next = articleGeneration(JSON.stringify([props.id, model]));
   generation.value = next;
-  void generateArticle(next, props.prompt, model, choices.value);
+  if (next.status === "idle" || retry)
+    void generateArticle(next, props.prompt, model, choices.value);
 }
 
 async function prepare(refresh = false) {
@@ -55,7 +56,7 @@ function commitModel() {
   if (!choices.value.some(({ slug }) => slug === draft.value)) return;
   selectArticleModel(draft.value);
   dialog.value = false;
-  activate(draft.value);
+  activate(draft.value, true);
 }
 
 watch(
@@ -70,11 +71,11 @@ watch(
 <template>
   <div class="canvas">
     <GeneratedArticleView
-      v-if="generation"
+      v-if="generation && (generation.status !== 'failed' || generation.blocks.length)"
       :article="generation"
       :building="generation.status === 'building'"
     />
-    <div v-else class="status">
+    <div v-else-if="!generation" class="status">
       <p v-if="!session.canRunPrompts" role="status">プラン利用を許可して再接続してください。</p>
       <Button
         v-else-if="!dialog && !loading"
@@ -84,13 +85,28 @@ watch(
       />
     </div>
     <div v-if="generation?.status === 'failed'" class="status">
-      <p role="alert">{{ generation.error }}</p>
-      <Button
-        type="button"
-        label="再試行"
-        :disabled="!session.canRunPrompts"
-        @click="activate(generation.model)"
-      />
+      <div role="alert">
+        <strong>記事を生成できませんでした</strong>
+        <p>{{ generation.error }}</p>
+      </div>
+      <div class="recovery-actions">
+        <Button
+          type="button"
+          label="もう一度生成"
+          :disabled="!session.canRunPrompts"
+          @click="activate(generation.model, true)"
+        />
+        <Button
+          type="button"
+          label="モデルを変更"
+          severity="secondary"
+          :disabled="!session.canRunPrompts"
+          @click="
+            draft = generation.model;
+            dialog = true;
+          "
+        />
+      </div>
     </div>
     <ArticleChat
       v-if="generation?.status === 'ready'"
@@ -130,5 +146,11 @@ watch(
   align-self: center;
   margin: 1rem;
   text-align: center;
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 </style>
