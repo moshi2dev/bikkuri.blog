@@ -85,8 +85,10 @@ fn asset_mime(path: &str) -> Option<&'static str> {
     if path == PAGE {
         return Some("text/html");
     }
-    let (name, extension) = path.strip_prefix("/assets/")?.rsplit_once('.')?;
+    let filename = path.strip_prefix("/assets/")?;
+    let (name, extension) = filename.rsplit_once('.')?;
     if name.is_empty()
+        || filename.contains("..")
         || !name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
@@ -143,6 +145,8 @@ mod tests {
             "/index.html",
             "/assets/.env",
             "/assets/../private.js",
+            "/assets/chunk..js",
+            "/assets/chunk..name.js",
             "/assets/%2e%2e%2fprivate.js",
             "/assets/styles.css?extra=true",
         ] {
