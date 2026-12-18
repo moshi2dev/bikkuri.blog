@@ -65,6 +65,7 @@ onMounted(refresh);
 <style scoped>
 section {
   max-width: 40rem;
+  margin-inline: auto;
   margin-block: 1.5rem;
 }
 .list-heading {
