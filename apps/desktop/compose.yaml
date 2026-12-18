@@ -8,7 +8,8 @@ services:
       - "127.0.0.1:8545:8545"
     volumes:
       - ./scripts/anvil.sh:/tmp/anvil.sh:ro
-      - ./dev/MockJPYC.sol:/tmp/MockJPYC.sol:ro
+      - ./dev/MockJPYC.sol:/tmp/dev/MockJPYC.sol:ro
+      - ./contracts:/tmp/contracts:ro
     working_dir: /tmp
     environment:
       ETH_RPC_URL: http://127.0.0.1:8545

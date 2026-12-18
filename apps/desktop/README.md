@@ -17,18 +17,110 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 
 # びっくりバンの設定
 
-`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、送金先、金額、Polygon の JPYC コントラクトと WalletConnect の Project ID を設定する。
+`apps/desktop/.env` には Polygon 本番と Amoy の公開コントラクトアドレスだけを保存し、Git で共有する。
+本番は `VITE_JPYC_CONTRACT_ADDRESS` と `VITE_BIKKURI_BANG_ADDRESS`、Amoy は `VITE_AMOY_JPYC_ADDRESS` と `VITE_AMOY_BIKKURI_BANG_ADDRESS` を使う。
+`.env.local` の同名の変数は空欄でも優先されるため、共有の値を使う場合は重複する行を削除する。
+
+`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーし、ネットワーク、送金先、金額、WalletConnect の Project ID を設定する。
+Polygon 本番では `VITE_TIP_NETWORK=polygon` を指定する。
+未指定でも本番に接続する。
+未知の値を指定した場合はエラーを表示し、送金を停止する。
+`contracts/BikkuriBang.sol` のデプロイ時に JPYC のアドレスをコンストラクタに渡し、デプロイした契約のアドレスを `VITE_BIKKURI_BANG_ADDRESS` に設定する。
+送金前に `token()` が返すアドレスと `VITE_JPYC_CONTRACT_ADDRESS` を照合する。
+照合だけでは契約の実装を確認できないため、利用枠を承認する前にデプロイ先とコードを確認する。
 Project ID は [Reown Dashboard](https://dashboard.reown.com/) で取得する。
 設定はフロントエンドのビルド時に取り込まれ、アプリ内に公開されるため、秘密情報を設定しない。
 送金には WalletConnect 対応ウォレットと、Polygon 上の JPYC および手数料用の POL が必要。
 
 「びっくりバン」を押すと、送金待ちの回数と合計金額が表示される。
 最後に押してから 1 秒後に、設定金額 × 回数分をまとめてウォレットに依頼する。
+利用枠が足りない場合、必要に応じて既存の枠をゼロに戻し、合計額だけを承認してから送金する。
+ウォレットが一括実行に対応済み（`atomic.status = supported`）なら承認と送金をまとめて依頼し、それ以外は順番に依頼する。
+承認後に中断すると利用枠が残ることがある。
 送金中に押した分は、間隔が空いても次の 1 件にまとめる。
 前の送金結果が確定し、最後に押してから 1 秒以上経過すると、次の依頼を送る。
 
 拒否や失敗が確定した分は再送せず、待機中の分だけを次に依頼する。
 送金結果が不明な場合や、ウォレットを切断したとき、画面を離れたときは、待機中の分を破棄する。
+
+## 送金コントラクト
+
+`tip` は呼び出し元から指定された受取人に JPYC を直接移す。
+記事機能との連携までは `VITE_TIP_RECIPIENT_ADDRESS` を受取人とし、送金者の nostr 公開鍵と記事のイベント ID は両方とも 32 バイトのゼロを渡す。
+片方だけがゼロの場合は失敗する。
+公開鍵と記事 ID は自己申告で、署名や著者と受取人の対応は検証しない。
+両方の値はウォレットアドレスや金額とともに公開される。
+送金成功は JPYC の `Transfer` と送金コントラクトの `Tipped` の内容で確認する。
+
+リポジトリのルートで順に Solidity のテスト、ABI の再生成、生成済み ABI との照合を実行できる。
+
+```bash
+docker compose -f apps/desktop/compose.yaml run --rm --entrypoint forge anvil test --root . --contracts contracts
+vpx apps/desktop/scripts/bikkuri-abi.ts
+vpx apps/desktop/scripts/bikkuri-abi.ts --check
+```
+
+## Polygon 本番にデプロイする
+
+共有済みの契約を使う場合はデプロイ不要。
+コマンドの引数がデプロイ先を決めるため、アプリの `VITE_TIP_NETWORK` が `amoy` でも次のコマンドは本番を対象にする。
+手数料には実際の POL が必要で、実行するたびに新しい契約が作成される。
+
+1. Docker を起動し、ブラウザのウォレットを Polygon 本番（チェーン ID `137`）に切り替える。
+2. リポジトリのルートで次のコマンドを実行する。
+
+   ```bash
+   vp run desktop#deploy polygon
+   ```
+
+3. ローカルページで「ウォレットを接続」を押し、口座と [JPYC の公式アドレス](https://github.com/jpycoin) を確認する。
+   コマンドは共有 `.env` の `VITE_JPYC_CONTRACT_ADDRESS` の形式と Polygon 上のコードの存在を確認する。
+   別のトークンでもこの確認は通るため、実行者が公式情報と照合する。
+   作成した契約の通貨は変更できない。
+4. 「Polygon 本番にデプロイ」を押し、ウォレットでネットワークと手数料を確認して契約作成を 1 件承認する。
+   本番では既存の JPYC を使い、`BikkuriBang` だけを作成する。
+5. 取引と `token()` の照合後、`git diff -- apps/desktop/.env` で `VITE_BIKKURI_BANG_ADDRESS` だけが更新されたことを確認する。
+   コミットと push は自動では行わない。
+
+結果が不明な場合は、再実行前にターミナルのリンクから [PolygonScan](https://polygonscan.com/) で取引を確認する。
+
+## Polygon Amoy で送金を検証する
+
+開発時も配布ビルドも `apps/desktop/.env.local` に `VITE_TIP_NETWORK=amoy` を指定する。
+受取人、単価、WalletConnect の Project ID は本番と共用する。
+
+### Amoy にデプロイする
+
+共有済みの契約を使う場合はこの手順を省略する。
+Amoy では既存のテスト用 JPYC を使い、コマンドを実行するたびに `BikkuriBang` を 1 件作成する。
+
+1. Docker を起動し、ブラウザの MetaMask などで [Polygon Amoy](https://docs.polygon.technology/pos/reference/rpc-endpoints)（チェーン ID `80002`、RPC `https://polygon-amoy.drpc.org`）に切り替える。
+   送金テストに使う口座に手数料用のテスト POL を用意する。
+2. リポジトリのルートで次のコマンドを実行する。
+
+   ```bash
+   vp run desktop#deploy amoy
+   ```
+
+3. Foundry でのコンパイル後に開くローカルページで「ウォレットを接続」を押す。
+   自動で開かない場合はターミナルの URL を拡張機能のあるブラウザで開く。
+4. 接続口座を確認し、画面に表示された `VITE_AMOY_JPYC_ADDRESS` の値を Amoy の公式テスト用 JPYC アドレスと照合する。
+   コマンドが自動で確認するのはアドレスの形式とコードの存在まで。
+   「Amoy にデプロイ」を押し、ウォレットで契約作成を 1 件承認する。
+5. 取引と `token()` の照合後に `.env` の `VITE_AMOY_BIKKURI_BANG_ADDRESS` だけが更新される。
+   コミットと push は自動では行わない。
+   共有時は `git diff -- apps/desktop/.env` で公開アドレスだけが含まれることを確認する。
+
+途中で拒否した場合や結果を確認できない場合は自動再送せず、ファイルも更新しない。
+送信済みの取引は取り消されないので、再実行前にターミナルのリンクから取引履歴を確認する。
+
+### アプリから送金する
+
+受取人が送金元と異なることを確認し、リポジトリのルートで `vp run dev` を実行する。
+設定を変えた場合は開発アプリを再起動し、配布する場合は再ビルドする。
+「Polygon Amoy（テストネット）」と「テスト用 JPYC」の表示を確認し、テスト用 JPYC を持つ口座を WalletConnect で接続する。
+「びっくりバン」を押し、ウォレットでネットワーク・金額・アドレスを確認して承認する。
+表示された取引ハッシュを [Amoy PolygonScan](https://amoy.polygonscan.com/) で検索し、同じ取引にテスト用 JPYC の `Transfer` と送金コントラクトの `Tipped` があることを確認する。
 
 ## Anvil で送金を検証する
 
@@ -40,7 +132,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 実資金、WalletConnect、`.env.local` は不要。
 
 1. Anvil をバックグラウンドで起動する。
-   模擬 JPYC は自動でデプロイされ、先頭のテスト口座に 10,000 模擬 JPYC が発行される。
+   模擬 JPYC と送金コントラクトが順に自動でデプロイされ、先頭のテスト口座に 10,000 模擬 JPYC が発行される。
 
    ```bash
    vp run desktop#anvil:up
@@ -83,7 +175,7 @@ Foundry と Solidity コンパイラはコンテナ内で動作する。
 
 接続できない場合は `docker compose -f apps/desktop/compose.yaml logs anvil` で「Anvil と模擬 JPYC の準備ができました。」と表示されているか確認する。
 以前から使っている作業ディレクトリで `anvil.sh: 2: set: Illegal option` が出る場合は、`apps/desktop/scripts/anvil.sh` の改行コードをエディターで LF に変更して保存し、手順 1 を再実行する。
-通常の `vp run dev` と本番ビルドでは Polygon と WalletConnect を使う。
+`VITE_TIP_NETWORK=anvil` は開発時のみ有効で、配布ビルドでは Polygon 本番に接続する。
 
 # Nostr の記事投稿を確認する
 

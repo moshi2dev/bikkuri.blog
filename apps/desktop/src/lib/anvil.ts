@@ -4,6 +4,7 @@ import { anvil } from "viem/chains";
 
 // 新しい Anvil の先頭口座が最初にデプロイする MockJPYC と 2 番目の口座。
 export const mockJpyc = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+export const testBang = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
 export const testRecipient = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
 
 export async function connectAnvil() {
@@ -16,7 +17,8 @@ export async function connectAnvil() {
   });
   if (chainId !== anvil.id) throw new Error("Anvil のチェーン ID は 31337 にしてください。");
   const code = await getCode(client, { address: mockJpyc });
-  if (!code) throw new Error("模擬 JPYC のデプロイ完了後に再接続してください。");
+  if (!code || !(await getCode(client, { address: testBang })))
+    throw new Error("模擬 JPYC とびっくりバンのデプロイ完了後に再接続してください。");
   if (!(await client.getAddresses()).length) throw new Error("Anvil のテスト口座がありません。");
   return client;
 }

@@ -1,5 +1,8 @@
 import {
   erc20Abi,
+  encodeFunctionData,
+  isAddressEqual,
+  zeroHash,
   formatUnits,
   isAddress,
   parseEventLogs,
@@ -8,7 +11,24 @@ import {
   type Address,
   type TransactionReceipt,
 } from "viem";
+import { bikkuriBangAbi } from "./bikkuriBangAbi";
+import { anvil, polygon, polygonAmoy } from "viem/chains";
 import * as v from "valibot";
+
+export function tipChain(network: string | undefined, dev: boolean) {
+  switch (network) {
+    case "amoy":
+      return polygonAmoy;
+    case "anvil":
+      return dev ? anvil : polygon;
+    case "polygon":
+    case "":
+    case undefined:
+      return polygon;
+    default:
+      return undefined;
+  }
+}
 
 const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
@@ -19,6 +39,7 @@ const decimalAmount = v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/));
 export const tipSettings = v.object({
   recipient: tipAddress,
   token: tipAddress,
+  bang: tipAddress,
   amount: decimalAmount,
 });
 
@@ -43,20 +64,64 @@ export function tipAmount(decimals: number) {
   );
 }
 
+// 記事機能と連携するまでは公開鍵と記事 ID をともに未指定とする。
+export const placeholder = { senderPubkey: zeroHash, articleEventId: zeroHash };
+
+export function tipCalls(
+  token: Address,
+  bang: Address,
+  recipient: Address,
+  amount: bigint,
+  allowance: bigint,
+) {
+  const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
+  return [
+    ...approvals.map((value) => ({
+      to: token,
+      data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [bang, value] }),
+    })),
+    {
+      to: bang,
+      data: encodeFunctionData({
+        abi: bikkuriBangAbi,
+        functionName: "tip",
+        args: [recipient, amount, placeholder.senderPubkey, placeholder.articleEventId],
+      }),
+    },
+  ];
+}
+
 export function hasTipTransfer(
   receipt: TransactionReceipt,
   token: Address,
+  bang: Address,
   from: Address,
   to: Address,
   value: bigint,
 ): boolean {
   if (receipt.status !== "success") return false;
-  return parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
-    (log) =>
-      log.address.toLowerCase() === token.toLowerCase() &&
-      log.args.from.toLowerCase() === from.toLowerCase() &&
-      log.args.to.toLowerCase() === to.toLowerCase() &&
-      log.args.value === value,
+  const tipped = parseEventLogs({
+    abi: bikkuriBangAbi,
+    eventName: "Tipped",
+    logs: receipt.logs,
+  }).some(
+    ({ address, args }) =>
+      isAddressEqual(address, bang) &&
+      isAddressEqual(args.sender, from) &&
+      isAddressEqual(args.recipient, to) &&
+      args.amount === value &&
+      args.senderPubkey === placeholder.senderPubkey &&
+      args.articleEventId === placeholder.articleEventId,
+  );
+  return (
+    tipped &&
+    parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
+      (log) =>
+        log.address.toLowerCase() === token.toLowerCase() &&
+        log.args.from.toLowerCase() === from.toLowerCase() &&
+        log.args.to.toLowerCase() === to.toLowerCase() &&
+        log.args.value === value,
+    )
   );
 }
 
@@ -72,14 +137,18 @@ export function walletRejectionCode(error: unknown) {
   }
 }
 
-export async function tipRequestError(error: unknown, getPolBalance: () => Promise<bigint>) {
+export async function tipRequestError(
+  error: unknown,
+  getPolBalance: () => Promise<bigint>,
+  network = "Polygon",
+) {
   const code = walletRejectionCode(error);
   if (!code) return error instanceof Error ? error.message : "送金に失敗しました。";
 
   const balance = await getPolBalance().catch(() => undefined);
   const hint =
     balance === 0n
-      ? "送金元の Polygon 残高は 0 POL です。ウォレットの手数料サポートが適用されない場合は POL が必要です。"
+      ? `送金元の ${network} 残高は 0 POL です。ウォレットの手数料サポートが適用されない場合は POL が必要です。`
       : "";
   return `ウォレットが送金依頼を拒否しました（${code}）。${hint}再試行する前に、ウォレットの取引履歴で送金状況を確認してください。`;
 }

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>びっくりバンのデプロイ</title>
+    <style>
+      body {
+        max-width: 42rem;
+        margin: 8vh auto;
+        padding: 0 1.25rem;
+        color: #192338;
+        font: 16px/1.8 system-ui;
+        overflow-wrap: anywhere;
+      }
+      small {
+        color: #5140b5;
+        font-weight: 700;
+      }
+      h1 {
+        font-size: 1.65rem;
+        margin: 0.25em 0;
+      }
+      button {
+        background: #4633ad;
+        color: white;
+        border: 0;
+        border-radius: 0.6rem;
+        padding: 0.8rem 1.2rem;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #626a79;
+        cursor: wait;
+      }
+      #status {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <small id="network"></small>
+    <h1>びっくりバンのデプロイ</h1>
+    <p>
+      <strong id="fee"></strong><br />
+      下記のトークンを使って BikkuriBang を 1 件作成します。
+    </p>
+    <p>
+      設定アドレス　<code id="jpyc"></code><br />
+      <span id="mainnet" hidden
+        ><a href="https://github.com/jpycoin" target="_blank" rel="noreferrer"
+          >JPYC 公式の Polygon アドレス</a
+        >と照合してください。</span
+      >
+      <span id="amoy" hidden>Amoy のテスト用 JPYC のアドレスと照合してください。</span>
+      作成後は変更できません。
+    </p>
+    <p>成功後に apps/desktop/.env の <code id="key"></code> を更新します。</p>
+    <p id="account"></p>
+    <button type="button">ウォレットを接続</button>
+    <p id="status" role="status"></p>
+    <div id="history"></div>
+    <script>
+      const config = "__CONFIG__";
+      const production = config.chainId === 137;
+      document.querySelector("#network").textContent = production
+        ? "Polygon 本番 · 137"
+        : "Polygon Amoy（テストネット） · 80002";
+      document.querySelector(production ? "#mainnet" : "#amoy").hidden = false;
+      document.querySelector("#fee").textContent = production
+        ? "実際の POL で手数料を支払います。"
+        : "手数料にはテスト用 POL を使います。";
+      document.querySelector("#key").textContent = config.key;
+      document.querySelector("#jpyc").textContent = config.jpyc;
+      const wallet = window.ethereum;
+      const button = document.querySelector("button");
+      const statusLine = document.querySelector("#status");
+      let account;
+      let changed = false;
+      async function report(payload) {
+        const response = await fetch(location.pathname, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok)
+          throw new Error((await response.text()) || "ターミナルの結果を確認してください。");
+        return response.json();
+      }
+      async function checkWallet() {
+        const [current] = await wallet.request({ method: "eth_accounts" });
+        const chain = await wallet.request({ method: "eth_chainId" });
+        if (Number(chain) !== config.chainId)
+          throw new Error(
+            `ウォレットで ${config.network}（${config.chainId}）に切り替えて接続し直してください。`,
+          );
+        if (!account || changed || current !== account)
+          throw new Error("口座またはネットワークが変更されました。");
+      }
+      button.onclick = async () => {
+        button.disabled = true;
+        const deploying = Boolean(account);
+        try {
+          if (!deploying) {
+            if (!wallet) throw new Error("ウォレット拡張機能のあるブラウザで開いてください。");
+            [account] = await wallet.request({ method: "eth_requestAccounts" });
+            await checkWallet();
+            for (const event of ["accountsChanged", "chainChanged"])
+              wallet.on(event, () => {
+                changed = true;
+              });
+            document.querySelector("#account").textContent = "接続口座　" + account;
+            button.textContent = production ? "Polygon 本番にデプロイ" : "Amoy にデプロイ";
+            statusLine.textContent = "口座とネットワークを確認してください。";
+            button.disabled = false;
+            return;
+          }
+          await checkWallet();
+          statusLine.textContent = "BikkuriBang の作成をウォレットで承認してください。";
+          const hash = await wallet.request({
+            method: "eth_sendTransaction",
+            params: [
+              {
+                from: account,
+                chainId: "0x" + config.chainId.toString(16),
+                data: config.data,
+                value: "0x0",
+              },
+            ],
+          });
+          const row = document.createElement("p");
+          row.textContent = "BikkuriBang　" + hash;
+          document.querySelector("#history").append(row);
+          statusLine.textContent = "BikkuriBang の確定を待っています。";
+          const result = await report({ account, hash });
+          row.textContent += "　契約 " + result.address;
+          statusLine.textContent = ".env を更新しました。アプリを再起動してください。";
+          button.hidden = true;
+        } catch (error) {
+          statusLine.textContent = error.message;
+          if (deploying) {
+            button.hidden = true;
+            statusLine.textContent += " 再実行前に取引履歴とターミナルを確認してください。";
+            await report({ abort: true }).catch(() => {});
+          } else {
+            account = undefined;
+            button.disabled = false;
+          }
+        }
+      };
+    </script>
+  </body>
+</html>

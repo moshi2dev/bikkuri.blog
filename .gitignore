@@ -21,6 +21,7 @@ apps/desktop/src-tauri/gen/
 .env.*
 !.env.example
 !.env.local.example
+!/apps/desktop/.env
 
 # Editor directories and files
 .vscode/*

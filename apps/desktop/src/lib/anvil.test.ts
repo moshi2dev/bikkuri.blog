@@ -1,11 +1,12 @@
 import { expect, test, vi } from "vite-plus/test";
 import { getContractAddress } from "viem";
-import { connectAnvil, mockJpyc } from "./anvil";
+import { connectAnvil, mockJpyc, testBang } from "./anvil";
 
 const sender = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
 
-test("Anvil の最初のアカウントが最初にデプロイしたコントラクトを使う", () => {
+test("Anvil の最初のアカウントが順にデプロイしたコントラクトを使う", () => {
   expect(mockJpyc).toBe(getContractAddress({ from: sender, nonce: 0n }));
+  expect(testBang).toBe(getContractAddress({ from: sender, nonce: 1n }));
 });
 
 test("Anvil が停止しているときに復旧手順を案内する", async () => {
