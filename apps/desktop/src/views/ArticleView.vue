@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
+import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
-import { onMounted, ref, shallowRef } from "vue";
 import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
@@ -10,26 +10,18 @@ import ArticleCover from "../components/ArticleCover.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
-import { getArticle, type Article } from "../lib/articles";
+import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
 const { chain, recipient } = useBikkuriBang();
-const article = shallowRef<Article>();
-const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
-
-async function load() {
-  state.value = "loading";
-  try {
-    article.value = await getArticle(relayUrl.value, props.address);
-    state.value = article.value ? "ready" : "missing";
-  } catch {
-    state.value = "failed";
-  }
-}
-
-onMounted(load);
+const {
+  data: article,
+  isFetching,
+  isError,
+  refetch,
+} = useQuery(() => articleQuery(relayUrl.value, props.address));
 </script>
 
 <template>
@@ -38,13 +30,13 @@ onMounted(load);
     <AppLink to="/#article-list-title" severity="secondary" text>
       <ArrowLeft :size="16" />記事一覧に戻る
     </AppLink>
-    <p v-if="state === 'loading'" role="status">記事を取得中…</p>
-    <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
-    <div v-else-if="state === 'failed'">
+    <p v-if="isFetching" role="status">記事を取得中…</p>
+    <div v-else-if="isError">
       <p role="alert">記事を取得できませんでした。</p>
-      <Button type="button" severity="secondary" label="再試行" @click="load" />
+      <Button type="button" severity="secondary" label="再試行" @click="refetch()" />
     </div>
-    <article v-else-if="article">
+    <p v-else-if="!article" role="status">記事が見つかりませんでした。</p>
+    <article v-else>
       <header>
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" :tip-recipient="chain ? recipient : undefined" />

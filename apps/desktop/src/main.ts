@@ -1,3 +1,4 @@
+import { VueQueryPlugin } from "@tanstack/vue-query";
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
@@ -16,6 +17,7 @@ createApp(App)
   .use(PrimeVue, primeVueOptions)
   .use(ConfirmationService)
   .use(ToastService)
+  .use(VueQueryPlugin)
   .use(installRouter)
   .use(useTabFocus)
   .mount("#app");
