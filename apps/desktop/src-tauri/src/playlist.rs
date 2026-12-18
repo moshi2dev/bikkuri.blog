@@ -4,6 +4,9 @@ use url::Url;
 
 use crate::{chatgpt::run_playlist_prompt, osu};
 
+const PLAYLIST_SEARCH_INSTRUCTIONS: &str = include_str!("chatgpt/prompts/playlist_search.txt");
+const PLAYLIST_RANKING_INSTRUCTIONS: &str = include_str!("chatgpt/prompts/playlist_ranking.txt");
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Search {
@@ -70,9 +73,12 @@ pub(crate) async fn select_playlist(
     state.ready(&request_id)?;
     state.select(&request_id)?;
     let result = async {
-        let plan = run_playlist_prompt(model.clone(), format!(
-            "記事に合う osu! の検索案を作成してください。JSON 配列のみを返し、要素は {{\"kind\":\"term\",\"query\":\"曲名・アーティスト・短い音楽キーワード\",\"reason\":\"関連理由\"}} または {{\"kind\":\"genre\",\"genre\":10,\"reason\":\"関連理由\"}}。公式ジャンル ID は 2,3,4,5,7,9,10,11,12,13,14。ジャンル検索を最低 1 件含め、最大 8 件。記事中で音楽家と確認できない人物をアーティスト検索しない。記事: {article}"
-        )).await?.text;
+        let plan = run_playlist_prompt(
+            model.clone(),
+            format!("{}記事: {article}", PLAYLIST_SEARCH_INSTRUCTIONS.trim_end()),
+        )
+        .await?
+        .text;
         let searches: Vec<Search> =
             serde_json::from_str(&plan).map_err(|_| "INVALID_SEARCH_PLAN".to_owned())?;
         if searches.is_empty()
@@ -135,8 +141,7 @@ pub(crate) async fn select_playlist(
             };
             for value in sets.iter().take(30) {
                 if expected_genre.is_some_and(|genre| {
-                    value.get("genre_id").and_then(serde_json::Value::as_u64)
-                        != Some(genre as u64)
+                    value.get("genre_id").and_then(serde_json::Value::as_u64) != Some(genre as u64)
                 }) {
                     continue;
                 }
@@ -149,10 +154,17 @@ pub(crate) async fn select_playlist(
             return Err("NO_TRACKS_FOUND".to_owned());
         }
         let verified: Vec<_> = candidates.values().take(60).cloned().collect();
-        let ranking = run_playlist_prompt(model, format!(
-            "記事に合う楽曲を順番に選んでください。候補以外の ID を返さず、重複なしの JSON 数値配列のみを返してください。最低 2 件。曲名に記事の語が含まれなくても雰囲気が合えば選べます。記事: {article}\n候補: {}",
-            serde_json::to_string(&verified).map_err(|_| "REQUEST_FAILED".to_owned())?
-        )).await?.text;
+        let candidates_json =
+            serde_json::to_string(&verified).map_err(|_| "REQUEST_FAILED".to_owned())?;
+        let ranking = run_playlist_prompt(
+            model,
+            format!(
+                "{}記事: {article}\n候補: {candidates_json}",
+                PLAYLIST_RANKING_INSTRUCTIONS.trim_end()
+            ),
+        )
+        .await?
+        .text;
         let ids: Vec<u64> =
             serde_json::from_str(&ranking).map_err(|_| "INVALID_PLAYLIST".to_owned())?;
         let valid: HashSet<u64> = verified.iter().map(|track| track.id).collect();
@@ -166,7 +178,9 @@ pub(crate) async fn select_playlist(
             .into_iter()
             .map(|id| candidates.remove(&id).unwrap())
             .collect();
-        Ok(tracks)    }.await;
+        Ok(tracks)
+    }
+    .await;
     match result {
         Ok(tracks) => {
             state.set_tracks(&request_id, tracks.clone())?;
