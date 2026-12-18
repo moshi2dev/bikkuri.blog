@@ -10,23 +10,26 @@ Worker にはユーザーのトークンを保存しません。
 コールバック URL は `http://localhost:5180/auth/osu/callback` に設定します。
 ブラウザからデスクトップアプリに直接戻るため、本番も同じ URL です。
 
-`apps/auth/.dev.vars` に以下の値を設定します。
-このファイルは Git の管理対象外です。
-
-```dotenv
-OSU_CLIENT_ID=12345
-OSU_CLIENT_SECRET=replace-me
-```
-
 リポジトリのルートで次のコマンドを実行します。
+既存の設定ファイルは上書きしません。
 
 ```sh
 vp install
+cp -n apps/auth/.env.example apps/auth/.dev.vars
+cp -n apps/desktop/.env.local.example apps/desktop/.env.local
+```
+
+- Worker の `apps/auth/.dev.vars` に、osu! で発行された `OSU_CLIENT_ID` と `OSU_CLIENT_SECRET` を設定します。
+  このファイルは Git の管理対象外です。
+- デスクトップの `apps/desktop/.env.local` に `OSU_AUTH_URL=http://127.0.0.1:8787` があることを確認します。
+  既存の設定にこの項目がなければ追加します。
+
+Worker を起動します。
+
+```sh
 vp run auth#dev
 ```
 
-`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーします。
-すでにファイルがある場合は `OSU_AUTH_URL=http://127.0.0.1:8787` の行だけを追加します。
 別のターミナルでデスクトップアプリを起動します。
 
 ```sh
