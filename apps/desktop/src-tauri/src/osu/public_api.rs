@@ -6,22 +6,31 @@ use url::Url;
 
 pub(super) const AUTH_URL: &str = match option_env!("OSU_AUTH_URL") {
     Some(url) => url,
-    None => "https://auth.bikkuri.blog",
+    None => "",
 };
 const REQUIRED: &str = "OSU_SIGN_IN_REQUIRED";
 const FAILED: &str = "OSU_SEARCH_FAILED";
 
 pub(super) fn endpoint(action: &str) -> Result<Url, &'static str> {
-    let base = Url::parse(AUTH_URL).map_err(|_| super::ERROR)?;
-    if base.scheme() != "https"
-        && !(cfg!(debug_assertions)
-            && base.scheme() == "http"
-            && base.host_str() == Some("127.0.0.1"))
-    {
-        return Err(super::ERROR);
-    }
+    let base = auth_origin(AUTH_URL, cfg!(debug_assertions))?;
     base.join(&format!("/osu/{action}"))
         .map_err(|_| super::ERROR)
+}
+
+fn auth_origin(value: &str, debug: bool) -> Result<Url, &'static str> {
+    const INVALID: &str = "OSU_AUTH_URL に認証サーバーの HTTPS URL を設定してください。";
+    let base = Url::parse(value).map_err(|_| INVALID)?;
+    let local = debug && base.scheme() == "http" && base.host_str() == Some("127.0.0.1");
+    if (base.scheme() != "https" && !local)
+        || !base.username().is_empty()
+        || base.password().is_some()
+        || base.path() != "/"
+        || base.query().is_some()
+        || base.fragment().is_some()
+    {
+        return Err(INVALID);
+    }
+    Ok(base)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -130,6 +139,21 @@ pub(crate) async fn public_api_token() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_https_origins_and_debug_loopback_only() {
+        assert!(auth_origin("https://auth.example.org", false).is_ok());
+        assert!(auth_origin("http://127.0.0.1:8787", true).is_ok());
+        assert!(auth_origin("http://127.0.0.1:8787", false).is_err());
+        for value in [
+            "",
+            "http://example.org",
+            "https://user@example.org",
+            "https://example.org/path",
+        ] {
+            assert!(auth_origin(value, true).is_err());
+        }
+    }
 
     fn reply() -> Reply {
         Reply {
