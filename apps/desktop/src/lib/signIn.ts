@@ -11,7 +11,7 @@ export const signingIn = ref(false);
 export async function signIn() {
   if (signingIn.value) return;
   signingIn.value = true;
-  statusMessage.value = "ブラウザーで ChatGPT にサインインしてください。";
+  statusMessage.value = "ブラウザーに表示された手順を続けてください。";
   sessionError.value = "";
   try {
     await chatgpt.signIn();
