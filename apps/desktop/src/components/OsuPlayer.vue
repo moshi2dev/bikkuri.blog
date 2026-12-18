@@ -423,6 +423,7 @@ useMediaSession({
   max-width: 100%;
   min-width: 0;
   padding: 0;
+  border-radius: var(--p-border-radius-sm);
 }
 .truncate {
   overflow: hidden;
