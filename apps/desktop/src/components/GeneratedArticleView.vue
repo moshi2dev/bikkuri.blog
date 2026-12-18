@@ -12,7 +12,7 @@ const loaded = ref(false);
     <iframe
       class="article-preview"
       :srcdoc="article.preview"
-      sandbox=""
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
       title="生成された記事"
       @load="loaded = true"
     />

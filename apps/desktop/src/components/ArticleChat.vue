@@ -9,6 +9,7 @@ import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
+import ArticleWorkbench from "./ArticleWorkbench.vue";
 import ChatDock from "./ChatDock.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { parseArticleDocument, type GeneratedArticle } from "../lib/articleDocument";
@@ -26,8 +27,7 @@ const result = ref<GeneratedArticle>();
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
-const running = defineModel<boolean>("running", { required: true });
-const generated = defineModel<boolean>("generated", { required: true });
+const running = ref(false);
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
@@ -70,7 +70,6 @@ async function sendMessage() {
     if (!preview) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
     messages.value.push(user, { role: "assistant", content: text });
     result.value = { preview, citations };
-    generated.value = true;
     messageInput.value = "";
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
@@ -82,7 +81,6 @@ async function sendMessage() {
 function clearConversation() {
   messages.value = [];
   result.value = undefined;
-  generated.value = false;
   messageInput.value = props.prompt;
   errorMessage.value = "";
 }
@@ -97,10 +95,13 @@ watch(
 </script>
 
 <template>
-  <section aria-label="チャット" :class="{ 'generated-layout': result }">
+  <section aria-label="チャット" class="article-layout">
     <GeneratedArticleView v-if="result" :key="messages.length" :article="result" />
-    <p v-if="!result && !session.canRunPrompts">プラン利用を許可して再接続してください。</p>
+    <ArticleWorkbench v-else :busy="running" />
     <ChatDock>
+      <p v-if="!session.canRunPrompts" class="generation-error">
+        プラン利用を許可して再接続してください。
+      </p>
       <p v-if="errorMessage" class="generation-error" role="alert">{{ errorMessage }}</p>
       <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
         <Textarea
@@ -158,10 +159,10 @@ watch(
   min-height: 4.35rem;
   max-height: 16rem;
 }
-.generated-layout {
+.article-layout {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  height: 100dvh;
+  height: 100%;
 }
 .generation-error {
   margin: 0 0 0.5rem;

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import ActionBar from "./ActionBar.vue";
-defineProps<{ title?: string; immersive?: boolean }>();
+defineProps<{ title?: string }>();
 </script>
 
 <template>
-  <div class="page" :class="{ immersive }">
-    <header v-if="!immersive">
+  <div class="page" :class="{ 'canvas-page': $slots.system }">
+    <header v-if="$slots.system" class="system-header">
+      <slot name="system" />
+    </header>
+    <header v-else>
       <ActionBar aria-label="ナビゲーション">
         <strong>bikkuri.blog</strong>
         <template #end><slot name="actions" /></template>
@@ -33,12 +36,23 @@ header,
 main {
   margin-inline: auto;
 }
-.immersive {
+.canvas-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
   padding: 0;
 }
-.immersive main {
+.canvas-page main {
+  min-height: 0;
   max-width: none;
   margin: 0;
+}
+.system-header {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 0.5rem clamp(0.65rem, 3vw, 1.5rem);
+  border-bottom: 1px solid var(--p-surface-300);
 }
 header {
   max-width: 58rem;
