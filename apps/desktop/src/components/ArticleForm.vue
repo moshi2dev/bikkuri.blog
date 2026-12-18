@@ -14,7 +14,6 @@ const pending = ref(false);
 const title = ref("");
 const content = ref("");
 const publishedTo = ref("");
-const eventId = ref("");
 const error = ref("");
 const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
 
@@ -22,10 +21,10 @@ async function publish() {
   const destination = relayUrl.value;
   if (!canPublish.value) return;
   pending.value = true;
-  eventId.value = "";
+  publishedTo.value = "";
   error.value = "";
   try {
-    eventId.value = await invoke<string>("publish_article", {
+    await invoke("publish_article", {
       relayUrl: destination,
       title: title.value,
       content: content.value,
@@ -72,9 +71,7 @@ async function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <output v-if="eventId"
-    >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
-  >
+  <output v-if="publishedTo">{{ publishedTo }} に投稿しました。</output>
   <p v-if="error" role="alert">{{ error }}</p>
 </template>
 

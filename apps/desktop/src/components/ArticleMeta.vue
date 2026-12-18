@@ -13,10 +13,6 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
     <time :datetime="article.updatedAt.toISOString()">
       {{ dateFormat.format(article.updatedAt) }}
     </time>
-    ·
-    <span :title="article.pubkey">
-      {{ article.pubkey.slice(0, 6) }}…{{ article.pubkey.slice(-4) }}
-    </span>
   </small>
 </template>
 
