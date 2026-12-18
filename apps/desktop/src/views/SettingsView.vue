@@ -3,6 +3,8 @@ import ActionBar from "../components/ActionBar.vue";
 import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import Card from "primevue/card";
+import Divider from "primevue/divider";
+import OsuSettings from "../components/OsuSettings.vue";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useId } from "vue";
@@ -56,6 +58,8 @@ function confirmSignOut() {
           </ActionBar>
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
           <p v-if="sessionError" role="alert">{{ sessionError }}</p>
+          <Divider />
+          <OsuSettings />
         </template>
       </Card>
       <Card>
