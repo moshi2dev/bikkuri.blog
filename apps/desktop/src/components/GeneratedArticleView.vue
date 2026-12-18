@@ -1,22 +1,49 @@
 <script setup lang="ts">
+import { shallowRef, useTemplateRef, watchEffect } from "vue";
 import AppLink from "./AppLink.vue";
-import { ref } from "vue";
 import type { GeneratedArticle } from "../lib/articleDocument";
+import { articleFrame } from "../lib/articlePreview";
 
-defineProps<{ article: GeneratedArticle }>();
-const loaded = ref(false);
+const props = defineProps<{ article: GeneratedArticle; building: boolean }>();
+const frame = useTemplateRef("frame");
+const content = shallowRef<Document>();
+let appended = 0;
+
+function load() {
+  appended = 0;
+  content.value = frame.value?.contentDocument ?? undefined;
+}
+
+watchEffect(() => {
+  const doc = content.value;
+  const root = doc?.getElementById("article-content");
+  const style = doc?.getElementById("article-style");
+  const progress = doc?.getElementById("article-progress");
+  if (!root || !style || !progress) return;
+  if (style.textContent !== props.article.css) style.textContent = props.article.css;
+  if (appended > props.article.blocks.length) {
+    root.replaceChildren();
+    appended = 0;
+  }
+  for (const block of props.article.blocks.slice(appended)) {
+    root.insertAdjacentHTML("beforeend", block.html);
+    appended++;
+  }
+  progress.hidden = !props.building;
+});
 </script>
 
 <template>
-  <div class="article-stage" :class="{ loaded }">
+  <div class="article-stage">
     <iframe
+      ref="frame"
       class="article-preview"
-      :srcdoc="article.preview"
-      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      :srcdoc="articleFrame"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       title="生成された記事"
-      @load="loaded = true"
+      @load="load"
     />
-    <ul v-if="article.citations?.length" class="sources" aria-label="出典">
+    <ul v-if="article.citations.length" class="sources" aria-label="出典">
       <li v-for="citation in article.citations" :key="`${citation.startIndex}:${citation.url}`">
         <AppLink
           :href="citation.url"
@@ -34,10 +61,9 @@ const loaded = ref(false);
 
 <style scoped>
 .article-stage {
-  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 .article-preview {
@@ -54,45 +80,5 @@ const loaded = ref(false);
   margin: 0;
   padding: 0.25rem 1rem;
   list-style: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .article-stage:not(.loaded) .article-preview {
-    opacity: 0;
-  }
-  .loaded .article-preview {
-    animation: assemble 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .loaded::after {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: "";
-    background:
-      radial-gradient(ellipse at 35% 45%, #f4dcffb8, transparent 58%),
-      radial-gradient(ellipse at 65% 65%, #bde9ff9c, transparent 62%);
-    animation: shimmer 850ms ease-out both;
-  }
-  @keyframes assemble {
-    from {
-      opacity: 0;
-      clip-path: inset(25% 13% 46% 13% round 2rem);
-      filter: blur(10px);
-      transform: translateY(1rem) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      clip-path: inset(0 round 0);
-    }
-  }
-  @keyframes shimmer {
-    from {
-      opacity: 0.8;
-      transform: scale(0.75);
-    }
-    to {
-      opacity: 0;
-      transform: scale(1.2);
-    }
-  }
 }
 </style>

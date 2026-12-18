@@ -8,6 +8,9 @@ const KEY_ERROR: &str = "ARTICLE_KEY_FAILED";
 const RELAY_ERROR: &str = "ARTICLE_RELAY_FAILED";
 
 fn load_or_create_keys(entry: &Entry) -> Result<Keys, &'static str> {
+    // 初回の投稿と送金が重なっても同じ鍵を使うよう、読み出しと作成を直列化する。
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _guard = LOCK.lock().map_err(|_| KEY_ERROR)?;
     match entry.get_secret() {
         Ok(bytes) => SecretKey::from_slice(&bytes)
             .map(Keys::new)
@@ -23,13 +26,14 @@ fn load_or_create_keys(entry: &Entry) -> Result<Keys, &'static str> {
     }
 }
 
+fn nostr_entry() -> Result<Entry, &'static str> {
+    Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)
+}
+
 fn sign_article(title: &str, content: &str, entry: &Entry) -> Result<Event, &'static str> {
     if title.trim().is_empty() || content.trim().is_empty() {
         return Err("INVALID_ARTICLE");
     }
-    // 初回の同時投稿で異なる鍵を保存しないよう、読み出しと作成を直列化する。
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = LOCK.lock().map_err(|_| KEY_ERROR)?;
     let keys = load_or_create_keys(entry)?;
     EventBuilder::long_form_text_note(content)
         .tag(Tag::identifier(Uuid::new_v4().to_string()))
@@ -72,8 +76,7 @@ pub async fn publish_article(
 ) -> Result<String, &'static str> {
     let url = parse_relay_url(&relay_url)?;
     let event = tauri::async_runtime::spawn_blocking(move || {
-        let entry = Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)?;
-        sign_article(&title, &content, &entry)
+        sign_article(&title, &content, &nostr_entry()?)
     })
     .await
     .map_err(|_| KEY_ERROR)??;
@@ -84,6 +87,16 @@ pub async fn publish_article(
         event.kind.as_u16(),
         event.pubkey
     ))
+}
+
+#[tauri::command]
+pub async fn get_nostr_pubkey() -> Result<String, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let keys = load_or_create_keys(&nostr_entry()?)?;
+        Ok(keys.public_key().to_hex())
+    })
+    .await
+    .map_err(|_| KEY_ERROR)?
 }
 
 #[cfg(test)]
@@ -113,6 +126,7 @@ mod tests {
     #[test]
     fn signs_distinct_articles_with_the_saved_key() {
         let entry = mock_entry();
+        let tip_pubkey = load_or_create_keys(&entry).unwrap().public_key();
         let sign = || sign_article(" 題名 ", "    code\n", &entry).unwrap();
         let first = sign();
         let second = sign();
@@ -124,6 +138,7 @@ mod tests {
             Some("題名")
         );
         assert_eq!(first.pubkey, second.pubkey);
+        assert_eq!(first.pubkey, tip_pubkey);
         assert_ne!(
             first.tags.identifier().unwrap(),
             second.tags.identifier().unwrap()

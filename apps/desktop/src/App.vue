@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import AuthToast from "./components/AuthToast.vue";
 import Toast from "primevue/toast";
+import { provideBikkuriBang } from "./composables/useBikkuriBang";
 import { useArticleLinks } from "./lib/useArticleLinks";
 import { useSignInCallback } from "./lib/signIn";
 
 useSignInCallback();
 useArticleLinks();
+provideBikkuriBang();
 </script>
 
 <template>

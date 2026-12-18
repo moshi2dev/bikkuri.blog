@@ -42,11 +42,13 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   await signIn();
   expect(session.value.canRunPrompts).toBe(true);
   const [model] = await chatgpt.listModels();
-  const stream = chatgpt.runPrompt({ model: model.slug, webSearch: true, messages: [] });
   let count = 0;
-  const read = (async () => {
-    for await (const chunk of stream) if (chunk.text.length) count++;
-  })();
+  const read = chatgpt.runPrompt(
+    { model: model.slug, webSearch: true, article: true, messages: [] },
+    (chunk) => {
+      if (chunk.length) count++;
+    },
+  );
   await vi.runAllTimersAsync();
   await read;
   expect(count).toBeGreaterThan(1);

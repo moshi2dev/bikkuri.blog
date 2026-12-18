@@ -4,7 +4,7 @@ import Button from "primevue/button";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
-import ArticleChat from "../components/ArticleChat.vue";
+import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
 import IconButton from "../components/IconButton.vue";
 import { createArticleLink } from "../lib/articleLinks";
@@ -62,7 +62,12 @@ onMounted(load);
         <Button type="button" severity="secondary" label="再試行" @click="load" />
       </template>
     </div>
-    <ArticleChat v-else-if="article" :prompt="article.content" />
+    <ArticleCanvas
+      v-else-if="article"
+      :key="article.id"
+      :id="article.id"
+      :prompt="article.content"
+    />
   </AppLayout>
 </template>
 

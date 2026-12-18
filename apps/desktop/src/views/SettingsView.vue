@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionBar from "../components/ActionBar.vue";
+import ArticleModelSettings from "../components/ArticleModelSettings.vue";
 import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -13,8 +14,8 @@ import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
 import { session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut } from "../lib/signIn";
-import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import SignOutButton from "../components/SignOutButton.vue";
+import WalletConnection from "../components/WalletConnection.vue";
 
 const id = useId();
 const confirm = useConfirm();
@@ -37,6 +38,10 @@ function confirmSignOut() {
       <AppLink to="/" severity="secondary"><ArrowLeft :size="16" />記事一覧に戻る</AppLink>
     </template>
     <div class="stack">
+      <Card>
+        <template #title>記事生成モデル</template>
+        <template #content><ArticleModelSettings /></template>
+      </Card>
       <Card>
         <template #title>Nostr</template>
         <template #content><RelaySettings /></template>
@@ -66,7 +71,7 @@ function confirmSignOut() {
       </Card>
       <Card>
         <template #title>ウォレット</template>
-        <template #content><BikkuriBangButton /></template>
+        <template #content><WalletConnection /></template>
       </Card>
     </div>
   </AppLayout>

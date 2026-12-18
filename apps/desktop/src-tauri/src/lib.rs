@@ -22,6 +22,7 @@ pub fn run() {
         .manage(chatgpt::OAuthState::default())
         .invoke_handler(tauri::generate_handler![
             article::publish_article,
+            article::get_nostr_pubkey,
             chatgpt::get_session,
             chatgpt::begin_sign_in,
             chatgpt::sign_out,
