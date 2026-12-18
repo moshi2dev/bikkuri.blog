@@ -4,9 +4,10 @@ import { ArrowUp } from "@lucide/vue";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
+import { useToast } from "primevue/usetoast";
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import ComposerCard from "./ComposerCard.vue";
-import InfoValue from "./InfoValue.vue";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
 import { composerField } from "../styles/primevue";
@@ -14,27 +15,24 @@ import { composerField } from "../styles/primevue";
 const pending = ref(false);
 const title = ref("");
 const content = ref("");
-const publishedTo = ref("");
-const eventId = ref("");
 const error = ref("");
+const router = useRouter();
+const toast = useToast();
 const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
 
 async function publish() {
   const destination = relayUrl.value;
   if (!canPublish.value) return;
   pending.value = true;
-  publishedTo.value = "";
-  eventId.value = "";
   error.value = "";
   try {
-    eventId.value = await invoke<string>("publish_article", {
+    const address = await invoke<string>("publish_article", {
       relayUrl: destination,
       title: title.value,
       content: content.value,
     });
-    publishedTo.value = destination;
-    title.value = "";
-    content.value = "";
+    await router.replace({ name: "article", params: { address }, query: { relay: destination } });
+    toast.add({ severity: "success", summary: "記事を投稿しました", life: 4000 });
   } catch (cause) {
     error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
   } finally {
@@ -74,10 +72,6 @@ async function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <div v-if="publishedTo" class="publication">
-    <output>{{ publishedTo }} に投稿しました。</output>
-    <InfoValue v-if="eventId" label="イベントID" :value="eventId" />
-  </div>
   <p v-if="error" role="alert">{{ error }}</p>
 </template>
 
@@ -90,11 +84,5 @@ async function publish() {
   display: block;
   min-height: 8rem;
   max-height: 22rem;
-}
-.publication {
-  display: flex;
-  align-items: center;
-  margin-block-start: 0.75rem;
-  overflow-wrap: anywhere;
 }
 </style>

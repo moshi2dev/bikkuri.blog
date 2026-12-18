@@ -5,12 +5,16 @@ import type { Event } from "nostr-tools/pure";
 const pool = new SimplePool();
 const timeoutMs = 5_000;
 
-export async function connectRelay(relayUrl: string) {
+export function parseRelayUrl(relayUrl: string) {
   const url = new URL(relayUrl);
   if (!/^wss?:\/\//i.test(relayUrl) || url.username || url.password || url.hash) {
     throw new Error("Invalid relay URL");
   }
-  return pool.ensureRelay(url.href, { connectionTimeout: timeoutMs });
+  return url;
+}
+
+export async function connectRelay(relayUrl: string) {
+  return pool.ensureRelay(parseRelayUrl(relayUrl).href, { connectionTimeout: timeoutMs });
 }
 
 export async function fetchEvents(relayUrl: string, filter: Filter): Promise<Event[]> {

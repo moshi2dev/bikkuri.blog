@@ -34,11 +34,11 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
-                if event
-                    .urls()
-                    .iter()
-                    .any(|url| url.as_str() == "bikkuri://open/")
-                {
+                if event.urls().iter().any(|url| {
+                    url.scheme() == "bikkuri"
+                        && url.host_str() == Some("open")
+                        && matches!(url.path(), "/" | "/article")
+                }) {
                     show_main_window(&handle);
                 }
             });

@@ -77,7 +77,13 @@ pub async fn publish_article(
     })
     .await
     .map_err(|_| KEY_ERROR)??;
-    send_article(&event, &url).await
+    let identifier = event.tags.identifier().ok_or("INVALID_ARTICLE")?;
+    send_article(&event, &url).await?;
+    Ok(format!(
+        "{}:{}:{identifier}",
+        event.kind.as_u16(),
+        event.pubkey
+    ))
 }
 
 #[cfg(test)]
