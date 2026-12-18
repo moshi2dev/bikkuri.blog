@@ -5,10 +5,12 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import Divider from "primevue/divider";
 import OsuSettings from "../components/OsuSettings.vue";
+import RelaySettings from "../components/RelaySettings.vue";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useId } from "vue";
 import AppLayout from "../components/AppLayout.vue";
+import AppLink from "../components/AppLink.vue";
 import { session, sessionError } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
 import SignOutButton from "../components/SignOutButton.vue";
@@ -32,11 +34,13 @@ function confirmSignOut() {
 <template>
   <AppLayout title="設定">
     <template #actions>
-      <Button as="router-link" to="/" severity="secondary" rounded
-        ><ArrowLeft />チャットに戻る</Button
-      >
+      <AppLink to="/" severity="secondary"><ArrowLeft :size="16" />記事一覧に戻る</AppLink>
     </template>
     <div class="stack">
+      <Card>
+        <template #title>Nostr</template>
+        <template #content><RelaySettings /></template>
+      </Card>
       <Card>
         <template #title>アカウント</template>
         <template #content>

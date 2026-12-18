@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import ActionBar from "./ActionBar.vue";
-import { borderless } from "../styles/primevue";
+import ComposerCard from "./ComposerCard.vue";
+import { composerField } from "../styles/primevue";
 import { computed, ref, watch } from "vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
-import Card from "primevue/card";
 import Textarea from "primevue/textarea";
 import IconButton from "./IconButton.vue";
 import ModelPicker from "./ModelPicker.vue";
@@ -15,9 +14,10 @@ import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { runningPrompt as running, session, sessionError } from "../lib/session";
 
+const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
-const messageInput = ref("");
+const messageInput = ref(props.prompt);
 const messages = ref<Message[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");
@@ -91,57 +91,52 @@ watch(
       <ol aria-label="会話" aria-live="polite" :aria-busy="running">
         <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
       </ol>
-      <Card>
-        <template #content>
-          <form @submit.prevent="sendMessage">
-            <Textarea
-              class="message"
-              :dt="{ root: { ...borderless, background: 'transparent' } }"
-              fluid
-              auto-resize
-              v-model="messageInput"
-              rows="2"
-              aria-label="メッセージ"
-              placeholder="メッセージを入力"
-              maxlength="12000"
-              required
-              :disabled="disabled"
-            />
-            <ActionBar aria-label="メッセージ操作"
-              ><template #end>
-                <IconButton
-                  :icon="Trash2"
-                  v-if="messages.length"
-                  label="会話をクリア"
-                  :disabled="busy"
-                  @click="clearConversation"
-                />
-                <IconButton
-                  :icon="Globe"
-                  label="Web 検索を使う"
-                  :aria-pressed="webSearch"
-                  :disabled="busy"
-                  @click="webSearch = !webSearch"
-                />
-                <ModelPicker
-                  v-model="selectedModel"
-                  :models="models"
-                  :loading="loadingModels"
-                  :disabled="disabled"
-                  @refresh="refreshModels"
-                />
-                <span v-if="running" role="status">返答を待っています…</span>
-                <IconButton
-                  :icon="ArrowUp"
-                  type="submit"
-                  primary
-                  label="送信"
-                  :disabled="disabled || !selectedModel || !messageInput.trim()"
-                /> </template
-            ></ActionBar>
-          </form>
+      <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
+        <Textarea
+          class="message"
+          :dt="composerField"
+          fluid
+          auto-resize
+          v-model="messageInput"
+          rows="2"
+          aria-label="メッセージ"
+          placeholder="メッセージを入力"
+          maxlength="12000"
+          required
+          :disabled="disabled"
+        />
+        <template #actions>
+          <IconButton
+            :icon="Trash2"
+            v-if="messages.length"
+            label="会話をクリア"
+            :disabled="busy"
+            @click="clearConversation"
+          />
+          <IconButton
+            :icon="Globe"
+            label="Web 検索を使う"
+            :aria-pressed="webSearch"
+            :disabled="busy"
+            @click="webSearch = !webSearch"
+          />
+          <ModelPicker
+            v-model="selectedModel"
+            :models="models"
+            :loading="loadingModels"
+            :disabled="disabled"
+            @refresh="refreshModels"
+          />
+          <span v-if="running" role="status">返答を待っています…</span>
+          <IconButton
+            :icon="ArrowUp"
+            type="submit"
+            primary
+            label="送信"
+            :disabled="disabled || !selectedModel || !messageInput.trim()"
+          />
         </template>
-      </Card>
+      </ComposerCard>
     </ChatDock>
   </section>
 </template>

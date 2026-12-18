@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import { onMounted, ref, shallowRef } from "vue";
 import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
+import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
@@ -30,7 +32,9 @@ onMounted(load);
 <template>
   <AppLayout>
     <template #actions><AccountMenu :running="runningPrompt" /></template>
-    <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+    <AppLink to="/#article-list-title" severity="secondary" text>
+      <ArrowLeft :size="16" />記事一覧に戻る
+    </AppLink>
     <p v-if="state === 'loading'" role="status">記事を取得中…</p>
     <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
     <div v-else-if="state === 'failed'">
@@ -42,12 +46,11 @@ onMounted(load);
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
-      <p class="content">{{ article.content }}</p>
       <footer>
         <BikkuriBangButton :article-id="article.id" />
       </footer>
+      <ArticleChat :prompt="article.content" />
     </article>
-    <ArticleChat v-if="state === 'ready'" />
   </AppLayout>
 </template>
 
@@ -60,9 +63,5 @@ header {
 h1 {
   margin: 0;
   line-height: 1.4;
-}
-.content {
-  white-space: pre-wrap;
-  line-height: 1.8;
 }
 </style>
