@@ -23,33 +23,19 @@ fn load_or_create_keys(entry: &Entry) -> Result<Keys, &'static str> {
     }
 }
 
-fn sign_article(
-    title: &str,
-    content: &str,
-    image_url: Option<&str>,
-    entry: &Entry,
-) -> Result<Event, &'static str> {
+fn sign_article(title: &str, content: &str, entry: &Entry) -> Result<Event, &'static str> {
     if title.trim().is_empty() || content.trim().is_empty() {
         return Err("INVALID_ARTICLE");
-    }
-    let mut builder = EventBuilder::long_form_text_note(content)
-        .tag(Tag::identifier(Uuid::new_v4().to_string()))
-        .tag(Tag::title(title.trim()));
-    if let Some(image_url) = image_url.map(str::trim).filter(|url| !url.is_empty()) {
-        let url = Url::parse(image_url).map_err(|_| "INVALID_ARTICLE_IMAGE")?;
-        if !matches!(url.scheme(), "https" | "http")
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return Err("INVALID_ARTICLE_IMAGE");
-        }
-        builder = builder.tag(Tag::image(url, None));
     }
     // 初回の同時投稿で異なる鍵を保存しないよう、読み出しと作成を直列化する。
     static LOCK: Mutex<()> = Mutex::new(());
     let _guard = LOCK.lock().map_err(|_| KEY_ERROR)?;
     let keys = load_or_create_keys(entry)?;
-    builder.sign_with_keys(&keys).map_err(|_| KEY_ERROR)
+    EventBuilder::long_form_text_note(content)
+        .tag(Tag::identifier(Uuid::new_v4().to_string()))
+        .tag(Tag::title(title.trim()))
+        .sign_with_keys(&keys)
+        .map_err(|_| KEY_ERROR)
 }
 
 fn parse_relay_url(input: &str) -> Result<RelayUrl, &'static str> {
@@ -83,12 +69,11 @@ pub async fn publish_article(
     title: String,
     content: String,
     relay_url: String,
-    image_url: Option<String>,
 ) -> Result<String, &'static str> {
     let url = parse_relay_url(&relay_url)?;
     let event = tauri::async_runtime::spawn_blocking(move || {
         let entry = Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)?;
-        sign_article(&title, &content, image_url.as_deref(), &entry)
+        sign_article(&title, &content, &entry)
     })
     .await
     .map_err(|_| KEY_ERROR)??;
@@ -122,7 +107,7 @@ mod tests {
     #[test]
     fn signs_distinct_articles_with_the_saved_key() {
         let entry = mock_entry();
-        let sign = || sign_article(" 題名 ", "    code\n", None, &entry).unwrap();
+        let sign = || sign_article(" 題名 ", "    code\n", &entry).unwrap();
         let first = sign();
         let second = sign();
         first.verify().unwrap();
@@ -142,32 +127,12 @@ mod tests {
     #[test]
     fn rejects_blank_fields_and_preserves_invalid_keys() {
         let entry = mock_entry();
-        assert!(sign_article(" ", "本文", None, &entry).is_err());
-        assert!(sign_article("題名", "\n", None, &entry).is_err());
+        assert!(sign_article(" ", "本文", &entry).is_err());
+        assert!(sign_article("題名", "\n", &entry).is_err());
         assert!(matches!(entry.get_secret(), Err(KeyringError::NoEntry)));
         entry.set_secret(&[0; 32]).unwrap();
-        assert_eq!(
-            sign_article("題名", "本文", None, &entry).unwrap_err(),
-            KEY_ERROR
-        );
+        assert_eq!(sign_article("題名", "本文", &entry).unwrap_err(), KEY_ERROR);
         assert_eq!(entry.get_secret().unwrap(), [0; 32]);
-    }
-
-    #[test]
-    fn signs_optional_article_image() {
-        let entry = mock_entry();
-        let image = "https://example.com/cover.png";
-        let event = sign_article("題名", "プロンプト", Some(image), &entry).unwrap();
-        assert_eq!(
-            event.tags.find(TagKind::Image).unwrap().content(),
-            Some(image)
-        );
-        let event = sign_article("題名", "プロンプト", None, &entry).unwrap();
-        assert!(event.tags.find(TagKind::Image).is_none());
-        assert_eq!(
-            sign_article("題名", "プロンプト", Some("file:///cover.png"), &entry).unwrap_err(),
-            "INVALID_ARTICLE_IMAGE"
-        );
     }
 
     #[test]
@@ -190,7 +155,7 @@ mod tests {
                 .map(|port| port.parse::<u16>().unwrap())
                 .unwrap_or(8080);
             let url = parse_relay_url(&format!("ws://127.0.0.1:{port}/")).unwrap();
-            let event = sign_article("投稿テスト", "確認用の本文", None, &mock_entry()).unwrap();
+            let event = sign_article("投稿テスト", "確認用の本文", &mock_entry()).unwrap();
             assert_eq!(send_article(&event, &url).await.unwrap(), event.id.to_hex());
             let reader = Client::default();
             reader.add_relay(&url).await.unwrap();
