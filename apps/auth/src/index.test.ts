@@ -51,6 +51,7 @@ test("コード交換と更新で必要な値だけを送受信する", async ()
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual(tokens);
   }
+  for (const [, init] of upstream.mock.calls) expect(init.redirect).toBe("manual");
   const client = { client_id: "123", client_secret: "test-secret" };
   expect(
     upstream.mock.calls.map(([, init]) => Object.fromEntries(init.body as URLSearchParams)),
@@ -71,4 +72,13 @@ test("不正な入力を拒否し、上流のエラー詳細を返さない", as
   const response = await post("/osu/refresh", { refresh_token: "expired" });
   expect(response.status).toBe(401);
   expect(await response.json()).toEqual({ error: "invalid_grant" });
+});
+
+test("トークン交換時に転送先を追跡せず、レスポンスを拒否する", async () => {
+  const upstream = vi.fn(() => Response.redirect("https://example.org/", 307));
+  vi.stubGlobal("fetch", upstream);
+  const response = await post("/osu/token", { code: "abc", code_verifier: verifier });
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: "exchange_failed" });
+  expect(upstream).toHaveBeenCalledOnce();
 });

@@ -62,9 +62,11 @@ app.post("/osu/:action{token|refresh}", bodyLimit({ maxSize: 16384 }), async (c)
       method: "POST",
       headers: { Accept: "application/json" },
       body: new URLSearchParams(params),
-      redirect: "error",
+      // Workers で認証情報をリダイレクト先に転送しない。
+      redirect: "manual",
       signal: AbortSignal.timeout(12000),
     });
+    if (res.status >= 300 && res.status < 400) return c.json({ error: "exchange_failed" }, 502);
     const data = (await res.json()) as Record<string, unknown>;
     if (!res.ok) {
       if (data.error === "invalid_grant") return c.json({ error: "invalid_grant" }, 401);
