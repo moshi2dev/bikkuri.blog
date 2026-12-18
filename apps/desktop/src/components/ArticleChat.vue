@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ArrowUp, Globe, LoaderCircle, Trash2 } from "@lucide/vue";
-import Button from "primevue/button";
+import { ArrowUp, LoaderCircle, Trash2 } from "@lucide/vue";
+import { webSearch } from "../lib/articleChatWebSearch";
+import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
@@ -19,7 +20,6 @@ const models = ref(props.models);
 const selectedModel = ref(props.model);
 const messageInput = ref("");
 const messages = ref<Message[]>([]);
-const webSearch = ref(false);
 const error = ref("");
 const loading = ref(false);
 const running = ref(false);
@@ -107,19 +107,7 @@ function sendShortcut(event: KeyboardEvent) {
           :disabled="busy"
           @click="messages = []"
         />
-        <Button
-          class="web-search"
-          type="button"
-          label="Web"
-          aria-label="Web検索を使う"
-          severity="secondary"
-          text
-          :aria-pressed="webSearch"
-          :disabled="busy"
-          @click="webSearch = !webSearch"
-        >
-          <template #icon><Globe :size="18" aria-hidden="true" /></template>
-        </Button>
+        <WebSearchButton :disabled="busy" />
         <ModelPicker
           v-model="selectedModel"
           :models="models"
@@ -206,10 +194,6 @@ function sendShortcut(event: KeyboardEvent) {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-.web-search[aria-pressed="true"] {
-  background: var(--p-highlight-background);
-  color: var(--p-highlight-color);
 }
 .chat-error {
   margin-inline: 1rem;

@@ -15,6 +15,7 @@ import AppLink from "../components/AppLink.vue";
 import { session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut } from "../lib/signIn";
 import SignOutButton from "../components/SignOutButton.vue";
+import WebSearchButton from "../components/WebSearchButton.vue";
 import WalletConnection from "../components/WalletConnection.vue";
 
 const id = useId();
@@ -41,6 +42,10 @@ function confirmSignOut() {
       <Card>
         <template #title>記事生成モデル</template>
         <template #content><ArticleModelSettings /></template>
+      </Card>
+      <Card>
+        <template #title>記事への質問</template>
+        <template #content><WebSearchButton /></template>
       </Card>
       <Card>
         <template #title>Nostr</template>
