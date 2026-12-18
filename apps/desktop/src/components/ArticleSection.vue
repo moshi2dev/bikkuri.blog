@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
 import ArticleForm from "./ArticleForm.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
@@ -52,7 +54,7 @@ onMounted(refresh);
   <section aria-label="記事">
     <form class="relay-form" @submit.prevent="updateRelay">
       <label for="relay-url">リレー URL</label>
-      <input
+      <InputText
         id="relay-url"
         v-model="relayUrlInput"
         type="url"
@@ -60,9 +62,12 @@ onMounted(refresh);
         :disabled="connecting || publishing"
         @input="connectionFailed = false"
       />
-      <button type="submit" :disabled="busy || publishing">
-        {{ connecting ? "接続中…" : "接続先を更新" }}
-      </button>
+      <Button
+        type="submit"
+        severity="secondary"
+        :label="connecting ? '接続中…' : '接続先を更新'"
+        :disabled="busy || publishing"
+      />
     </form>
     <p v-if="connectionFailed" role="alert">
       接続できませんでした。リレー URL（ws:// または wss://）と接続状態を確認してください。
@@ -74,7 +79,13 @@ onMounted(refresh);
     />
     <div class="list-heading">
       <h2 id="article-list-title">記事一覧</h2>
-      <button type="button" :disabled="busy" @click="refresh">一覧を更新</button>
+      <Button
+        type="button"
+        severity="secondary"
+        label="一覧を更新"
+        :disabled="busy"
+        @click="refresh"
+      />
     </div>
     <p v-if="listState === 'idle'" role="status">「一覧を更新」で記事を取得できます。</p>
     <p v-else-if="listState === 'loading'" role="status">記事を取得中…</p>
