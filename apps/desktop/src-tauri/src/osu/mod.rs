@@ -6,11 +6,11 @@ pub(crate) use public_api::{public_api_token, require_player_login};
 pub(crate) use sign_in_state::OsuSignInState;
 
 use keyring::{Entry, Error as KeyringError};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 const ERROR: &str = "osu! の接続情報を扱えませんでした。";
-const CLIENT_ACCOUNT: &str = "osu-oauth";
+static SESSION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,10 +19,10 @@ pub(crate) struct OsuProfile {
     pub username: String,
 }
 
-#[derive(Deserialize)]
-pub(crate) struct OsuConfig {
-    client_id: String,
-    client_secret: String,
+#[derive(Serialize, Deserialize)]
+struct Credentials {
+    profile: OsuProfile,
+    tokens: public_api::Tokens,
 }
 
 #[derive(Serialize)]
@@ -35,16 +35,17 @@ fn entry(account: &str) -> Result<Entry, String> {
     Entry::new("bikkuri.blog", account).map_err(|_| ERROR.to_owned())
 }
 
-fn profile_key() -> Result<String, String> {
+fn session_key() -> Result<String, String> {
     Ok(format!(
-        "osu-profile:{}",
+        "osu-session:{}:{}",
+        public_api::AUTH_URL,
         crate::chatgpt::current_subject()?
     ))
 }
 
-fn read<T: DeserializeOwned>(account: &str) -> Result<Option<T>, String> {
-    match entry(account)?.get_password() {
-        Ok(value) => serde_json::from_str(&value)
+fn read(account: &str) -> Result<Option<Credentials>, String> {
+    match entry(account)?.get_secret() {
+        Ok(value) => serde_json::from_slice(&value)
             .map(Some)
             .map_err(|_| ERROR.to_owned()),
         Err(KeyringError::NoEntry) => Ok(None),
@@ -52,22 +53,27 @@ fn read<T: DeserializeOwned>(account: &str) -> Result<Option<T>, String> {
     }
 }
 
-fn save(account: &str, value: &impl Serialize) -> Result<(), String> {
+fn save(account: &str, value: &Credentials) -> Result<(), String> {
     entry(account)?
-        .set_password(&serde_json::to_string(value).map_err(|_| ERROR)?)
+        .set_secret(&serde_json::to_vec(value).map_err(|_| ERROR)?)
         .map_err(|_| ERROR.to_owned())
 }
 
 #[tauri::command]
 pub(crate) fn get_osu_session() -> Result<OsuSession, String> {
     Ok(OsuSession {
-        profile: read(&profile_key()?)?,
+        profile: read(&session_key()?)?.map(|session| session.profile),
     })
 }
 
 #[tauri::command]
 pub(crate) fn sign_out_osu() -> Result<(), String> {
-    match entry(&profile_key()?)?.delete_credential() {
+    let _lock = SESSION_LOCK.lock().map_err(|_| ERROR)?;
+    clear(&session_key()?)
+}
+
+fn clear(owner: &str) -> Result<(), String> {
+    match entry(owner)?.delete_credential() {
         Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
         Err(_) => Err(ERROR.to_owned()),
     }
@@ -80,13 +86,13 @@ pub(crate) async fn begin_osu_sign_in(
 ) -> Result<OsuProfile, String> {
     let attempt = state.start()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let owner = profile_key()?;
-        let client = read(CLIENT_ACCOUNT)?.ok_or("osu!の接続設定が見つかりません。")?;
-        oauth::sign_in(app, &client, &attempt, |profile| {
-            if profile_key()? != owner {
+        let owner = session_key()?;
+        oauth::sign_in(app, &attempt, |session| {
+            let _lock = SESSION_LOCK.lock().map_err(|_| ERROR)?;
+            if session_key()? != owner {
                 return Err(ERROR.to_owned());
             }
-            save(&owner, profile)
+            save(&owner, session)
         })
     })
     .await

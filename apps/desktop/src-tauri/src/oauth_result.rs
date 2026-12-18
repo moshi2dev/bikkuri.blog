@@ -1,5 +1,5 @@
 use std::{
-    io::Read,
+    io::{Read, Write},
     thread,
     time::{Duration, Instant},
 };
@@ -69,8 +69,13 @@ fn redirect(request: Request, location: String) -> bool {
         let _ = request.respond(Response::empty(500));
         return false;
     };
-    request
-        .respond(private(Response::empty(303)).with_header(location))
+    // 認証ごとに待ち受けを作り直すため、古い接続をブラウザに再利用させない。
+    // tiny_http は Connection ヘッダーを除去するので、既定で接続を閉じる HTTP/1.0 で返す。
+    let mut writer = request.into_writer();
+    private(Response::empty(303))
+        .with_header(location)
+        .raw_print(&mut writer, tiny_http::HTTPVersion(1, 0), &[], false, None)
+        .and_then(|()| writer.flush())
         .is_ok()
 }
 
@@ -156,6 +161,48 @@ fn private<R: Read>(response: Response<R>) -> Response<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consecutive_sign_ins_reach_the_new_callback_server() {
+        let browser = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap();
+        let first = Server::http("127.0.0.1:0").unwrap();
+        let address = first.server_addr().to_ip().unwrap();
+        let visit = |server: Server| {
+            let responder = thread::spawn(move || {
+                let request = server
+                    .recv_timeout(Duration::from_secs(2))
+                    .unwrap()
+                    .expect("新しい待ち受けにコールバックが届く");
+                redirect(request, result_location(None, Outcome::Connected))
+            });
+            let response = browser.get(format!("http://{address}/callback")).send();
+            assert!(responder.join().unwrap());
+            let response = response.unwrap();
+            assert_eq!(response.status(), 303);
+            assert_eq!(
+                response.headers()["location"],
+                "/oauth-result.html#connected"
+            );
+            assert_eq!(response.headers()["cache-control"], "no-store");
+            assert_eq!(response.headers()["referrer-policy"], "no-referrer");
+            assert!(response.bytes().unwrap().is_empty());
+        };
+        visit(first);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let second = loop {
+            match Server::http(address) {
+                Ok(server) => break server,
+                Err(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(10)),
+                Err(error) => panic!("{error}"),
+            }
+        };
+        visit(second);
+    }
 
     #[test]
     fn result_redirect_contains_only_the_status() {

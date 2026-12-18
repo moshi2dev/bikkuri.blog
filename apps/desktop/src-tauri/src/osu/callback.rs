@@ -3,8 +3,6 @@ use oauth2::CsrfToken;
 use std::time::{Duration, Instant};
 use tiny_http::{Method, Request, Response, Server};
 
-pub(super) const REDIRECT: &str = "http://localhost:5180/auth/osu/callback";
-
 fn callback_code(target: &str, state: &str) -> Option<Result<String, &'static str>> {
     let query = target.strip_prefix("/auth/osu/callback?")?;
     let mut code = None;
@@ -74,7 +72,13 @@ mod tests {
         ));
         assert!(state.start().is_err());
         drop(server);
-        assert!(std::net::TcpListener::bind(address).is_ok());
+        // tiny_http の待ち受けスレッドは Server の破棄後に終了する。
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while let Err(error) = std::net::TcpListener::bind(address) {
+            assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+            assert!(std::time::Instant::now() < deadline, "{error}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         drop(attempt);
         assert!(state.start().unwrap().check().is_ok());
     }
