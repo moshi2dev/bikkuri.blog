@@ -1,5 +1,6 @@
 mod callback;
 mod oauth;
+pub(crate) mod previews;
 
 use keyring::{Entry, Error as KeyringError};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};

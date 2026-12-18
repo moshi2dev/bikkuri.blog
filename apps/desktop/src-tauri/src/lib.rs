@@ -31,6 +31,7 @@ pub fn run() {
             osu::get_osu_session,
             osu::begin_osu_sign_in,
             osu::sign_out_osu,
+            osu::previews::search_osu_previews,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
