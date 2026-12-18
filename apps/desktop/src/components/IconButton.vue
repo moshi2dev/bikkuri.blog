@@ -7,7 +7,6 @@ defineProps<{ icon: LucideIcon; label: string; primary?: boolean }>();
 
 <template>
   <Button
-    rounded
     :text="!primary"
     :severity="primary ? undefined : 'secondary'"
     :aria-label="label"

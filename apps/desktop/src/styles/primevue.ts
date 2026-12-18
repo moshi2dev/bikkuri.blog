@@ -10,7 +10,10 @@ export const borderless = {
 
 export const composerField = { root: { ...borderless, background: "transparent" } };
 
+export const controlRadius = "{border.radius.lg}";
+
 export const preset = definePreset(Aura, {
+  primitive: { borderRadius: { lg: "1rem" } },
   semantic: {
     colorScheme: {
       light: {
@@ -38,17 +41,21 @@ export const preset = definePreset(Aura, {
         },
       },
     },
-    overlay: { select: { borderRadius: "1.35rem" }, modal: { borderRadius: "1.35rem" } },
+    overlay: {
+      select: { borderRadius: controlRadius },
+      modal: { borderRadius: controlRadius },
+      popover: { borderRadius: controlRadius },
+    },
   },
   components: {
     card: {
       root: {
-        borderRadius: "1.35rem",
+        borderRadius: controlRadius,
         shadow: "0 0 0 1px #e9e5eb, 0 2px 5px #29242d0a, 0 14px 34px #29242d12",
       },
       body: { padding: "clamp(0.65rem, 2vw, 0.9rem)" },
     },
-    button: { root: { iconOnlyWidth: "2.75rem" } },
+    button: { root: { borderRadius: controlRadius, iconOnlyWidth: "2.75rem" } },
   },
 });
 

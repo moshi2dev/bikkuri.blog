@@ -70,7 +70,7 @@ onUnmounted(leaveArticle);
 <template>
   <section class="bang-section" aria-label="びっくりバン">
     <form class="bang-controls" @submit.prevent="addSelectedTip">
-      <Button type="submit" size="small" rounded label="びっくりバン" :disabled="!canAdd">
+      <Button type="submit" size="small" label="びっくりバン" :disabled="!canAdd">
         <template #icon>
           <BikkuriBangIcon class="bang-price-icon" :color="selectedColor" />
         </template>

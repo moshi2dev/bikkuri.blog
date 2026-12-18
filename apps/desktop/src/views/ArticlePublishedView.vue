@@ -32,7 +32,7 @@ const copy = useCopyArticleLink();
         <ActionBar>
           <AppLink :to="{ name: 'articles' }" severity="secondary" text>記事一覧へ</AppLink>
           <template #end>
-            <Button v-if="relay" label="共有リンクをコピー" rounded @click="copy(address, relay)">
+            <Button v-if="relay" label="共有リンクをコピー" @click="copy(address, relay)">
               <template #icon><Share2 :size="16" /></template>
             </Button>
           </template>

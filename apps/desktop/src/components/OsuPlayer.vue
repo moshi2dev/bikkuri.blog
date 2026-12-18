@@ -315,7 +315,7 @@ useMediaSession({
       ref="volumePanel"
       class="volume-panel osu-popover"
       aria-label="音量調整"
-      :pt="{ root: { style: { width: 'min(14rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } } }"
+      :pt="{ root: { style: { width: 'min(14rem, calc(100vw - 1.5rem))' } } }"
       @show="bindVolumeDismiss"
       @hide="unbindVolumeDismiss"
     >
@@ -329,7 +329,7 @@ useMediaSession({
       class="osu-popover"
       aria-label="osu!プレイリスト"
       :pt="{
-        root: { style: { width: 'min(24rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } },
+        root: { style: { width: 'min(24rem, calc(100vw - 1.5rem))' } },
         content: { style: { padding: '0.5rem' } },
       }"
     >

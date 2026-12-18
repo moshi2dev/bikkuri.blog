@@ -72,7 +72,6 @@ onBeforeUnmount(() => void cancel());
     v-else-if="signingIn"
     label="osu!の認証をキャンセル"
     severity="secondary"
-    rounded
     :loading="cancelling"
     @click="cancel"
   />
