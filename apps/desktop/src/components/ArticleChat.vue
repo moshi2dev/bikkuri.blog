@@ -5,7 +5,7 @@ import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { beginPrompt, session } from "../lib/session";
+import { session } from "../lib/session";
 import { signingOut } from "../lib/signIn";
 import { composerField } from "../styles/primevue";
 import ChatDock from "./ChatDock.vue";
@@ -42,7 +42,6 @@ async function send() {
   const content = messageInput.value.trim();
   if (!content || !selectedModel.value || disabled.value) return;
   running.value = true;
-  const finish = beginPrompt();
   error.value = "";
   const question = { role: "user", content } as const;
   const context = `記事本文:\n${props.context.slice(0, 10_000)}`;
@@ -63,7 +62,6 @@ async function send() {
     error.value = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
   } finally {
     running.value = false;
-    finish();
   }
 }
 </script>
