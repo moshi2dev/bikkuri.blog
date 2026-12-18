@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { ArrowLeft } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
+import Button from "primevue/button";
 import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
+import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
+import ArticleCover from "../components/ArticleCover.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { articleQuery } from "../lib/articleQueries";
@@ -21,11 +25,13 @@ const {
 <template>
   <AppLayout>
     <template #actions><AccountMenu :running="runningPrompt" /></template>
-    <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+    <AppLink to="/#article-list-title" severity="secondary" text>
+      <ArrowLeft :size="16" />記事一覧に戻る
+    </AppLink>
     <p v-if="isFetching" role="status">記事を取得中…</p>
     <div v-else-if="isError">
       <p role="alert">記事を取得できませんでした。</p>
-      <button type="button" @click="refetch()">再試行</button>
+      <Button type="button" severity="secondary" label="再試行" @click="refetch()" />
     </div>
     <p v-else-if="!article" role="status">記事が見つかりませんでした。</p>
     <article v-else>
@@ -33,11 +39,11 @@ const {
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
-      <p class="content">{{ article.content }}</p>
+      <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
       <footer>
         <BikkuriBangButton :article-id="article.id" />
       </footer>
-      <ArticleChat />
+      <ArticleChat :prompt="article.content" />
     </article>
   </AppLayout>
 </template>
@@ -52,8 +58,7 @@ h1 {
   margin: 0;
   line-height: 1.4;
 }
-.content {
-  white-space: pre-wrap;
-  line-height: 1.8;
+.article-cover {
+  margin-block-end: 1.5rem;
 }
 </style>

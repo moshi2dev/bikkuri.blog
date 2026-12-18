@@ -7,6 +7,7 @@ import { routes } from "./routes";
 vi.mock("../views/LoginView.vue", () => ({ default: {} }));
 vi.mock("../views/SettingsView.vue", () => ({ default: {} }));
 vi.mock("../views/ArticlesView.vue", () => ({ default: {} }));
+vi.mock("../views/WriteArticleView.vue", () => ({ default: {} }));
 vi.mock("../views/ArticleView.vue", () => ({ default: {} }));
 vi.mock("../views/NotFoundView.vue", () => ({ default: {} }));
 
@@ -19,6 +20,9 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   const articles = router.resolve("/").matched[0];
 
   const settings = router.resolve("/settings").matched[0];
+  const write = router.resolve("/write").matched[0];
+  await router.push("/write");
+  expect(current()).toBe(login);
   await router.push("/settings");
   expect(current()).toBe(login);
   await router.push("/");
@@ -26,6 +30,8 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   connected.value = true;
   await vi.waitFor(() => expect(current()).toBe(articles));
   expect(login.components?.default).not.toBe(articles.components?.default);
+  await router.push("/write");
+  expect(current()).toBe(write);
   await router.push("/missing");
   expect(current()).toBe(router.resolve("/missing").matched[0]);
   await router.push("/login");

@@ -7,6 +7,24 @@ vi.mock("./nostr", () => ({ fetchEvents: vi.fn() }));
 const relayUrl = "wss://relay.example.com/";
 const pubkey = "a".repeat(64);
 
+test("画像タグからHTTPまたはHTTPSのOGP画像だけを取得する", async () => {
+  const withImage = post(2);
+  withImage.tags.push(
+    ["image", "not a URL"],
+    ["image", "file:///private.png"],
+    ["image", "https://example.com/cover.png"],
+  );
+  const withoutImage = post(1);
+  withoutImage.tags.push(["image", "https://user:password@example.com/cover.png"]);
+  vi.mocked(fetchEvents).mockResolvedValueOnce([withImage, withoutImage]);
+
+  const articles = await listArticles(relayUrl);
+  expect(articles.map(({ imageUrl }) => imageUrl)).toEqual([
+    "https://example.com/cover.png",
+    undefined,
+  ]);
+});
+
 function post(i: number) {
   return {
     id: String(i),

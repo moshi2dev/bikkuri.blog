@@ -8,6 +8,8 @@ export const borderless = {
   shadow: "none",
 };
 
+export const composerField = { root: { ...borderless, background: "transparent" } };
+
 export const preset = definePreset(Aura, {
   semantic: {
     colorScheme: {
@@ -49,3 +51,7 @@ export const preset = definePreset(Aura, {
     button: { root: { iconOnlyWidth: "2.75rem" } },
   },
 });
+
+export const primeVueOptions = {
+  theme: { preset, options: { darkModeSelector: false as const, cssLayer: { name: "primevue" } } },
+};
