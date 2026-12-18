@@ -6,7 +6,7 @@ export type Message = {
 export function recentConversation(
   history: Message[],
   nextMessage: Message,
-  reservedCharacters = 0,
+  context?: Message,
 ): Message[] {
   // アプリ側で、新しい質問と直近 19 往復を 48,000 UTF-16 コード単位以内に絞る
   const recentTurns = history.reduceRight(
@@ -25,10 +25,10 @@ export function recentConversation(
     },
     {
       turns: [] as Message[],
-      totalCharacters: nextMessage.content.length + reservedCharacters,
+      totalCharacters: nextMessage.content.length + (context?.content.length ?? 0),
       stopped: false,
     },
   );
 
-  return [...recentTurns.turns, nextMessage];
+  return [...(context ? [context] : []), ...recentTurns.turns, nextMessage];
 }

@@ -52,6 +52,20 @@ test.each([false, true])("モックで認証から再ログインまで完結す
   await vi.runAllTimersAsync();
   await read;
   expect(count).toBeGreaterThan(1);
+  const onAnswer = vi.fn();
+  const answer = chatgpt.runPrompt(
+    {
+      model: model.slug,
+      webSearch: false,
+      article: false,
+      messages: [{ role: "user", content: "質問" }],
+    },
+    onAnswer,
+  );
+  await vi.runAllTimersAsync();
+  const { text } = await answer;
+  expect(onAnswer).toHaveBeenCalledWith(text);
+  expect(text).toContain("橋のたもと");
   expect(await reloadSession()).toBe(true);
   await signOut();
   expect(await reloadSession()).toBe(false);

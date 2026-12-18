@@ -20,19 +20,8 @@ use super::{
 };
 
 const RESOURCE: &str = "https://api.openai.com/v1";
-const ARTICLE_INSTRUCTIONS: &str = r#"あなたはブログの編集者とデザイナーです。読者にそのまま公開できる、読み応えのある記事を制作してください。
-指定がなければ、日本語の記事では本文を1,800〜2,800字程度にし、導入・5〜7の章・結びを用意してください。他の言語も同程度の情報量にしてください。
-各章に具体例、背景、手順、理由などを盛り込み、同じ説明の繰り返しで長くしないでください。字数や構成の指定があればそちらを優先します。
-冒頭の図版と、本文を補う図版を少なくとも1点ずつ、実際に表示される figure として組み込んでください。
-画像は提供された、または調査で確認した直接の HTTPS 画像URLだけを img に使い、具体的な alt と必要に応じて figcaption を付けてください。
-適切な画像URLが確認できなければ、インラインSVGの図解やイラストを作ってください。画像URLや出典を推測で作らず、空の図版や画像の説明文だけで済ませないでください。
-出典と本文中のリンクは、意味の分かるラベルを付けた HTML の a 要素で書いてください。Markdownのリンク記法は使わず、確認できた HTTP/HTTPS URLだけにリンクしてください。
-配色・余白・タイポグラフィを題材に合わせ、スマートフォンでは本文と図版を読みやすい1列にしてください。
-出力は1行につき1つのJSONオブジェクトとするNDJSONです。最初の行は{"css":"..."}で記事全体のCSSを指定してください。
-続く各行は{"html":"..."}とし、完成した見出しや章のHTMLを1つずつ出力してください。各HTMLはheader、section、figure、aside、footerのいずれか一つをルートとし、開始タグと終了タグを同じ行に含めます。見出し、章、結びの順番で出力してください。article要素で包む必要はありません。
-コードフェンス、外側の配列、説明、JavaScript、フォーム、外部フォント、CSSの外部URLは使いません。出力全体を48,000文字未満に収めてください。"#;
-const QUESTION_INSTRUCTIONS: &str =
-    "渡された記事に関する質問に答えてください。記事に書かれていないことは区別してください。記事の再生成はせず、質問には読みやすい通常のテキストで答えてください。";
+const ARTICLE_INSTRUCTIONS: &str = include_str!("prompts/article.txt");
+const QUESTION_INSTRUCTIONS: &str = include_str!("prompts/question.txt");
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -29,8 +29,7 @@ const desktop: ChatGPT = {
   signOut: () => invoke("sign_out"),
   listModels: () => invoke("list_models"),
   runPrompt(prompt, onDelta) {
-    const channel = new Channel<string>();
-    channel.onmessage = onDelta;
+    const channel = new Channel<string>(onDelta);
     return invoke<Reply>("run_prompt", { ...prompt, onDelta: channel });
   },
   onCallback: (handler) => listen<string>("chatgpt:sign-in", ({ payload }) => handler(payload)),

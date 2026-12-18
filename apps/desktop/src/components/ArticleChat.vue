@@ -52,10 +52,7 @@ async function send() {
         model: selectedModel.value,
         article: false,
         webSearch: webSearch.value,
-        messages: [
-          { role: "user", content: context },
-          ...recentConversation(messages.value, question, context.length),
-        ],
+        messages: recentConversation(messages.value, question, { role: "user", content: context }),
       },
       () => {},
     );
