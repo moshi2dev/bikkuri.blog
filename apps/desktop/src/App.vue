@@ -4,9 +4,11 @@ import Toast from "primevue/toast";
 import { provideBikkuriBang } from "./composables/useBikkuriBang";
 import { useArticleLinks } from "./lib/useArticleLinks";
 import { useSignInCallback } from "./lib/signIn";
+import { useExternalLinks } from "./lib/externalLinks";
 
 useSignInCallback();
 useArticleLinks();
+useExternalLinks();
 provideBikkuriBang();
 </script>
 

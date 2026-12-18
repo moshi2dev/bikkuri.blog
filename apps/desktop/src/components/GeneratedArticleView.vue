@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { shallowRef, useTemplateRef, watchEffect } from "vue";
+import { shallowRef, useTemplateRef, watch, watchEffect } from "vue";
 import AppLink from "./AppLink.vue";
 import type { GeneratedArticle } from "../lib/articleDocument";
 import { articleFrame } from "../lib/articlePreview";
+import { listenForExternalLinks } from "../lib/externalLinks";
 
 const props = defineProps<{ article: GeneratedArticle; building: boolean }>();
 const frame = useTemplateRef("frame");
@@ -14,11 +15,15 @@ function load() {
   content.value = frame.value?.contentDocument ?? undefined;
 }
 
+watch(content, (doc, _, cleanup) => {
+  if (doc) cleanup(listenForExternalLinks(doc, true));
+});
+
 watchEffect(() => {
   const doc = content.value;
   const root = doc?.getElementById("article-content");
   const style = doc?.getElementById("article-style");
-  const progress = doc?.getElementById("article-progress");
+  const progress = doc?.querySelector<HTMLElement>("body > #article-progress");
   if (!root || !style || !progress) return;
   if (style.textContent !== props.article.css) style.textContent = props.article.css;
   if (appended > props.article.blocks.length) {
@@ -30,6 +35,8 @@ watchEffect(() => {
     appended++;
   }
   progress.hidden = !props.building;
+  if (props.building) progress.style.removeProperty("display");
+  else progress.style.setProperty("display", "none", "important");
 });
 </script>
 
@@ -39,7 +46,7 @@ watchEffect(() => {
       ref="frame"
       class="article-preview"
       :srcdoc="articleFrame"
-      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      sandbox="allow-same-origin"
       title="生成された記事"
       @load="load"
     />
