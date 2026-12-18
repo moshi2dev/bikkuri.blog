@@ -9,7 +9,7 @@ import { canSignIn, signIn, signingIn } from "../lib/signIn";
 <template>
   <AuthLayout>
     <template #intro>
-      <h1 class="auth-hero-title">びっくり<br />ブログ</h1>
+      <h1 class="auth-hero-title">ブログであなたを、<br />びっくりさせる</h1>
     </template>
     <AuthCard>
       <ProviderButton

@@ -89,7 +89,7 @@ import logo from "../../app-icon.svg";
 
 :slotted(.auth-hero-title) {
   margin: 0;
-  font-size: clamp(3rem, 8.4vw, 7rem);
+  font-size: clamp(1.75rem, 7.5vw, 3.75rem);
   font-weight: 800;
   line-height: 1.04;
   letter-spacing: -0.08em;
@@ -102,6 +102,7 @@ import logo from "../../app-icon.svg";
 
   .auth-main--split :slotted(.auth-hero-title) {
     justify-self: start;
+    font-size: clamp(2rem, 5vw, 3.75rem);
   }
 }
 </style>
