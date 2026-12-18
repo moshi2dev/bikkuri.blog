@@ -21,8 +21,8 @@ defineProps<{ title?: string; positive?: boolean }>();
   width: min(100%, 26rem);
   margin-inline: auto;
   border: 1px solid #fffd;
-  background: #ffffffa8;
-  backdrop-filter: blur(18px);
+  background: #ffffff91;
+  backdrop-filter: blur(10px);
   box-shadow:
     0 1px 1px #fff inset,
     0 18px 50px #34256824;
