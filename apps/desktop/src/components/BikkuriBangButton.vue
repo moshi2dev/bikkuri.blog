@@ -81,9 +81,11 @@ async function connectWallet() {
   if (!chain || pending.value || connected.value) return;
   pending.value = true;
   message.value = "ウォレットに接続しています。";
+  const start = revision;
   try {
     if (local) {
       testWallet = await connectAnvil();
+      if (start !== revision) return;
       connected.value = true;
       message.value = "Anvil のテスト口座に接続しました。";
       return;
@@ -99,7 +101,9 @@ async function connectWallet() {
       chains: [chain.id],
       showQrModal: true,
     });
+    if (start !== revision) return;
     if (!provider.session) await provider.connect();
+    if (start !== revision) return;
     if (!provider.session) {
       message.value = "ウォレットに接続できませんでした。";
       return;

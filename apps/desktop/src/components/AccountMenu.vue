@@ -8,7 +8,6 @@ import { useConfirm } from "primevue/useconfirm";
 import { useId, useTemplateRef } from "vue";
 import { session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
-import BikkuriBangButton from "./BikkuriBangButton.vue";
 import IconButton from "./IconButton.vue";
 
 defineProps<{ running: boolean }>();
@@ -49,7 +48,6 @@ function confirmSignOut() {
       >
     </ActionBar>
     <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-    <BikkuriBangButton />
   </Popover>
   <ConfirmDialog :closable="false" dismissable-mask :aria-describedby="id + '-description'">
     <template #message="{ message }"

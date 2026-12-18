@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from "vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
+import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
 
@@ -36,6 +37,9 @@ onMounted(load);
         <ArticleMeta :article="article" />
       </header>
       <p class="content">{{ article.content }}</p>
+      <footer>
+        <BikkuriBangButton />
+      </footer>
     </article>
   </main>
 </template>
