@@ -13,14 +13,26 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
 
   let d: string | undefined;
   let title: string | undefined;
+  let imageUrl: string | undefined;
   for (const [name, value] of tags) {
     if (name === "d") d ??= value;
     if (name === "title") title ??= value;
+    if (name === "image" && !imageUrl && value) {
+      const url = URL.parse(value);
+      if (
+        url &&
+        (url.protocol === "https:" || url.protocol === "http:") &&
+        !url.username &&
+        !url.password
+      ) {
+        imageUrl = url.href;
+      }
+    }
   }
 
   // 編集後も同じ URL で開けるよう、d タグがない場合だけイベント ID を使う。
   const address = d === undefined ? id : `${LongFormArticle}:${pubkey}:${d}`;
-  return { id, address, pubkey, d, title: title?.trim() || "無題", updatedAt, content };
+  return { id, address, pubkey, d, title: title?.trim() || "無題", updatedAt, content, imageUrl };
 }
 
 export async function listArticles(relayUrl: string) {

@@ -13,6 +13,7 @@ import { composerField } from "../styles/primevue";
 const pending = ref(false);
 const title = ref("");
 const content = ref("");
+const imageUrl = ref("");
 const publishedTo = ref("");
 const eventId = ref("");
 const error = ref("");
@@ -29,10 +30,12 @@ async function publish() {
       relayUrl: destination,
       title: title.value,
       content: content.value,
+      imageUrl: imageUrl.value.trim() || null,
     });
     publishedTo.value = destination;
     title.value = "";
     content.value = "";
+    imageUrl.value = "";
   } catch (cause) {
     error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
   } finally {
@@ -67,6 +70,14 @@ async function publish() {
       :disabled="pending"
     />
     <template #actions>
+      <InputText
+        v-model="imageUrl"
+        type="url"
+        aria-label="OGP画像URL"
+        placeholder="OGP画像URL"
+        :dt="composerField"
+        :disabled="pending"
+      />
       <Button type="submit" rounded label="記事を投稿" :loading="pending" :disabled="!canPublish">
         <template #icon><ArrowUp :size="18" /></template>
       </Button>
