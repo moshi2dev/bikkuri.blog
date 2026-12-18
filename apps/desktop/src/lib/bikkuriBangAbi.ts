@@ -14,10 +14,42 @@ export const bikkuriBangAbi = [
   },
   {
     type: "function",
+    name: "tipCount",
+    inputs: [{ name: "articleEventId", type: "bytes32", internalType: "bytes32" }],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "tipWithCount",
+    inputs: [
+      { name: "recipient", type: "address", internalType: "address" },
+      { name: "unitAmount", type: "uint256", internalType: "uint256" },
+      { name: "count", type: "uint256", internalType: "uint256" },
+      { name: "senderPubkey", type: "bytes32", internalType: "bytes32" },
+      { name: "articleEventId", type: "bytes32", internalType: "bytes32" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
     name: "token",
     inputs: [],
     outputs: [{ name: "", type: "address", internalType: "address" }],
     stateMutability: "view",
+  },
+  {
+    type: "event",
+    name: "TipBatchRecorded",
+    inputs: [
+      { name: "sender", type: "address", indexed: true, internalType: "address" },
+      { name: "recipient", type: "address", indexed: true, internalType: "address" },
+      { name: "articleEventId", type: "bytes32", indexed: true, internalType: "bytes32" },
+      { name: "unitAmount", type: "uint256", indexed: false, internalType: "uint256" },
+      { name: "count", type: "uint256", indexed: false, internalType: "uint256" },
+    ],
+    anonymous: false,
   },
   {
     type: "event",
