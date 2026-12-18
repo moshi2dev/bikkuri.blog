@@ -1,36 +1,28 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from "vue";
+import { useQuery } from "@tanstack/vue-query";
 import ArticleMeta from "../components/ArticleMeta.vue";
-import { getArticle, type Article } from "../lib/articles";
+import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 
 const props = defineProps<{ address: string }>();
-const article = shallowRef<Article>();
-const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
-
-async function load() {
-  state.value = "loading";
-  try {
-    article.value = await getArticle(relayUrl.value, props.address);
-    state.value = article.value ? "ready" : "missing";
-  } catch {
-    state.value = "failed";
-  }
-}
-
-onMounted(load);
+const {
+  data: article,
+  isFetching,
+  isError,
+  refetch,
+} = useQuery(() => articleQuery(relayUrl.value, props.address));
 </script>
 
 <template>
   <main>
     <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
-    <p v-if="state === 'loading'" role="status">記事を取得中…</p>
-    <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
-    <div v-else-if="state === 'failed'">
+    <p v-if="isFetching" role="status">記事を取得中…</p>
+    <div v-else-if="isError">
       <p role="alert">記事を取得できませんでした。</p>
-      <button type="button" @click="load">再試行</button>
+      <button type="button" @click="refetch()">再試行</button>
     </div>
-    <article v-else-if="article">
+    <p v-else-if="!article" role="status">記事が見つかりませんでした。</p>
+    <article v-else>
       <header>
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />

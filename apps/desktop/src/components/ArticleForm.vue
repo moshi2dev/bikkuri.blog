@@ -1,39 +1,35 @@
 <script setup lang="ts">
-import { invoke } from "@tauri-apps/api/core";
+import { useMutation } from "@tanstack/vue-query";
 import { computed, ref } from "vue";
+import { publishArticleMutation } from "../lib/articleQueries";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 
 const props = defineProps<{ relayUrl: string | null }>();
-const pending = defineModel<boolean>("pending", { required: true });
 const title = ref("");
 const content = ref("");
-const publishedTo = ref("");
-const eventId = ref("");
-const error = ref("");
+const {
+  mutate,
+  isPending,
+  isError,
+  error,
+  data: eventId,
+  variables,
+} = useMutation(publishArticleMutation);
 const canPublish = computed(
-  () => !!props.relayUrl && !pending.value && !!title.value.trim() && !!content.value.trim(),
+  () => !!props.relayUrl && !isPending.value && !!title.value.trim() && !!content.value.trim(),
 );
 
-async function publish() {
-  const relayUrl = props.relayUrl;
-  if (!canPublish.value || !relayUrl) return;
-  pending.value = true;
-  eventId.value = "";
-  error.value = "";
-  try {
-    eventId.value = await invoke<string>("publish_article", {
-      relayUrl,
-      title: title.value,
-      content: content.value,
-    });
-    publishedTo.value = relayUrl;
-    title.value = "";
-    content.value = "";
-  } catch (cause) {
-    error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
-  } finally {
-    pending.value = false;
-  }
+function publish() {
+  if (!canPublish.value || !props.relayUrl) return;
+  mutate(
+    { relayUrl: props.relayUrl, title: title.value, content: content.value },
+    {
+      onSuccess() {
+        title.value = "";
+        content.value = "";
+      },
+    },
+  );
 }
 </script>
 
@@ -41,17 +37,18 @@ async function publish() {
   <form aria-labelledby="article-heading" @submit.prevent="publish">
     <h2 id="article-heading">記事を書く</h2>
     <label for="article-title">タイトル</label>
-    <input id="article-title" v-model="title" required :disabled="pending" />
+    <input id="article-title" v-model="title" required :disabled="isPending" />
     <label for="article-content">本文（Markdown）</label>
-    <textarea id="article-content" v-model="content" rows="5" required :disabled="pending" />
+    <textarea id="article-content" v-model="content" rows="5" required :disabled="isPending" />
     <small v-if="relayUrl">投稿先は {{ relayUrl }} です。</small>
     <button type="submit" :disabled="!canPublish">
-      {{ pending ? "投稿中…" : "記事を投稿" }}
+      {{ isPending ? "投稿中…" : "記事を投稿" }}
     </button>
     <output v-if="eventId"
-      >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
+      >{{ variables?.relayUrl }} に投稿しました。イベント ID は
+      <code>{{ eventId }}</code> です。</output
     >
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="isError" role="alert">{{ getErrorMessage(error, ERROR_CODES.ARTICLE_FAILED) }}</p>
   </form>
 </template>
 
