@@ -1,3 +1,4 @@
+import { VueQueryPlugin } from "@tanstack/vue-query";
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
 import { preset } from "./styles/primevue";
@@ -16,6 +17,7 @@ createApp(App)
     theme: { preset, options: { darkModeSelector: false, cssLayer: { name: "primevue" } } },
   })
   .use(ConfirmationService)
+  .use(VueQueryPlugin)
   .use(installRouter)
   .use(useTabFocus)
   .mount("#app");

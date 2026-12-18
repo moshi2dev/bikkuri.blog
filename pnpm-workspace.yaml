@@ -9,6 +9,7 @@ catalog:
   "@lucide/vue": ^1.90.0
   "@playwright/mcp": 0.0.87
   "@primeuix/themes": ^2.0.3
+  "@tanstack/vue-query": ^5.108.7
   "@types/node": ^24
   "@vizejs/vite-plugin": ^0.878.0
   "@walletconnect/ethereum-provider": 2.26.1
@@ -31,3 +32,5 @@ permissions:
     build: false
   esbuild:
     build: true
+  vue-demi:
+    build: false
