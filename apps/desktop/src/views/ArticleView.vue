@@ -7,12 +7,13 @@ import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
+import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
+import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
 const article = shallowRef<Article>();
-const running = ref(false);
 const state = ref<"loading" | "ready" | "missing" | "failed">("loading");
 
 async function load() {
@@ -30,7 +31,7 @@ onMounted(load);
 
 <template>
   <AppLayout>
-    <template #actions><AccountMenu :running="running" /></template>
+    <template #actions><AccountMenu :running="runningPrompt" /></template>
     <AppLink to="/#article-list-title" severity="secondary" text>
       <ArrowLeft :size="16" />記事一覧に戻る
     </AppLink>
@@ -45,7 +46,10 @@ onMounted(load);
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
-      <ArticleChat :prompt="article.content" v-model:running="running" />
+      <footer>
+        <BikkuriBangButton :article-id="article.id" />
+      </footer>
+      <ArticleChat :prompt="article.content" />
     </article>
   </AppLayout>
 </template>
