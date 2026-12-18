@@ -7,7 +7,6 @@ import { toggleWebSearch, webSearch } from "../lib/articleChatWebSearch";
 <template>
   <Button
     type="button"
-    :label="webSearch ? 'Web検索 ON' : 'Web検索 OFF'"
     aria-label="Web検索を使う"
     :severity="webSearch ? 'primary' : 'secondary'"
     :outlined="!webSearch"
@@ -15,6 +14,25 @@ import { toggleWebSearch, webSearch } from "../lib/articleChatWebSearch";
     size="small"
     @click="toggleWebSearch"
   >
-    <template #icon><Globe :size="18" aria-hidden="true" /></template>
+    <Globe :size="18" aria-hidden="true" />
+    <span class="label">
+      Web検索
+      <span class="status" :class="{ hidden: !webSearch }">ON</span>
+      <span class="status" :class="{ hidden: webSearch }">OFF</span>
+    </span>
   </Button>
 </template>
+
+<style scoped>
+.label {
+  display: inline-grid;
+  column-gap: 0.25em;
+}
+.status {
+  grid-area: 1 / 2;
+  text-align: start;
+}
+.hidden {
+  visibility: hidden;
+}
+</style>
