@@ -341,6 +341,7 @@ useMediaSession({
 <style>
 .osu-player .player-bar,
 .osu-popover.p-popover {
+  scrollbar-color: hsl(333 40% 80%) transparent;
   /* https://github.com/ppy/osu-web/blob/master/resources/css/colors.less */
   --p-slider-background: hsl(333 10% 10%);
   --p-slider-range-background: hsl(333 100% 70%);
