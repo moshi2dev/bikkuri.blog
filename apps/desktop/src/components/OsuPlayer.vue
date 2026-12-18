@@ -419,9 +419,10 @@ useMediaSession({
   min-width: 0;
 }
 .track-link {
-  justify-content: start;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
   padding: 0;
-  text-align: start;
 }
 .truncate {
   overflow: hidden;
