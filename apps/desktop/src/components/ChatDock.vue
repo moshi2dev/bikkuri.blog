@@ -1,36 +1,78 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from "vue";
+import { MessageCircle, X } from "@lucide/vue";
+import { nextTick, ref, useId, useTemplateRef } from "vue";
+import ActionBar from "./ActionBar.vue";
+import IconButton from "./IconButton.vue";
 
-const dock = useTemplateRef("dock");
-const height = ref(0);
+const open = ref(false);
+const id = useId();
+const panel = useTemplateRef("panel");
+const launcher = useTemplateRef<InstanceType<typeof IconButton>>("launcher");
 
-watch(dock, (element, _, onCleanup) => {
-  if (!element) return;
-  const resize = () => (height.value = element.offsetHeight);
-  const observer = new ResizeObserver(resize);
-  resize();
-  observer.observe(element);
-  onCleanup(() => observer.disconnect());
-});
+async function show() {
+  open.value = true;
+  await nextTick();
+  panel.value?.querySelector("textarea")?.focus();
+}
+
+async function close() {
+  open.value = false;
+  await nextTick();
+  if (launcher.value?.$el instanceof HTMLElement) launcher.value.$el.focus();
+}
 </script>
 
 <template>
-  <div class="dock-space" :style="{ '--chat-dock-height': `${height}px` }">
-    <div ref="dock" class="chat-dock"><slot /></div>
+  <div class="chat-dock">
+    <IconButton
+      v-show="!open"
+      ref="launcher"
+      :icon="MessageCircle"
+      label="この記事について質問"
+      primary
+      :aria-expanded="open"
+      :aria-controls="id"
+      @click="show"
+    />
+    <section
+      v-show="open"
+      :id="id"
+      ref="panel"
+      class="chat-panel"
+      aria-label="この記事について質問"
+      @keydown.esc.stop="close"
+    >
+      <ActionBar class="chat-panel-header">
+        <strong>この記事について質問</strong>
+        <template #end>
+          <IconButton :icon="X" label="質問パネルを閉じる" @click="close" />
+        </template>
+      </ActionBar>
+      <slot />
+    </section>
   </div>
 </template>
 
 <style scoped>
-.dock-space {
-  --chat-dock-bottom: max(1rem, env(safe-area-inset-bottom));
-  height: calc(var(--chat-dock-height) + var(--chat-dock-bottom) + 0.75rem);
-}
 .chat-dock {
   position: fixed;
   z-index: 2;
-  inset-inline: 0;
-  bottom: var(--chat-dock-bottom);
-  width: min(calc(100% - 2rem), 44rem);
-  margin-inline: auto;
+  inset-inline-end: clamp(1rem, 5vw, 5rem);
+  bottom: max(clamp(1rem, 12vh, 7rem), env(safe-area-inset-bottom));
+}
+.chat-panel {
+  width: min(26rem, calc(100vw - 2 * clamp(1rem, 5vw, 5rem)));
+  max-height: 68dvh;
+  overflow: auto;
+  border-radius: var(--p-card-border-radius);
+  background: var(--p-surface-0);
+  box-shadow: var(--p-card-shadow);
+}
+.chat-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  background: var(--p-surface-100);
 }
 </style>
