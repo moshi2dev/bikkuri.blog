@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "bikkuri-auth",
-  "routes": [{ "pattern": "auth.bikkuri.blog", "custom_domain": true }],
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
 }

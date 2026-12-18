@@ -25,10 +25,12 @@ vp install
 vp run auth#dev
 ```
 
+`apps/desktop/.env.local.example` を `apps/desktop/.env.local` にコピーします。
+すでにファイルがある場合は `OSU_AUTH_URL=http://127.0.0.1:8787` の行だけを追加します。
 別のターミナルでデスクトップアプリを起動します。
 
 ```sh
-OSU_AUTH_URL=http://127.0.0.1:8787 vp run desktop#dev
+vp run desktop#dev
 ```
 
 設定画面で ChatGPT にログインし、「osu!で続ける」から連携を許可します。
@@ -39,8 +41,7 @@ OSU_AUTH_URL=http://127.0.0.1:8787 vp run desktop#dev
 ## 公開する
 
 `vp run auth#build` で型チェックとデプロイのドライランができます。
-公開先は Cloudflare で管理する `auth.bikkuri.blog` です。
-対象のアカウントとドメインを確認してから、以下を実行します。
+対象の Cloudflare アカウントを確認してから、以下を実行します。
 認証情報はプロンプトに入力します。
 
 ```sh
@@ -50,5 +51,10 @@ vp -C apps/auth exec wrangler secret put OSU_CLIENT_SECRET
 vp run auth#deploy
 ```
 
-別のドメインを使用する場合は `wrangler.jsonc` のルートとデスクトップのビルド時環境変数 `OSU_AUTH_URL` を合わせて変更します。
-リリースビルドは HTTPS のみ許可します。
+公開後は `workers.dev` の URL をそのまま利用できます。
+独自ドメインを使う場合は Cloudflare ダッシュボードで対象の Worker を開き、Settings → Domains & Routes → Add → Custom Domain から登録します。
+
+デスクトップのビルド時に `OSU_AUTH_URL` へ公開先の HTTPS URL を指定します。
+環境変数は `apps/desktop/.env.local` より優先されます。
+接続先を変更したらデスクトップアプリを再ビルドします。
+未設定の場合は osu! の接続時に設定を促すエラーが表示されます。
