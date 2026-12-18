@@ -78,7 +78,8 @@ function sendShortcut(event: KeyboardEvent) {
   <ChatDock>
     <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
       <li v-for="(message, index) in messages" :key="index" :class="message.role">
-        {{ message.content }}
+        <strong>{{ message.role === "user" ? "あなた" : "ChatGPT" }}</strong>
+        <p>{{ message.content }}</p>
       </li>
     </ol>
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
@@ -162,14 +163,22 @@ function sendShortcut(event: KeyboardEvent) {
   list-style: none;
 }
 .history li {
+  justify-self: start;
+  max-width: 90%;
   padding: 0.55rem 0.8rem;
   border-radius: var(--p-card-border-radius);
   background: var(--p-surface-100);
+}
+.history strong {
+  font-size: 0.875rem;
+}
+.history p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .history .user {
   justify-self: end;
-  max-width: 90%;
   background: var(--p-surface-200);
 }
 .chat-error {
