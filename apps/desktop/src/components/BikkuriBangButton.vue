@@ -326,7 +326,9 @@ async function disconnectWallet() {
     <Button v-else severity="secondary" :disabled="pending || sending" @click="disconnectWallet">
       {{ local ? "テスト口座を切断" : "ウォレットを変更" }}
     </Button>
-    <Button severity="secondary" :disabled="pending || !connected" @click="add">びっくりバン</Button>
+    <Button severity="secondary" :disabled="pending || !connected" @click="add"
+      >びっくりバン</Button
+    >
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
     </p>
