@@ -40,3 +40,4 @@ async-openai = { version = "=0.42.0", default-features = false, features = [
 ] }
 nostr-sdk = { version = "0.44", default-features = false }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }

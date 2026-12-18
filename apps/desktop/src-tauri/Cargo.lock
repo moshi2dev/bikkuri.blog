@@ -390,6 +390,7 @@ dependencies = [
  "openidconnect",
  "reqwest 0.12.28",
  "reqwest 0.13.5",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",
