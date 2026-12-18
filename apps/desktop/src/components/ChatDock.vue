@@ -81,6 +81,7 @@ async function close() {
   z-index: 1;
   padding: 0.5rem 0.75rem 0.5rem 1rem;
   border-bottom: 1px solid var(--p-surface-200);
+  border-radius: 0;
   background: var(--p-surface-100);
 }
 </style>

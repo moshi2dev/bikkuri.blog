@@ -76,7 +76,7 @@ async function send() {
       </li>
     </ol>
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
-    <ComposerCard actions-label="メッセージ操作" @submit="send">
+    <ComposerCard class="chat-composer" actions-label="メッセージ操作" @submit="send">
       <Textarea
         class="message"
         v-model="messageInput"
@@ -126,6 +126,10 @@ async function send() {
 </template>
 
 <style scoped>
+.chat-composer {
+  border-radius: 0;
+  box-shadow: none;
+}
 .message {
   display: block;
   min-height: 4.35rem;
