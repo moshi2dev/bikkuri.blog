@@ -28,9 +28,11 @@ const ARTICLE_INSTRUCTIONS: &str = r#"あなたはブログの編集者とデザ
 適切な画像URLが確認できなければ、インラインSVGの図解やイラストを作ってください。画像URLや出典を推測で作らず、空の図版や画像の説明文だけで済ませないでください。
 出典と本文中のリンクは、意味の分かるラベルを付けた HTML の a 要素で書いてください。Markdownのリンク記法は使わず、確認できた HTTP/HTTPS URLだけにリンクしてください。
 配色・余白・タイポグラフィを題材に合わせ、スマートフォンでは本文と図版を読みやすい1列にしてください。
-回答は JSON オブジェクト {"html":"...","css":"..."} だけにしてください。html は単一の article 要素をルートとする断片、css は style タグを含まない CSS です。
-コードフェンス、JavaScript、フォーム、外部フォント、CSSの外部URLは使いません。JSON全体を48,000文字未満に収めてください。
-修正依頼には、前の記事を更新した完成版を同じ形式で返してください。"#;
+出力は1行につき1つのJSONオブジェクトとするNDJSONです。最初の行は{"css":"..."}で記事全体のCSSを指定してください。
+続く各行は{"html":"..."}とし、完成した見出しや章のHTMLを1つずつ出力してください。各HTMLはheader、section、figure、aside、footerのいずれか一つをルートとし、開始タグと終了タグを同じ行に含めます。見出し、章、結びの順番で出力してください。article要素で包む必要はありません。
+コードフェンス、外側の配列、説明、JavaScript、フォーム、外部フォント、CSSの外部URLは使いません。出力全体を48,000文字未満に収めてください。"#;
+const QUESTION_INSTRUCTIONS: &str =
+    "渡された記事に関する質問に答えてください。記事に書かれていないことは区別してください。記事の再生成はせず、質問には読みやすい通常のテキストで答えてください。";
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,11 +103,13 @@ pub async fn run_prompt(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    article: bool,
+    on_delta: tauri::ipc::Channel<String>,
 ) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
-    let request = create_response_request(model, messages, web_search);
+    let request = create_response_request(model, messages, web_search, article);
     let client = client(credential.access_token, Duration::from_secs(120))?;
     let events = client
         .responses()
@@ -115,13 +119,19 @@ pub async fn run_prompt(
         .create_stream_byot(request)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
-    read_response_stream(events).await
+    read_response_stream(events, |delta| {
+        on_delta
+            .send(delta.to_owned())
+            .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
+    })
+    .await
 }
 
 fn create_response_request(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    article: bool,
 ) -> CreateResponse {
     let input = messages
         .into_iter()
@@ -140,7 +150,14 @@ fn create_response_request(
     CreateResponse {
         model: Some(model),
         input: InputParam::Items(input),
-        instructions: Some(ARTICLE_INSTRUCTIONS.to_owned()),
+        instructions: Some(
+            if article {
+                ARTICLE_INSTRUCTIONS
+            } else {
+                QUESTION_INSTRUCTIONS
+            }
+            .to_owned(),
+        ),
         store: Some(false),
         stream: Some(true),
         tools: web_search.then(|| vec![Tool::WebSearch(WebSearchTool::default())]),
@@ -167,13 +184,20 @@ fn client_with_api_base(
     Ok(Client::with_config(config).with_http_client(http_client))
 }
 
-async fn read_response_stream(mut events: StreamResponse<Value>) -> Result<ChatResponse, String> {
+async fn read_response_stream(
+    mut events: StreamResponse<Value>,
+    mut on_delta: impl FnMut(&str) -> Result<(), String>,
+) -> Result<ChatResponse, String> {
     let mut text = String::new();
     let mut citations = Vec::new();
     let mut completed = false;
     while let Some(result) = events.next().await {
         let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
+        let before = text.len();
         process_event(&event, &mut text, &mut citations, &mut completed)?;
+        if text.len() > before {
+            on_delta(&text[before..])?;
+        }
     }
     if !completed {
         return Err(ERROR_RESPONSE_FAILED.to_owned());
@@ -341,6 +365,7 @@ mod tests {
                 content: "hello".to_owned(),
             }],
             true,
+            true,
         );
         let request = serde_json::to_value(request).unwrap();
 
@@ -362,10 +387,12 @@ mod tests {
                 content: "previous answer".to_owned(),
             }],
             false,
+            false,
         );
         let request = serde_json::to_value(request).unwrap();
 
         assert_eq!(request["input"][0]["role"], "assistant");
+        assert_eq!(request["instructions"], super::QUESTION_INSTRUCTIONS);
         assert!(request.get("tools").is_none());
     }
 
@@ -412,6 +439,7 @@ mod tests {
                 content: "hello".to_owned(),
             }],
             false,
+            true,
         );
         let client = client_with_api_base(
             "test-token".to_owned(),
@@ -421,7 +449,13 @@ mod tests {
         .unwrap();
         let events =
             tauri::async_runtime::block_on(client.responses().create_stream_byot(request)).unwrap();
-        let response = tauri::async_runtime::block_on(read_response_stream(events)).unwrap();
+        let mut deltas = Vec::new();
+        let response = tauri::async_runtime::block_on(read_response_stream(events, |delta| {
+            deltas.push(delta.to_owned());
+            Ok(())
+        }))
+        .unwrap();
+        assert_eq!(deltas, ["Hello"]);
         let (method, path, authorization, body) = request_receiver
             .recv_timeout(Duration::from_secs(5))
             .unwrap();

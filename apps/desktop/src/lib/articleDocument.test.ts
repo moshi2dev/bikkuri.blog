@@ -1,18 +1,19 @@
 import { expect, test } from "vite-plus/test";
-import { parseArticleDocument } from "./articleDocument";
+import { articleStream } from "./articleDocument";
 
-test("HTMLとCSSを持つ記事を読み取る", () => {
-  const article = { html: "<article><h1>川沿いの朝</h1></article>", css: "h1 { color: navy; }" };
-  expect(parseArticleDocument(JSON.stringify(article))).toEqual(article);
+test("途中の章は行が完成するまで待ち、先の章は順に渡す", () => {
+  const seen: object[] = [];
+  const stream = articleStream((piece) => seen.push(piece));
+  stream.push('{"css":"h1{color:red}"}\n{"ht');
+  stream.push('ml":"<header>見出し</header>"}\n{"html":"<section>');
+  expect(seen).toEqual([{ css: "h1{color:red}" }, { html: "<header>見出し</header>" }]);
+  stream.push('本文</section>"}');
+  expect(seen).toHaveLength(2);
+  stream.finish();
+  expect(seen.at(-1)).toEqual({ html: "<section>本文</section>" });
 });
 
-test.each([
-  "記事の本文だけ",
-  "null",
-  '{"html":"<article></article>"}',
-  '{"html":" ","css":"body {}"}',
-  '{"html":"<article></article>","css":false}',
-  JSON.stringify({ html: `<article>${"x".repeat(48_000)}</article>`, css: "body {}" }),
-])("不完全な、または大きすぎる記事を読み取らない", (text) => {
-  expect(parseArticleDocument(text)).toBeUndefined();
+test("CSSがない形式と制限を超える入力を拒否する", () => {
+  expect(() => articleStream(() => {}).push('{"html":"<section>本文</section>"}\n')).toThrow();
+  expect(() => articleStream(() => {}).push("x".repeat(48_001))).toThrow();
 });

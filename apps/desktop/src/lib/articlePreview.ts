@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import type { ArticleDocument } from "./articleDocument";
+import type { ArticleBlock } from "./articleDocument";
 import { articleTextParts, articleUrl } from "./articleMarkup";
 
 function protectLink(link: HTMLAnchorElement, href: string) {
@@ -49,7 +49,7 @@ function prepareArticle(root: Element) {
   }
 }
 
-export function createArticlePreview({ html, css }: ArticleDocument): string | undefined {
+export function sanitizeArticleBlock(html: string): ArticleBlock | undefined {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS:
@@ -63,27 +63,36 @@ export function createArticlePreview({ html, css }: ArticleDocument): string | u
     ALLOW_DATA_ATTR: false,
   });
   const root = fragment?.firstElementChild;
-  if (fragment?.childElementCount !== 1 || root?.tagName !== "ARTICLE") return;
+  if (fragment?.childElementCount !== 1 || !root?.matches("header, section, figure, aside, footer"))
+    return;
   prepareArticle(root);
+  return { html: root.outerHTML, text: root.textContent ?? "" };
+}
 
-  const style = css.replace(/<\/style/gi, "\\3c /style");
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
+export const articleFrame = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}</style>
-<style>${style}</style>
+<style id="article-style"></style>
 <style>
+#article-progress{box-sizing:border-box;max-width:52rem;margin:auto;padding:clamp(1rem,5vw,2rem);color:#626079}
+#article-progress div{display:grid;grid-template-columns:2fr 1fr;gap:.65rem;margin-top:.8rem}
+#article-progress span{display:block;height:1rem;border-radius:.25rem;background:#e5e2ef}
+#article-progress span:nth-child(-n+2){height:2.35rem}
 @media (prefers-reduced-motion:no-preference) {
-  body > article > * { animation: bikkuri-assemble 580ms ease-out 280ms both; }
-  body > article > :first-child { animation-delay: 60ms; }
-  body > article > :nth-child(2) { animation-delay: 160ms; }
-  body > article > :nth-child(3) { animation-delay: 240ms; }
+  body > article > * { animation: bikkuri-assemble 420ms cubic-bezier(.18,.8,.3,1) both; }
+  #article-progress span{background:linear-gradient(100deg,#e5e2ef 20%,#f6f3fa 49%,#e5e2ef 78%);background-size:260% 100%;animation:bikkuri-shimmer 1.35s linear infinite}
+  #article-progress span:nth-child(even){animation-delay:.18s}
   @keyframes bikkuri-assemble {
-    from { opacity: 0; transform: translateY(18px); }
+    from { opacity: 0; transform: translateY(14px) scale(.98); }
     to { opacity: 1; }
   }
+  @keyframes bikkuri-shimmer{to{background-position:-260% 0}}
 }
 </style>
-</head><body>${root.outerHTML}</body></html>`;
-}
+</head><body><article id="article-content"></article>
+<section id="article-progress" role="status" aria-label="記事を生成中">
+<strong>記事を生成中…</strong>
+<div aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</section></body></html>`;

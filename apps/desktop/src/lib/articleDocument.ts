@@ -1,30 +1,42 @@
 import type { Citation } from "./citations";
 
-export type ArticleDocument = { html: string; css: string };
+export type ArticleBlock = { html: string; text: string };
+export type GeneratedArticle = { css: string; blocks: ArticleBlock[]; citations: Citation[] };
+type ArticlePiece = { css: string } | { html: string };
 
-export type GeneratedArticle = { preview: string; citations?: Citation[] };
+export function articleStream(accept: (piece: ArticlePiece) => void) {
+  let pending = "";
+  let length = 0;
+  let hasStyle = false;
 
-export function parseArticleDocument(text: string): ArticleDocument | undefined {
-  if (text.length > 48_000) return;
-
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return;
+  function parse(line: string) {
+    if (!line.trim()) return;
+    const piece: unknown = JSON.parse(line);
+    if (typeof piece === "object" && piece !== null) {
+      if (!hasStyle && "css" in piece && typeof piece.css === "string" && piece.css.trim()) {
+        hasStyle = true;
+        accept({ css: piece.css });
+        return;
+      }
+      if (hasStyle && "html" in piece && typeof piece.html === "string" && piece.html.trim()) {
+        accept({ html: piece.html });
+        return;
+      }
+    }
+    throw new Error("Invalid article piece");
   }
 
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("html" in value) ||
-    !("css" in value) ||
-    typeof value.html !== "string" ||
-    typeof value.css !== "string" ||
-    !value.html.trim() ||
-    !value.css.trim()
-  ) {
-    return;
-  }
-  return { html: value.html, css: value.css };
+  return {
+    push(delta: string) {
+      length += delta.length;
+      if (length > 48_000) throw new Error("Article too long");
+      const lines = (pending + delta).split("\n");
+      pending = lines.pop() ?? "";
+      lines.forEach(parse);
+    },
+    finish() {
+      parse(pending);
+      if (!hasStyle) throw new Error("Missing article stylesheet");
+    },
+  };
 }

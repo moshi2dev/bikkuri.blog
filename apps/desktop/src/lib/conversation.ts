@@ -3,7 +3,11 @@ export type Message = {
   content: string;
 };
 
-export function recentConversation(history: Message[], nextMessage: Message): Message[] {
+export function recentConversation(
+  history: Message[],
+  nextMessage: Message,
+  reservedCharacters = 0,
+): Message[] {
   // アプリ側で、新しい質問と直近 19 往復を 48,000 UTF-16 コード単位以内に絞る
   const recentTurns = history.reduceRight(
     (state, assistantMessage, index, messages) => {
@@ -19,7 +23,11 @@ export function recentConversation(history: Message[], nextMessage: Message): Me
         stopped: false,
       };
     },
-    { turns: [] as Message[], totalCharacters: nextMessage.content.length, stopped: false },
+    {
+      turns: [] as Message[],
+      totalCharacters: nextMessage.content.length + reservedCharacters,
+      stopped: false,
+    },
   );
 
   return [...recentTurns.turns, nextMessage];

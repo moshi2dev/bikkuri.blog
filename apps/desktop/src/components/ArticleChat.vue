@@ -1,174 +1,156 @@
 <script setup lang="ts">
-import ComposerCard from "./ComposerCard.vue";
-import { composerField } from "../styles/primevue";
-import { computed, ref, watch } from "vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
 import Textarea from "primevue/textarea";
-import IconButton from "./IconButton.vue";
-import ModelPicker from "./ModelPicker.vue";
+import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
-import { signingOut } from "../lib/signIn";
-import GeneratedArticleView from "./GeneratedArticleView.vue";
-import ArticleWorkbench from "./ArticleWorkbench.vue";
-import ChatDock from "./ChatDock.vue";
 import { recentConversation, type Message } from "../lib/conversation";
-import { parseArticleDocument, type GeneratedArticle } from "../lib/articleDocument";
-import { createArticlePreview } from "../lib/articlePreview";
-import type { Citation } from "../lib/citations";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
+import { signingOut } from "../lib/signIn";
+import { composerField } from "../styles/primevue";
+import ChatDock from "./ChatDock.vue";
+import ComposerCard from "./ComposerCard.vue";
+import IconButton from "./IconButton.vue";
+import ModelPicker from "./ModelPicker.vue";
 
-const props = defineProps<{ prompt: string }>();
-const models = ref<Model[]>([]);
-const selectedModel = ref("");
-const messageInput = ref(props.prompt);
+const props = defineProps<{ context: string; models: Model[]; model: string }>();
+const models = ref(props.models);
+const selectedModel = ref(props.model);
+const messageInput = ref("");
 const messages = ref<Message[]>([]);
-const result = ref<GeneratedArticle>();
-const webSearch = ref(true);
-const errorMessage = ref("");
-const loadingModels = ref(false);
+const webSearch = ref(false);
+const error = ref("");
+const loading = ref(false);
 const running = ref(false);
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
 async function refreshModels() {
-  loadingModels.value = true;
-  errorMessage.value = "";
+  loading.value = true;
   try {
-    const availableModels = await chatgpt.listModels();
-    models.value = availableModels;
-    if (!availableModels.some((model) => model.slug === selectedModel.value)) {
-      selectedModel.value = availableModels[0]?.slug ?? "";
-    }
-  } catch (error) {
-    errorMessage.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
+    models.value = await chatgpt.listModels();
+    if (!models.value.some(({ slug }) => slug === selectedModel.value))
+      selectedModel.value = models.value[0]?.slug ?? "";
+  } catch (cause) {
+    error.value = getErrorMessage(cause, ERROR_CODES.MODEL_LIST_FAILED);
   } finally {
-    loadingModels.value = false;
+    loading.value = false;
   }
 }
 
-async function sendMessage() {
+async function send() {
   const content = messageInput.value.trim();
   if (!content || !selectedModel.value || disabled.value) return;
   running.value = true;
-  errorMessage.value = "";
+  error.value = "";
+  const question = { role: "user", content } as const;
+  const context = `記事本文:\n${props.context.slice(0, 10_000)}`;
   try {
-    const user = { role: "user", content } as const;
-    let text = "";
-    let citations: Citation[] | undefined;
-    const stream = chatgpt.runPrompt({
-      model: selectedModel.value,
-      webSearch: webSearch.value,
-      messages: recentConversation(messages.value, user),
-    });
-    for await (const chunk of stream) {
-      text += chunk.text;
-      if (chunk.citations) citations = chunk.citations;
-    }
-    const article = parseArticleDocument(text);
-    const preview = article && createArticlePreview(article);
-    if (!preview) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
-    messages.value.push(user, { role: "assistant", content: text });
-    result.value = { preview, citations };
+    const reply = await chatgpt.runPrompt(
+      {
+        model: selectedModel.value,
+        article: false,
+        webSearch: webSearch.value,
+        messages: [
+          { role: "user", content: context },
+          ...recentConversation(messages.value, question, context.length),
+        ],
+      },
+      () => {},
+    );
+    if (!reply.text.trim()) throw new Error(ERROR_CODES.RESPONSE_FAILED);
+    messages.value.push(question, { role: "assistant", content: reply.text });
     messageInput.value = "";
-  } catch (error) {
-    errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
+  } catch (cause) {
+    error.value = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
   } finally {
     running.value = false;
   }
 }
-
-function clearConversation() {
-  messages.value = [];
-  result.value = undefined;
-  messageInput.value = props.prompt;
-  errorMessage.value = "";
-}
-
-watch(
-  () => session.value.canRunPrompts,
-  (allowed) => {
-    if (allowed) void refreshModels();
-  },
-  { immediate: true },
-);
 </script>
 
 <template>
-  <section aria-label="チャット" class="article-layout">
-    <GeneratedArticleView v-if="result" :key="messages.length" :article="result" />
-    <ArticleWorkbench v-else :busy="running" />
-    <ChatDock>
-      <p v-if="!session.canRunPrompts" class="generation-error">
-        プラン利用を許可して再接続してください。
-      </p>
-      <p v-if="errorMessage" class="generation-error" role="alert">{{ errorMessage }}</p>
-      <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
-        <Textarea
-          class="message"
-          :dt="composerField"
-          fluid
-          auto-resize
-          v-model="messageInput"
-          rows="2"
-          aria-label="メッセージ"
-          placeholder="メッセージを入力"
-          maxlength="12000"
-          required
-          :disabled="disabled"
+  <ChatDock>
+    <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
+      <li v-for="(message, index) in messages" :key="index" :class="message.role">
+        {{ message.content }}
+      </li>
+    </ol>
+    <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
+    <ComposerCard actions-label="メッセージ操作" @submit="send">
+      <Textarea
+        class="message"
+        v-model="messageInput"
+        :dt="composerField"
+        fluid
+        auto-resize
+        rows="2"
+        aria-label="記事への質問"
+        placeholder="記事について質問する"
+        maxlength="12000"
+        required
+        :disabled="disabled"
+      />
+      <template #actions>
+        <IconButton
+          v-if="messages.length"
+          :icon="Trash2"
+          label="会話をクリア"
+          :disabled="busy"
+          @click="messages = []"
         />
-        <template #actions>
-          <IconButton
-            :icon="Trash2"
-            v-if="messages.length"
-            label="会話をクリア"
-            :disabled="busy"
-            @click="clearConversation"
-          />
-          <IconButton
-            :icon="Globe"
-            label="Web 検索を使う"
-            :aria-pressed="webSearch"
-            :disabled="busy"
-            @click="webSearch = !webSearch"
-          />
-          <ModelPicker
-            v-model="selectedModel"
-            :models="models"
-            :loading="loadingModels"
-            :disabled="disabled"
-            @refresh="refreshModels"
-          />
-          <span v-if="running" role="status">返答を待っています…</span>
-          <IconButton
-            :icon="ArrowUp"
-            type="submit"
-            primary
-            label="送信"
-            :disabled="disabled || !selectedModel || !messageInput.trim()"
-          />
-        </template>
-      </ComposerCard>
-    </ChatDock>
-  </section>
+        <IconButton
+          :icon="Globe"
+          label="Web検索を使う"
+          :aria-pressed="webSearch"
+          :disabled="busy"
+          @click="webSearch = !webSearch"
+        />
+        <ModelPicker
+          v-model="selectedModel"
+          :models="models"
+          :loading="loading"
+          :disabled="disabled"
+          @refresh="refreshModels"
+        />
+        <span v-if="running" role="status">返答を待っています…</span>
+        <IconButton
+          :icon="ArrowUp"
+          type="submit"
+          primary
+          label="送信"
+          :disabled="disabled || !selectedModel || !messageInput.trim()"
+        />
+      </template>
+    </ComposerCard>
+  </ChatDock>
 </template>
 
 <style scoped>
 .message {
   display: block;
   min-height: 4.35rem;
-  max-height: 16rem;
+  max-height: 12rem;
 }
-.article-layout {
+.history {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  height: 100%;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  list-style: none;
 }
-.generation-error {
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 1rem;
+.history li {
+  padding: 0.55rem 0.8rem;
   border-radius: var(--p-card-border-radius);
-  background: var(--p-red-50);
-  color: var(--p-red-700);
+  background: var(--p-surface-100);
+  white-space: pre-wrap;
+}
+.history .user {
+  justify-self: end;
+  max-width: 90%;
+  background: var(--p-surface-200);
+}
+.chat-error {
+  margin-inline: 1rem;
 }
 </style>

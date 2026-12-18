@@ -25,9 +25,10 @@ export const mockChatGPT: ChatGPT = {
     return { remoteRevocationConfirmed: true };
   },
   async listModels() {
-    return [{ slug: "dev", displayName: "開発用サンプル" }];
+    return [
+      { slug: "dev", displayName: "開発用サンプル" },
+      { slug: "dev-alternate", displayName: "開発用サンプル B" },
+    ];
   },
-  async *runPrompt() {
-    for await (const text of devReply()) yield { text };
-  },
+  runPrompt: ({ article }, onDelta) => devReply(article, onDelta),
 };

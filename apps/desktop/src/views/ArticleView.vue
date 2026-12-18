@@ -2,7 +2,7 @@
 import Button from "primevue/button";
 import { onMounted, ref, shallowRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
-import ArticleChat from "../components/ArticleChat.vue";
+import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
@@ -35,7 +35,12 @@ onMounted(load);
         <Button type="button" severity="secondary" label="再試行" @click="load" />
       </template>
     </div>
-    <ArticleChat v-else-if="article" :prompt="article.content" />
+    <ArticleCanvas
+      v-else-if="article"
+      :key="article.id"
+      :id="article.id"
+      :prompt="article.content"
+    />
   </AppLayout>
 </template>
 

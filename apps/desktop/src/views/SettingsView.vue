@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionBar from "../components/ActionBar.vue";
+import ArticleModelSettings from "../components/ArticleModelSettings.vue";
 import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -37,6 +38,10 @@ function confirmSignOut() {
       <AppLink to="/" severity="secondary"><ArrowLeft :size="16" />記事一覧に戻る</AppLink>
     </template>
     <div class="stack">
+      <Card>
+        <template #title>記事生成モデル</template>
+        <template #content><ArticleModelSettings /></template>
+      </Card>
       <Card>
         <template #title>Nostr</template>
         <template #content><RelaySettings /></template>

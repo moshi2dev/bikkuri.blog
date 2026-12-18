@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { articleGeneration, generateArticle } from "../lib/articleGeneration";
+import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
+import type { Model } from "../lib/chatgpt";
+import { ERROR_CODES, getErrorMessage } from "../lib/errors";
+import { session } from "../lib/session";
+import ArticleChat from "./ArticleChat.vue";
+import GeneratedArticleView from "./GeneratedArticleView.vue";
+import ModelPicker from "./ModelPicker.vue";
+
+const props = defineProps<{ id: string; prompt: string }>();
+const generation = shallowRef<ReturnType<typeof articleGeneration>>();
+const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
+const choices = ref<Model[]>([]);
+const draft = ref("");
+const dialog = ref(false);
+const loading = ref(false);
+const modelError = ref("");
+let disposed = false;
+onScopeDispose(() => (disposed = true));
+
+function activate(model: string) {
+  if (disposed || !session.value.canRunPrompts) return;
+  const next = articleGeneration(JSON.stringify([props.id, model]));
+  generation.value = next;
+  void generateArticle(next, props.prompt, model, choices.value);
+}
+
+async function prepare(refresh = false) {
+  if (loading.value || generation.value) return;
+  loading.value = true;
+  modelError.value = "";
+  if (!articleModel.value) dialog.value = true;
+  try {
+    choices.value = await listArticleModels(refresh);
+    if (choices.value.some(({ slug }) => slug === articleModel.value)) {
+      dialog.value = false;
+      activate(articleModel.value);
+    } else {
+      draft.value = choices.value[0]?.slug ?? "";
+      dialog.value = true;
+    }
+  } catch (error) {
+    modelError.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
+    dialog.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function commitModel() {
+  if (!choices.value.some(({ slug }) => slug === draft.value)) return;
+  selectArticleModel(draft.value);
+  dialog.value = false;
+  activate(draft.value);
+}
+
+watch(
+  () => session.value.canRunPrompts,
+  (allowed) => {
+    if (allowed) void prepare();
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <div class="canvas">
+    <GeneratedArticleView
+      v-if="generation"
+      :article="generation"
+      :building="generation.status === 'building'"
+    />
+    <div v-else class="status">
+      <p v-if="!session.canRunPrompts" role="status">プラン利用を許可して再接続してください。</p>
+      <Button
+        v-else-if="!dialog && !loading"
+        type="button"
+        label="モデルを選ぶ"
+        @click="dialog = true"
+      />
+    </div>
+    <div v-if="generation?.status === 'failed'" class="status">
+      <p role="alert">{{ generation.error }}</p>
+      <Button
+        type="button"
+        label="再試行"
+        :disabled="!session.canRunPrompts"
+        @click="activate(generation.model)"
+      />
+    </div>
+    <ArticleChat
+      v-if="generation?.status === 'ready'"
+      :context="context"
+      :models="generation.models"
+      :model="generation.model"
+    />
+    <Dialog v-model:visible="dialog" modal header="記事生成モデルを選ぶ">
+      <ModelPicker
+        v-model="draft"
+        :models="choices"
+        :loading="loading"
+        :disabled="loading"
+        @refresh="prepare(true)"
+      />
+      <p v-if="modelError" role="alert">{{ modelError }}</p>
+      <template #footer>
+        <Button
+          type="button"
+          label="この記事を生成"
+          :disabled="!draft || loading"
+          @click="commitModel"
+        />
+      </template>
+    </Dialog>
+  </div>
+</template>
+
+<style scoped>
+.canvas {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+.status {
+  justify-self: center;
+  align-self: center;
+  margin: 1rem;
+  text-align: center;
+}
+</style>

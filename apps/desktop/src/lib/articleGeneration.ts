@@ -1,0 +1,99 @@
+import { reactive } from "vue";
+import { articleStream, type GeneratedArticle } from "./articleDocument";
+import { sanitizeArticleBlock } from "./articlePreview";
+import { chatgpt, type Model } from "./chatgpt";
+import { ERROR_CODES, getErrorMessage } from "./errors";
+
+type Generation = GeneratedArticle & {
+  status: "idle" | "building" | "ready" | "failed";
+  models: Model[];
+  model: string;
+  error: string;
+};
+
+const generations = new Map<string, Generation>();
+
+export function articleGeneration(id: string) {
+  const existing = generations.get(id);
+  if (existing) return existing;
+  if (generations.size >= 12) {
+    for (const [key, value] of generations) {
+      if (value.status === "building") continue;
+      generations.delete(key);
+      break;
+    }
+  }
+  const generation = reactive<Generation>({
+    status: "idle",
+    css: "",
+    blocks: [],
+    citations: [],
+    models: [],
+    model: "",
+    error: "",
+  });
+  generations.set(id, generation);
+  return generation;
+}
+
+export async function generateArticle(
+  generation: Generation,
+  prompt: string,
+  model: string,
+  models: Model[],
+) {
+  if (generation.status === "building" || generation.status === "ready") return;
+  generation.status = "building";
+  generation.blocks = [];
+  generation.css = "";
+  generation.error = "";
+  let offset = 0;
+  let invalid = false;
+  let finished = false;
+  const stream = articleStream((piece) => {
+    if ("css" in piece) generation.css = piece.css;
+    else {
+      const block = sanitizeArticleBlock(piece.html);
+      if (!block) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+      generation.blocks.push(block);
+    }
+  });
+
+  try {
+    generation.models = models;
+    generation.model = model;
+    const reply = await chatgpt.runPrompt(
+      {
+        model,
+        article: true,
+        webSearch: true,
+        messages: [{ role: "user", content: prompt }],
+      },
+      (delta) => {
+        if (finished || invalid) return;
+        try {
+          stream.push(delta);
+          offset += delta.length;
+        } catch {
+          invalid = true;
+        }
+      },
+    );
+    finished = true;
+    try {
+      if (invalid) throw new Error();
+      stream.push(reply.text.slice(offset));
+      stream.finish();
+      if (!generation.blocks.length) throw new Error();
+    } catch {
+      throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+    }
+    generation.citations = reply.citations ?? [];
+    generation.status = "ready";
+  } catch (cause) {
+    generation.error = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
+    generation.status = "failed";
+  } finally {
+    finished = true;
+  }
+}
