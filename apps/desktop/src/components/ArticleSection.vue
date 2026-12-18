@@ -1,27 +1,17 @@
 <script setup lang="ts">
 import { ChevronRight } from "@lucide/vue";
+import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
+import { onMounted } from "vue";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
-import { onMounted, ref, shallowRef } from "vue";
-import { listArticles, type Article } from "../lib/articles";
+import { articleListQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 
-const articles = shallowRef<Article[]>([]);
-const listState = ref<"loading" | "ready" | "failed">("loading");
+const { state: list, refetch } = useQuery(() => articleListQuery(relayUrl.value));
 
-async function refresh() {
-  listState.value = "loading";
-  try {
-    articles.value = await listArticles(relayUrl.value);
-    listState.value = "ready";
-  } catch {
-    listState.value = "failed";
-  }
-}
-
-onMounted(refresh);
+onMounted(refetch);
 </script>
 
 <template>
@@ -32,15 +22,16 @@ onMounted(refresh);
         type="button"
         severity="secondary"
         label="一覧を更新"
-        :disabled="listState === 'loading'"
-        @click="refresh"
+        :disabled="list.isFetching"
+        @click="refetch()"
       />
     </div>
-    <p v-if="listState === 'loading'" role="status">記事を取得中…</p>
-    <p v-else-if="listState === 'failed'" role="alert">記事を取得できませんでした。</p>
-    <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
-    <ol v-if="articles.length">
-      <li v-for="article in articles" :key="article.id">
+    <p v-if="list.isFetching" role="status">記事を取得中…</p>
+    <p v-else-if="list.isPending" role="status">「一覧を更新」で記事を取得できます。</p>
+    <p v-else-if="list.isError" role="alert">記事を取得できませんでした。</p>
+    <p v-else-if="!list.data?.length" role="status">記事はまだありません。</p>
+    <ol v-if="list.data?.length">
+      <li v-for="article in list.data" :key="article.id">
         <AppLink
           :to="{ name: 'article', params: { address: article.address } }"
           :aria-label="article.title"

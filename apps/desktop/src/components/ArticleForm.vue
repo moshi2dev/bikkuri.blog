@@ -1,44 +1,40 @@
 <script setup lang="ts">
-import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp } from "@lucide/vue";
+import { useMutation } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import ComposerCard from "./ComposerCard.vue";
+import { publishArticleMutation } from "../lib/articleQueries";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
 import { composerField } from "../styles/primevue";
 
-const pending = ref(false);
 const title = ref("");
 const content = ref("");
-const error = ref("");
 const router = useRouter();
-const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
-
-async function publish() {
-  const destination = relayUrl.value;
-  if (!canPublish.value) return;
-  pending.value = true;
-  error.value = "";
-  try {
-    const address = await invoke<string>("publish_article", {
-      relayUrl: destination,
-      title: title.value,
-      content: content.value,
-    });
-    await router.replace({
+const {
+  mutate,
+  isPending: pending,
+  isError,
+  error,
+} = useMutation({
+  ...publishArticleMutation,
+  onSuccess(address, post) {
+    return router.replace({
       name: "article-published",
       params: { address },
-      query: { relay: destination, title: title.value.trim().slice(0, 200) },
+      query: { relay: post.relayUrl, title: post.title.trim().slice(0, 200) },
     });
-  } catch (cause) {
-    error.value = getErrorMessage(cause, ERROR_CODES.ARTICLE_FAILED);
-  } finally {
-    pending.value = false;
-  }
+  },
+});
+const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
+
+function publish() {
+  if (!canPublish.value) return;
+  mutate({ relayUrl: relayUrl.value, title: title.value, content: content.value });
 }
 </script>
 
@@ -73,7 +69,7 @@ async function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <p v-if="error" role="alert">{{ error }}</p>
+  <p v-if="isError" role="alert">{{ getErrorMessage(error, ERROR_CODES.ARTICLE_FAILED) }}</p>
 </template>
 
 <style scoped>
