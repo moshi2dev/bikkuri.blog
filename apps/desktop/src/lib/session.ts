@@ -7,6 +7,16 @@ const current = ref(signedOut);
 export const session = readonly(current);
 export const sessionError = ref("");
 export const runningPrompt = ref(false);
+let activePrompts = 0;
+
+export function beginPrompt() {
+  activePrompts++;
+  runningPrompt.value = true;
+  return () => {
+    activePrompts--;
+    runningPrompt.value = activePrompts > 0;
+  };
+}
 
 export async function endSession() {
   const result = await chatgpt.signOut();

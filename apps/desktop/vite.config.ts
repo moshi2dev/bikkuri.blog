@@ -38,6 +38,7 @@ export default defineConfig(
         "anvil:up": compose("up -d"),
         "anvil:down": compose("down"),
         "nostr:articles": { command: "vpx scripts/fetch-articles.ts", cache: false },
+        "nostr:seed": { command: "vpx scripts/seed-article-prompts.ts", cache: false },
         deploy: { command: "vpx scripts/deploy.ts", cache: false },
       },
     },

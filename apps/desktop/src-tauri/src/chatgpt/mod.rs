@@ -89,12 +89,14 @@ pub(crate) async fn run_prompt(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    article: bool,
+    on_delta: tauri::ipc::Channel<String>,
 ) -> Result<responses::ChatResponse, String> {
     if model.is_empty() || model.encode_utf16().count() > 200 {
         return Err(ERROR_REQUEST_FAILED.to_owned());
     }
     let messages = validate_messages(messages)?;
-    responses::run_prompt(model, messages, web_search).await
+    responses::run_prompt(model, messages, web_search, article, on_delta).await
 }
 
 pub(crate) fn current_subject() -> Result<String, String> {

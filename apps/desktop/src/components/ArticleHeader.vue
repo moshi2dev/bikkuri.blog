@@ -1,0 +1,81 @@
+<script setup lang="ts">
+import { ArrowLeft } from "@lucide/vue";
+import type { Article } from "../lib/articles";
+import AppLink from "./AppLink.vue";
+import ArticleCover from "./ArticleCover.vue";
+import ArticleMeta from "./ArticleMeta.vue";
+import ArticleTipPopover from "./ArticleTipPopover.vue";
+import { useBikkuriBang } from "../composables/useBikkuriBang";
+
+defineProps<{ article?: Article }>();
+const { chain, recipient } = useBikkuriBang();
+</script>
+
+<template>
+  <div class="article-header">
+    <AppLink
+      to="/#article-list-title"
+      severity="secondary"
+      text
+      aria-label="記事一覧に戻る"
+      class="back"
+    >
+      <ArrowLeft :size="19" aria-hidden="true" />
+    </AppLink>
+    <div v-if="article" class="identity">
+      <ArticleCover v-if="article.imageUrl" class="cover" :image-url="article.imageUrl" />
+      <div class="heading">
+        <h1>{{ article.title }}</h1>
+        <ArticleMeta
+          :article="article"
+          :tip-recipient="chain ? recipient : undefined"
+          class="metadata"
+        />
+      </div>
+    </div>
+    <div class="actions">
+      <ArticleTipPopover v-if="article" :article-id="article.id" />
+      <slot />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.article-header {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr) minmax(5rem, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+.back {
+  justify-self: start;
+}
+.identity {
+  grid-column: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.65rem;
+}
+.cover {
+  flex: 0 0 clamp(2rem, 6vw, 5rem);
+}
+.heading {
+  min-width: 0;
+  text-align: center;
+}
+.heading h1 {
+  margin: 0;
+  font-size: clamp(0.95rem, 2.5vw, 1.3rem);
+  line-height: 1.3;
+}
+.metadata {
+  justify-content: center;
+}
+.actions {
+  display: flex;
+  grid-column: 3;
+  justify-self: end;
+}
+</style>

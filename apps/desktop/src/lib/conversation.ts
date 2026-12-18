@@ -1,12 +1,13 @@
-import type { Citation } from "./citations";
-
 export type Message = {
   role: "user" | "assistant";
   content: string;
-  citations?: Citation[];
 };
 
-export function recentConversation(history: Message[], nextMessage: Message): Message[] {
+export function recentConversation(
+  history: Message[],
+  nextMessage: Message,
+  context?: Message,
+): Message[] {
   // アプリ側で、新しい質問と直近 19 往復を 48,000 UTF-16 コード単位以内に絞る
   const recentTurns = history.reduceRight(
     (state, assistantMessage, index, messages) => {
@@ -22,8 +23,12 @@ export function recentConversation(history: Message[], nextMessage: Message): Me
         stopped: false,
       };
     },
-    { turns: [] as Message[], totalCharacters: nextMessage.content.length, stopped: false },
+    {
+      turns: [] as Message[],
+      totalCharacters: nextMessage.content.length + (context?.content.length ?? 0),
+      stopped: false,
+    },
   );
 
-  return [...recentTurns.turns, nextMessage];
+  return [...(context ? [context] : []), ...recentTurns.turns, nextMessage];
 }

@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use async_openai::{
     config::OpenAIConfig,
+    error::OpenAIError,
     types::responses::{
         CreateResponse, EasyInputContent, EasyInputMessage, InputItem, InputParam, Role as ApiRole,
         Tool, WebSearchTool,
@@ -20,6 +21,8 @@ use super::{
 };
 
 const RESOURCE: &str = "https://api.openai.com/v1";
+const ARTICLE_INSTRUCTIONS: &str = include_str!("prompts/article.txt");
+const QUESTION_INSTRUCTIONS: &str = include_str!("prompts/question.txt");
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,11 +93,13 @@ pub async fn run_prompt(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    article: bool,
+    on_delta: tauri::ipc::Channel<String>,
 ) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
-    let request = create_response_request(model, messages, web_search);
+    let request = create_response_request(model, messages, web_search, article);
     let client = client(credential.access_token, Duration::from_secs(120))?;
     let events = client
         .responses()
@@ -103,14 +108,39 @@ pub async fn run_prompt(
         // so an unfamiliar event does not discard the entire response.
         .create_stream_byot(request)
         .await
-        .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
-    read_response_stream(events).await
+        .map_err(|error| response_error(&error, ERROR_REQUEST_FAILED))?;
+    read_response_stream(events, |delta| {
+        on_delta
+            .send(delta.to_owned())
+            .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
+    })
+    .await
+}
+
+fn response_error(error: &OpenAIError, fallback: &str) -> String {
+    let status = match error {
+        OpenAIError::Reqwest(error) if error.is_timeout() => return "RESPONSE_TIMEOUT".to_owned(),
+        OpenAIError::Reqwest(error) if error.is_connect() => return "RESPONSE_OFFLINE".to_owned(),
+        OpenAIError::Reqwest(error) => error.status(),
+        OpenAIError::ApiError(error) => Some(error.status_code),
+        _ => None,
+    };
+    match status.map(|status| status.as_u16()) {
+        Some(401) => "RESPONSE_SESSION_EXPIRED",
+        Some(403 | 404) => "RESPONSE_MODEL_UNAVAILABLE",
+        Some(408 | 504) => "RESPONSE_TIMEOUT",
+        Some(429) => "RESPONSE_RATE_LIMITED",
+        Some(500..=599) => "RESPONSE_SERVICE_UNAVAILABLE",
+        _ => fallback,
+    }
+    .to_owned()
 }
 
 fn create_response_request(
     model: String,
     messages: Vec<ChatMessage>,
     web_search: bool,
+    article: bool,
 ) -> CreateResponse {
     let input = messages
         .into_iter()
@@ -129,6 +159,14 @@ fn create_response_request(
     CreateResponse {
         model: Some(model),
         input: InputParam::Items(input),
+        instructions: Some(
+            if article {
+                ARTICLE_INSTRUCTIONS
+            } else {
+                QUESTION_INSTRUCTIONS
+            }
+            .to_owned(),
+        ),
         store: Some(false),
         stream: Some(true),
         tools: web_search.then(|| vec![Tool::WebSearch(WebSearchTool::default())]),
@@ -155,13 +193,20 @@ fn client_with_api_base(
     Ok(Client::with_config(config).with_http_client(http_client))
 }
 
-async fn read_response_stream(mut events: StreamResponse<Value>) -> Result<ChatResponse, String> {
+async fn read_response_stream(
+    mut events: StreamResponse<Value>,
+    mut on_delta: impl FnMut(&str) -> Result<(), String>,
+) -> Result<ChatResponse, String> {
     let mut text = String::new();
     let mut citations = Vec::new();
     let mut completed = false;
     while let Some(result) = events.next().await {
-        let event = result.map_err(|_| ERROR_RESPONSE_FAILED.to_owned())?;
+        let event = result.map_err(|error| response_error(&error, ERROR_RESPONSE_FAILED))?;
+        let before = text.len();
         process_event(&event, &mut text, &mut citations, &mut completed)?;
+        if text.len() > before {
+            on_delta(&text[before..])?;
+        }
     }
     if !completed {
         return Err(ERROR_RESPONSE_FAILED.to_owned());
@@ -216,6 +261,31 @@ fn parse_citation(annotation: &Value) -> Option<Citation> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explains_request_failures_without_exposing_the_server_message() {
+        use async_openai::error::{ApiError, ApiErrorResponse, OpenAIError};
+
+        for (status, code) in [
+            (401, "RESPONSE_SESSION_EXPIRED"),
+            (404, "RESPONSE_MODEL_UNAVAILABLE"),
+            (429, "RESPONSE_RATE_LIMITED"),
+            (503, "RESPONSE_SERVICE_UNAVAILABLE"),
+            (504, "RESPONSE_TIMEOUT"),
+        ] {
+            let error = OpenAIError::ApiError(ApiErrorResponse {
+                status_code: reqwest_13::StatusCode::from_u16(status).unwrap(),
+                api_error: ApiError {
+                    message: "server details".to_owned(),
+                    r#type: None,
+                    param: None,
+                    code: None,
+                    misalignment: None,
+                },
+            });
+            assert_eq!(super::response_error(&error, "REQUEST_FAILED"), code);
+        }
+    }
+
     use super::{
         client_with_api_base, create_response_request, parse_citation, process_event,
         read_response_stream, ChatResponse, Citation,
@@ -329,6 +399,7 @@ mod tests {
                 content: "hello".to_owned(),
             }],
             true,
+            true,
         );
         let request = serde_json::to_value(request).unwrap();
 
@@ -337,6 +408,7 @@ mod tests {
         assert_eq!(request["stream"], true);
         assert_eq!(request["input"][0]["role"], "user");
         assert_eq!(request["input"][0]["content"], "hello");
+        assert_eq!(request["instructions"], super::ARTICLE_INSTRUCTIONS);
         assert_eq!(request["tools"][0]["type"], "web_search");
     }
 
@@ -349,10 +421,12 @@ mod tests {
                 content: "previous answer".to_owned(),
             }],
             false,
+            false,
         );
         let request = serde_json::to_value(request).unwrap();
 
         assert_eq!(request["input"][0]["role"], "assistant");
+        assert_eq!(request["instructions"], super::QUESTION_INSTRUCTIONS);
         assert!(request.get("tools").is_none());
     }
 
@@ -399,6 +473,7 @@ mod tests {
                 content: "hello".to_owned(),
             }],
             false,
+            true,
         );
         let client = client_with_api_base(
             "test-token".to_owned(),
@@ -408,7 +483,13 @@ mod tests {
         .unwrap();
         let events =
             tauri::async_runtime::block_on(client.responses().create_stream_byot(request)).unwrap();
-        let response = tauri::async_runtime::block_on(read_response_stream(events)).unwrap();
+        let mut deltas = Vec::new();
+        let response = tauri::async_runtime::block_on(read_response_stream(events, |delta| {
+            deltas.push(delta.to_owned());
+            Ok(())
+        }))
+        .unwrap();
+        assert_eq!(deltas, ["Hello"]);
         let (method, path, authorization, body) = request_receiver
             .recv_timeout(Duration::from_secs(5))
             .unwrap();
