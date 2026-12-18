@@ -6,6 +6,7 @@ import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import ComposerCard from "./ComposerCard.vue";
+import InfoValue from "./InfoValue.vue";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
 import { composerField } from "../styles/primevue";
@@ -22,6 +23,7 @@ async function publish() {
   const destination = relayUrl.value;
   if (!canPublish.value) return;
   pending.value = true;
+  publishedTo.value = "";
   eventId.value = "";
   error.value = "";
   try {
@@ -72,9 +74,10 @@ async function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <output v-if="eventId"
-    >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
-  >
+  <div v-if="publishedTo" class="publication">
+    <output>{{ publishedTo }} に投稿しました。</output>
+    <InfoValue v-if="eventId" label="イベントID" :value="eventId" />
+  </div>
   <p v-if="error" role="alert">{{ error }}</p>
 </template>
 
@@ -88,8 +91,9 @@ async function publish() {
   min-height: 8rem;
   max-height: 22rem;
 }
-output {
-  display: block;
+.publication {
+  display: flex;
+  align-items: center;
   margin-block-start: 0.75rem;
   overflow-wrap: anywhere;
 }
