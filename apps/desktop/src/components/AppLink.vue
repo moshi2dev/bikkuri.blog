@@ -1,0 +1,18 @@
+<script setup lang="ts">
+import Button from "primevue/button";
+import type { RouteLocationRaw } from "vue-router";
+
+defineProps<{ to: RouteLocationRaw; href?: never } | { href: string; to?: never }>();
+</script>
+
+<template>
+  <Button :as="to ? 'router-link' : 'a'" v-bind="to ? { to } : { href }" rounded class="app-link">
+    <slot />
+  </Button>
+</template>
+
+<style scoped>
+.app-link {
+  text-decoration: none;
+}
+</style>

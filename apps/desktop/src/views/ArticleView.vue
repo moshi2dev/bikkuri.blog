@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ArrowLeft } from "@lucide/vue";
 import Button from "primevue/button";
 import { onMounted, ref, shallowRef } from "vue";
 import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
+import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import { getArticle, type Article } from "../lib/articles";
@@ -29,7 +31,9 @@ onMounted(load);
 <template>
   <AppLayout>
     <template #actions><AccountMenu :running="running" /></template>
-    <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+    <AppLink to="/#article-list-title" severity="secondary" text>
+      <ArrowLeft :size="16" />記事一覧に戻る
+    </AppLink>
     <p v-if="state === 'loading'" role="status">記事を取得中…</p>
     <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
     <div v-else-if="state === 'failed'">

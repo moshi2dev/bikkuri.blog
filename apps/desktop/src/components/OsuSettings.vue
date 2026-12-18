@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionBar from "./ActionBar.vue";
+import AppLink from "./AppLink.vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -66,9 +67,14 @@ function signOut() {
 <template>
   <ActionBar v-if="session.profile">
     <img width="18" height="18" :src="logo" alt="osu!" />
-    <a :href="`https://osu.ppy.sh/users/${session.profile.id}`" target="_blank" rel="noreferrer">{{
-      session.profile.username
-    }}</a>
+    <AppLink
+      :href="`https://osu.ppy.sh/users/${session.profile.id}`"
+      target="_blank"
+      rel="noreferrer"
+      severity="secondary"
+      text
+      >{{ session.profile.username }}</AppLink
+    >
     <SignOutButton provider="osu!" :disabled="pending" @click="signOut" />
   </ActionBar>
   <template v-else>

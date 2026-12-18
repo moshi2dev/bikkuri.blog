@@ -8,6 +8,8 @@ export const borderless = {
   shadow: "none",
 };
 
+export const composerField = { root: { ...borderless, background: "transparent" } };
+
 export const preset = definePreset(Aura, {
   semantic: {
     colorScheme: {

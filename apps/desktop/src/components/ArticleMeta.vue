@@ -24,6 +24,6 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
 small {
   display: block;
   margin-top: 0.25rem;
-  color: #555;
+  color: var(--p-text-muted-color);
 }
 </style>

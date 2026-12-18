@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ChevronRight } from "@lucide/vue";
 import Button from "primevue/button";
+import AppLink from "./AppLink.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import { onMounted, ref, shallowRef } from "vue";
 import { listArticles, type Article } from "../lib/articles";
@@ -38,12 +40,19 @@ onMounted(refresh);
     <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
     <ol v-if="articles.length">
       <li v-for="article in articles" :key="article.id">
-        <strong>
-          <RouterLink :to="{ name: 'article', params: { address: article.address } }">
-            {{ article.title }}
-          </RouterLink>
-        </strong>
-        <ArticleMeta :article="article" />
+        <AppLink
+          :to="{ name: 'article', params: { address: article.address } }"
+          :aria-label="article.title"
+          class="article-link"
+          severity="secondary"
+          text
+        >
+          <span>
+            <strong>{{ article.title }}</strong>
+            <ArticleMeta :article="article" />
+          </span>
+          <ChevronRight :size="18" aria-hidden="true" />
+        </AppLink>
       </li>
     </ol>
   </section>
@@ -70,9 +79,9 @@ ol {
   padding: 0;
   margin-block: 0.5rem;
 }
-li {
-  border-top: 1px solid #8885;
-  padding-block: 0.65rem;
-  overflow-wrap: anywhere;
+.article-link {
+  width: 100%;
+  justify-content: space-between;
+  text-align: start;
 }
 </style>

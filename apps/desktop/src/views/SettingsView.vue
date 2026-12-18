@@ -10,6 +10,7 @@ import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useId } from "vue";
 import AppLayout from "../components/AppLayout.vue";
+import AppLink from "../components/AppLink.vue";
 import { session, sessionError } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
@@ -33,9 +34,7 @@ function confirmSignOut() {
 <template>
   <AppLayout title="設定">
     <template #actions>
-      <Button as="router-link" to="/" severity="secondary" rounded
-        ><ArrowLeft />記事一覧に戻る</Button
-      >
+      <AppLink to="/" severity="secondary"><ArrowLeft :size="16" />記事一覧に戻る</AppLink>
     </template>
     <div class="stack">
       <Card>

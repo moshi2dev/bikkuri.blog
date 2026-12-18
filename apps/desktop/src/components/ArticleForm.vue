@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
+import { ArrowUp } from "@lucide/vue";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
+import ComposerCard from "./ComposerCard.vue";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
+import { composerField } from "../styles/primevue";
 
 const pending = ref(false);
 const title = ref("");
@@ -39,40 +42,55 @@ async function publish() {
 </script>
 
 <template>
-  <form @submit.prevent="publish">
-    <label for="article-title">タイトル</label>
-    <InputText id="article-title" v-model="title" fluid required :disabled="pending" />
-    <label for="article-content">プロンプト</label>
-    <Textarea
-      id="article-content"
-      v-model="content"
-      rows="5"
-      maxlength="12000"
+  <ComposerCard actions-label="投稿操作" @submit="publish">
+    <InputText
+      class="title-field"
+      aria-label="タイトル"
+      placeholder="タイトル"
+      v-model="title"
+      :dt="composerField"
       fluid
       required
       :disabled="pending"
     />
-    <div>
-      <Button type="submit" :label="pending ? '投稿中…' : '記事を投稿'" :disabled="!canPublish" />
-    </div>
-    <output v-if="eventId"
-      >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
-    >
-    <p v-if="error" role="alert">{{ error }}</p>
-  </form>
+    <Textarea
+      class="prompt-field"
+      aria-label="プロンプト"
+      placeholder="プロンプト"
+      v-model="content"
+      rows="5"
+      auto-resize
+      maxlength="12000"
+      :dt="composerField"
+      fluid
+      required
+      :disabled="pending"
+    />
+    <template #actions>
+      <Button type="submit" rounded label="記事を投稿" :loading="pending" :disabled="!canPublish">
+        <template #icon><ArrowUp :size="18" /></template>
+      </Button>
+    </template>
+  </ComposerCard>
+  <output v-if="eventId"
+    >{{ publishedTo }} に投稿しました。イベント ID は <code>{{ eventId }}</code> です。</output
+  >
+  <p v-if="error" role="alert">{{ error }}</p>
 </template>
 
 <style scoped>
-form {
-  display: grid;
-  gap: 0.5rem;
-  max-width: 40rem;
-  margin: 1.5rem 0;
+.title-field {
+  font-size: 1.25rem;
+  font-weight: 650;
 }
-p {
-  margin: 0;
+.prompt-field {
+  display: block;
+  min-height: 8rem;
+  max-height: 22rem;
 }
 output {
+  display: block;
+  margin-block-start: 0.75rem;
   overflow-wrap: anywhere;
 }
 </style>
