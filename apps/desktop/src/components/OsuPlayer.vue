@@ -2,6 +2,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   ListMusic,
+  LoaderCircle,
   Music2,
   Pause,
   Play,
@@ -38,6 +39,7 @@ const track = computed(() => playlist.value[index.value]);
 const audioPath = ref("");
 const pending = ref(false);
 const loading = ref(false);
+const busy = computed(() => pending.value || loading.value);
 const playing = ref(false);
 const position = ref(0);
 const duration = ref(0);
@@ -83,8 +85,23 @@ function stop() {
 
 onScopeDispose(() => {
   disposed = true;
+  unbindVolumeDismiss();
   stop();
 });
+
+function dismissVolume(event: PointerEvent) {
+  const target = event.target;
+  if (target instanceof Element && target.closest(".volume-trigger, .volume-panel")) return;
+  volumePanel.value?.hide();
+}
+
+function bindVolumeDismiss() {
+  document.addEventListener("pointerdown", dismissVolume, true);
+}
+
+function unbindVolumeDismiss() {
+  document.removeEventListener("pointerdown", dismissVolume, true);
+}
 
 function describeError(cause: unknown) {
   switch (cause) {
@@ -240,11 +257,8 @@ useMediaSession({
             >
               <span class="truncate">{{ track.title }}</span>
             </AppLink>
-            <small v-if="!error && !loading" class="truncate">{{ track.artist }}</small>
+            <small v-if="!error" class="truncate">{{ track.artist }}</small>
           </template>
-          <small v-if="pending || loading" role="status">
-            {{ pending ? "記事に合う曲を選曲中…" : "音源を読み込み中…" }}
-          </small>
           <small v-if="error" role="alert" class="truncate" :title="error">{{ error }}</small>
         </div>
         <IconButton v-if="error && !audioPath" :icon="RotateCcw" label="再試行" @click="retry" />
@@ -257,10 +271,11 @@ useMediaSession({
           @click="choose(index - 1)"
         />
         <IconButton
-          :icon="playing ? Pause : Play"
-          :label="playing ? '一時停止' : '再生'"
-          :disabled="!track || loading"
-          primary
+          :icon="busy ? LoaderCircle : playing ? Pause : Play"
+          :label="busy ? (pending ? '選曲中' : '音源を読み込み中') : playing ? '一時停止' : '再生'"
+          :disabled="!track || busy"
+          :aria-busy="busy"
+          :class="{ 'is-loading': busy }"
           @click="toggle"
         />
         <IconButton
@@ -285,6 +300,7 @@ useMediaSession({
         <IconButton
           :icon="volume > 0 ? Volume2 : VolumeX"
           label="音量調整"
+          class="volume-trigger"
           @click="volumePanel?.toggle($event)"
         />
         <IconButton
@@ -297,8 +313,11 @@ useMediaSession({
     </Toolbar>
     <Popover
       ref="volumePanel"
+      class="volume-panel osu-popover"
       aria-label="音量調整"
       :pt="{ root: { style: { width: 'min(14rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } } }"
+      @show="bindVolumeDismiss"
+      @hide="unbindVolumeDismiss"
     >
       <div class="volume-control">
         <Slider :model-value="volume" aria-label="音量" @update:model-value="setVolume" />
@@ -307,6 +326,7 @@ useMediaSession({
     </Popover>
     <Popover
       ref="details"
+      class="osu-popover"
       aria-label="osu!プレイリスト"
       :pt="{
         root: { style: { width: 'min(24rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } },
@@ -319,6 +339,41 @@ useMediaSession({
 </template>
 
 <style scoped>
+.player-bar,
+:global(.osu-popover) {
+  /* https://github.com/ppy/osu-web/blob/master/resources/css/colors.less */
+  --p-slider-background: hsl(333 10% 10%);
+  --p-slider-range-background: hsl(333 100% 70%);
+  --p-slider-handle-content-background: hsl(333 100% 70%);
+  --p-slider-handle-content-hover-background: hsl(333 100% 70%);
+  --p-popover-background: hsl(333 10% 30%);
+  --p-popover-border-color: hsl(333 10% 10%);
+  background: hsl(333 10% 30%);
+  border-color: hsl(333 10% 10%);
+  color: hsl(333 40% 100%);
+}
+.player-bar {
+  --p-button-text-secondary-color: hsl(333 40% 100%);
+  --p-button-text-secondary-hover-background: hsl(333 10% 25%);
+  --p-button-text-secondary-active-background: hsl(333 10% 20%);
+}
+.player-bar small {
+  color: hsl(333 40% 90%);
+}
+.is-loading {
+  color: hsl(333 100% 70%);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-loading :deep(svg) {
+    animation: osu-loading 0.8s linear infinite;
+  }
+}
+@keyframes osu-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .osu-player {
   position: fixed;
   z-index: 3;
