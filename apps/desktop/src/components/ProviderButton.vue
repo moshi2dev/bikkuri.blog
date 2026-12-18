@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { ArrowRight } from "@lucide/vue";
-import Button from "primevue/button";
+import Button, { type ButtonProps } from "primevue/button";
 
-defineProps<{ name: string; logo: string; label?: string; primary?: boolean }>();
+defineProps<{
+  name: string;
+  logo: string;
+  label?: string;
+  primary?: boolean;
+  size?: ButtonProps["size"];
+}>();
 </script>
 
 <template>
@@ -10,6 +16,7 @@ defineProps<{ name: string; logo: string; label?: string; primary?: boolean }>()
     fluid
     :severity="primary ? undefined : 'secondary'"
     :outlined="!primary"
+    :size="size"
     rounded
     :lang="label ? undefined : 'en'"
   >
