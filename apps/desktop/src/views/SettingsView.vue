@@ -11,8 +11,8 @@ import { useConfirm } from "primevue/useconfirm";
 import { useId } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
-import { session, sessionError } from "../lib/session";
-import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
+import { session } from "../lib/session";
+import { signIn, signingIn, signOut, signingOut } from "../lib/signIn";
 import SignOutButton from "../components/SignOutButton.vue";
 import WalletConnection from "../components/WalletConnection.vue";
 
@@ -60,8 +60,6 @@ function confirmSignOut() {
               >再接続</Button
             >
           </ActionBar>
-          <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-          <p v-if="sessionError" role="alert">{{ sessionError }}</p>
           <Divider />
           <OsuSettings />
         </template>

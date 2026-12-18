@@ -12,7 +12,7 @@ import ChatMessage from "./ChatMessage.vue";
 import ChatDock from "./ChatDock.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { runningPrompt as running, session, sessionError } from "../lib/session";
+import { runningPrompt as running, session } from "../lib/session";
 
 const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
@@ -87,7 +87,7 @@ watch(
   <section aria-label="チャット">
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <ChatDock>
-      <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
+      <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
       <ol aria-label="会話" aria-live="polite" :aria-busy="running">
         <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
       </ol>
