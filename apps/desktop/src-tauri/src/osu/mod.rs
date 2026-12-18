@@ -17,7 +17,7 @@ pub(crate) struct OsuProfile {
     pub username: String,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 pub(crate) struct OsuConfig {
     client_id: String,
     client_secret: String,
@@ -26,7 +26,6 @@ pub(crate) struct OsuConfig {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OsuSession {
-    available: bool,
     profile: Option<OsuProfile>,
 }
 
@@ -60,7 +59,6 @@ fn save(account: &str, value: &impl Serialize) -> Result<(), String> {
 #[tauri::command]
 pub(crate) fn get_osu_session() -> Result<OsuSession, String> {
     Ok(OsuSession {
-        available: read::<OsuConfig>(CLIENT_ACCOUNT)?.is_some(),
         profile: read(&profile_key()?)?,
     })
 }
@@ -74,23 +72,13 @@ pub(crate) fn sign_out_osu() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) async fn begin_osu_sign_in(
-    app: AppHandle,
-    config: Option<OsuConfig>,
-) -> Result<OsuProfile, String> {
+pub(crate) async fn begin_osu_sign_in(app: AppHandle) -> Result<OsuProfile, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let owner = profile_key()?;
-        let new_config = config.is_some();
-        let client = match config {
-            Some(client) => client,
-            None => read(CLIENT_ACCOUNT)?.ok_or("osu! のクライアント設定が必要です。")?,
-        };
+        let client = read(CLIENT_ACCOUNT)?.ok_or("osu!の接続設定が見つかりません。")?;
         let profile = oauth::sign_in(app, &client)?;
         if profile_key()? != owner {
             return Err(ERROR.to_owned());
-        }
-        if new_config {
-            save(CLIENT_ACCOUNT, &client)?;
         }
         save(&owner, &profile)?;
         Ok(profile)

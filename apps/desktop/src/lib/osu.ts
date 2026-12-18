@@ -2,8 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { shallowRef } from "vue";
 
 type Profile = { id: number; username: string };
-type Session = { available: boolean; profile: Profile | null };
-type Config = { client_id: string; client_secret: string };
+type Session = { profile: Profile | null };
 export const osuProfile = shallowRef<Profile | null>(null);
 
 export const osu = {
@@ -13,8 +12,8 @@ export const osu = {
     osuProfile.value = session.profile;
     return session;
   },
-  async signIn(config?: Config) {
-    const profile = await invoke<Profile>("begin_osu_sign_in", { config });
+  async signIn() {
+    const profile = await invoke<Profile>("begin_osu_sign_in");
     osuProfile.value = profile;
     return profile;
   },
