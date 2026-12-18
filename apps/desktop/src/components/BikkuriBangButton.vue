@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import BikkuriBangIcon from "./BikkuriBangIcon.vue";
-import ComposerCard from "./ComposerCard.vue";
 import Button from "primevue/button";
 import RadioButton from "primevue/radiobutton";
 import { computed, onUnmounted, ref, useId, watch } from "vue";
@@ -16,8 +15,6 @@ const selectedColor = computed(
 
 const {
   chain,
-  local,
-  amoy,
   recipient,
   currency,
   connected,
@@ -71,9 +68,8 @@ onUnmounted(leaveArticle);
 
 <template>
   <section class="bang-section" aria-label="びっくりバン">
-    <ComposerCard actions-label="びっくりバンの操作" @submit="addSelectedTip">
-      <fieldset class="bang-prices">
-        <legend>びっくりバンの金額</legend>
+    <form class="bang-controls" @submit.prevent="addSelectedTip">
+      <fieldset class="bang-prices" :aria-label="`びっくりバンの金額（${currency}）`">
         <div class="bang-options">
           <div v-for="{ name, color, amount } in bangPrices" :key="amount" class="bang-option">
             <RadioButton
@@ -82,32 +78,24 @@ onUnmounted(leaveArticle);
               :name="priceGroupId"
               :value="amount"
               :aria-label="`${name} ${amount} ${currency}`"
+              size="small"
             />
             <label :for="`${priceGroupId}-${amount}`">
-              <BikkuriBangIcon :color="color" />{{ amount }} {{ currency }}
+              <BikkuriBangIcon class="bang-price-icon" :color="color" />{{ amount }}
             </label>
           </div>
+          <span class="bang-currency" aria-hidden="true">{{ currency }}</span>
         </div>
       </fieldset>
-      <p v-if="!chain" role="alert">
-        VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
-      </p>
-      <p v-else-if="recipient" class="bang-note">
-        {{ local ? "Anvil（開発用）" : amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で
-        {{ recipient }} に送金します。
-      </p>
-      <p v-if="chain" class="bang-note">
-        送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。
-      </p>
-      <p v-if="chain && !connected" class="bang-note">
-        「アカウント」→「設定」でウォレットを接続してください。
-      </p>
-      <template #actions>
-        <Button type="submit" rounded label="びっくりバン" :disabled="!canAdd">
-          <template #icon><BikkuriBangIcon :color="selectedColor" /></template>
-        </Button>
-      </template>
-    </ComposerCard>
+      <Button type="submit" size="small" rounded label="びっくりバン" :disabled="!canAdd">
+        <template #icon
+          ><BikkuriBangIcon class="bang-price-icon" :color="selectedColor"
+        /></template>
+      </Button>
+    </form>
+    <p v-if="!chain" role="alert">
+      VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
+    </p>
     <div
       v-if="confirmed && confirmed.total > 0n"
       class="bang-counts"
@@ -165,16 +153,6 @@ onUnmounted(leaveArticle);
   color: var(--p-red-700);
 }
 
-.bang-note {
-  font-size: 0.875rem;
-  color: var(--p-text-muted-color);
-}
-
-.bang-section :deep(.p-toolbar) {
-  justify-content: flex-start;
-  margin-block-start: 0.5rem;
-}
-
 .bang-prices {
   min-inline-size: 0;
   margin: 0;
@@ -182,11 +160,7 @@ onUnmounted(leaveArticle);
   padding: 0;
 }
 
-.bang-prices legend {
-  padding: 0;
-  font-weight: 650;
-}
-
+.bang-controls,
 .bang-options,
 .bang-option,
 .bang-option label,
@@ -197,10 +171,25 @@ onUnmounted(leaveArticle);
   gap: 0.25rem;
 }
 
+.bang-controls,
 .bang-options,
 .bang-counts {
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
+}
+
+.bang-options {
+  font-size: 0.875rem;
+  column-gap: 0.5rem;
+}
+
+.bang-price-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.bang-currency {
+  color: var(--p-text-muted-color);
 }
 
 .bang-count {
@@ -213,7 +202,7 @@ onUnmounted(leaveArticle);
 }
 
 .bang-option label {
-  min-height: 2rem;
+  min-height: 1.75rem;
   cursor: pointer;
 }
 </style>
