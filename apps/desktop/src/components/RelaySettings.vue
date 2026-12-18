@@ -7,31 +7,22 @@ import { connectRelayMutation, publishArticleMutation } from "../lib/articleQuer
 import { relayUrl } from "../lib/relaySettings";
 
 const input = ref("");
-const failures = ref(0);
 const {
   mutate: connect,
   isPending: connecting,
   isError: failed,
+  submittedAt,
   reset,
 } = useMutation(connectRelayMutation);
 const pendingPosts = useIsMutating({ mutationKey: publishArticleMutation.mutationKey });
 const busy = computed(() => connecting.value || pendingPosts.value > 0);
 
-function clearError() {
-  failures.value = 0;
-  reset();
-}
-
 function updateRelay() {
   if (busy.value || !input.value.trim()) return;
   connect(input.value, {
-    onError() {
-      failures.value++;
-    },
     onSuccess(url) {
       relayUrl.value = url;
       input.value = "";
-      failures.value = 0;
     },
   });
 }
@@ -51,19 +42,18 @@ function updateRelay() {
       fluid
       required
       :disabled="busy"
-      @input="clearError"
+      @input="reset()"
     />
     <div>
       <Button
         type="submit"
-        label="接続先を更新"
+        :label="connecting ? '接続中…' : '接続先を更新'"
         :loading="connecting"
         :disabled="busy || !input.trim()"
       />
     </div>
-    <p v-if="failed" role="alert">
+    <p v-if="failed" :key="submittedAt" class="connection-error" role="alert">
       変更先に接続できませんでした。現在の接続先は変更されていません。
-      <span v-if="failures > 1">（連続 {{ failures }} 回失敗）</span>
     </p>
   </form>
 </template>
@@ -72,6 +62,19 @@ function updateRelay() {
 form {
   display: grid;
   gap: 0.5rem;
+}
+.connection-error {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--p-border-radius-md);
+  color: var(--p-red-800);
+  background: var(--p-red-50);
+  animation: highlight-error 800ms ease-out;
+}
+@keyframes highlight-error {
+  from {
+    background: var(--p-red-200);
+  }
 }
 .current-relay {
   display: grid;
