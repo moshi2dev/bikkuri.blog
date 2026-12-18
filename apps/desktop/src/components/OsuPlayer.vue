@@ -7,11 +7,11 @@ import Slider from "primevue/slider";
 import Toolbar from "primevue/toolbar";
 import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { osu, osuProfile } from "../lib/osu";
-import { loadTrackMedia, selectPlaylist, type Track, type TrackMedia } from "../lib/osuSoundtrack";
+import { loadTrackAudio, selectPlaylist, type Track } from "../lib/osuSoundtrack";
 import { useMediaSession } from "../lib/osuMediaSession";
 import AppLink from "./AppLink.vue";
 import IconButton from "./IconButton.vue";
-import PlayerDetails from "./soundtrack/PlayerDetails.vue";
+import PlayerPlaylist from "./soundtrack/PlayerPlaylist.vue";
 
 const props = defineProps<{ article: string; model: string }>();
 const audio = useTemplateRef("audio");
@@ -21,7 +21,7 @@ const enabled = computed(() => profileReady.value && !!osuProfile.value);
 const playlist = ref<Track[]>([]);
 const index = ref(0);
 const track = computed(() => playlist.value[index.value]);
-const media = ref<TrackMedia>();
+const audioPath = ref("");
 const pending = ref(false);
 const loading = ref(false);
 const playing = ref(false);
@@ -54,7 +54,7 @@ function stop() {
   playing.value = false;
   position.value = 0;
   duration.value = 0;
-  media.value = undefined;
+  audioPath.value = "";
 }
 
 onScopeDispose(() => {
@@ -133,10 +133,10 @@ async function choose(next: number) {
   error.value = "";
   loading.value = true;
   try {
-    const result = await loadTrackMedia(requestId, target.id);
+    const result = await loadTrackAudio(requestId, target.id);
     if (current !== operation || !audio.value) return;
-    media.value = result;
-    audio.value.src = convertFileSrc(result.audioPath);
+    audioPath.value = result;
+    audio.value.src = convertFileSrc(result);
     await play();
   } catch (cause) {
     if (current === operation) error.value = describeError(cause);
@@ -147,7 +147,7 @@ async function choose(next: number) {
 
 function toggle() {
   if (playing.value) audio.value?.pause();
-  else if (media.value) void play();
+  else if (audioPath.value) void play();
   else void choose(index.value);
 }
 
@@ -167,7 +167,7 @@ function time(seconds: number) {
 }
 
 function retry() {
-  if (track.value && !media.value) void choose(index.value);
+  if (track.value && !audioPath.value) void choose(index.value);
   else void prepare();
 }
 
@@ -223,7 +223,7 @@ useMediaSession({
           </small>
           <small v-if="error" role="alert" class="truncate" :title="error">{{ error }}</small>
         </div>
-        <IconButton v-if="error && !media" :icon="RotateCcw" label="再試行" @click="retry" />
+        <IconButton v-if="error && !audioPath" :icon="RotateCcw" label="再試行" @click="retry" />
       </template>
       <template #center>
         <IconButton
@@ -274,16 +274,7 @@ useMediaSession({
         content: { style: { padding: '0.5rem' } },
       }"
     >
-      <PlayerDetails
-        :tracks="playlist"
-        :current="index"
-        :playing="playing"
-        :position="position"
-        :timeline="media?.timeline"
-        :video-url="media?.videoPath ? convertFileSrc(media.videoPath) : undefined"
-        @choose="choose"
-        @seek="seek"
-      />
+      <PlayerPlaylist :tracks="playlist" :current="index" :playing="playing" @choose="choose" />
     </Popover>
   </div>
 </template>

@@ -39,7 +39,7 @@ pub fn run() {
             osu::cancel_osu_sign_in,
             osu::sign_out_osu,
             playlist::select_playlist,
-            media::load_track_media,
+            media::load_track_audio,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
