@@ -14,9 +14,10 @@ import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session, sessionError } from "../lib/session";
 
+const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
-const messageInput = ref("");
+const messageInput = ref(props.prompt);
 const messages = ref<Message[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");

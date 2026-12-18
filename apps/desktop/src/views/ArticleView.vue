@@ -41,9 +41,8 @@ onMounted(load);
         <h1>{{ article.title }}</h1>
         <ArticleMeta :article="article" />
       </header>
-      <p class="content">{{ article.content }}</p>
+      <ArticleChat :prompt="article.content" v-model:running="running" />
     </article>
-    <ArticleChat v-if="state === 'ready'" v-model:running="running" />
   </AppLayout>
 </template>
 
@@ -56,9 +55,5 @@ header {
 h1 {
   margin: 0;
   line-height: 1.4;
-}
-.content {
-  white-space: pre-wrap;
-  line-height: 1.8;
 }
 </style>

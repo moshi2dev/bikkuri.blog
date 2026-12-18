@@ -22,6 +22,12 @@ export const routes: AppRoute[] = [
     meta: { access: "authenticated" },
   },
   {
+    path: "/write",
+    name: "write-article",
+    component: () => import("../views/WriteArticleView.vue"),
+    meta: { access: "authenticated" },
+  },
+  {
     path: "/articles/:address",
     name: "article",
     component: () => import("../views/ArticleView.vue"),
