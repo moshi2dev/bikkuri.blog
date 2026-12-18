@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import logo from "../../app-icon.svg";
+import logo from "../../src-tauri/icons/128x128.png?inline";
 </script>
 
 <template>
@@ -70,10 +70,6 @@ import logo from "../../app-icon.svg";
   font-size: 1.1rem;
   font-weight: 740;
   letter-spacing: -0.04em;
-}
-
-.auth-brand img {
-  border-radius: 0.5rem;
 }
 
 .auth-main {
