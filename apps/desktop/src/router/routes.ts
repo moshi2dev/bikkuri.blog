@@ -17,8 +17,8 @@ export const routes: AppRoute[] = [
   },
   {
     path: "/",
-    name: "chat",
-    component: () => import("../views/ChatView.vue"),
+    name: "articles",
+    component: () => import("../views/ArticlesView.vue"),
     meta: { access: "authenticated" },
   },
   {

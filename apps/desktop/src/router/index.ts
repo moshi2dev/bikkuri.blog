@@ -10,7 +10,7 @@ export function installRouter(app: App) {
     routes,
     scrollBehavior(to, _from, savedPosition) {
       if (savedPosition) return savedPosition;
-      if (to.name === "chat" && to.hash === "#article-list-title") return { el: to.hash };
+      if (to.name === "articles" && to.hash === "#article-list-title") return { el: to.hash };
       return { top: 0 };
     },
   });

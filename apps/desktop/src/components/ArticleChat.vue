@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import ActionBar from "../components/ActionBar.vue";
+import ActionBar from "./ActionBar.vue";
 import { borderless } from "../styles/primevue";
 import { computed, ref, watch } from "vue";
-import ArticleSection from "../components/ArticleSection.vue";
 import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
 import Card from "primevue/card";
 import Textarea from "primevue/textarea";
-import IconButton from "../components/IconButton.vue";
-import AppLayout from "../components/AppLayout.vue";
-import AccountMenu from "../components/AccountMenu.vue";
-import ModelPicker from "../components/ModelPicker.vue";
+import IconButton from "./IconButton.vue";
+import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
-import ChatMessage from "../components/ChatMessage.vue";
+import ChatMessage from "./ChatMessage.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session, sessionError } from "../lib/session";
@@ -24,7 +21,7 @@ const messages = ref<Message[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
-const running = ref(false);
+const running = defineModel<boolean>("running", { required: true });
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
@@ -87,9 +84,7 @@ watch(
 </script>
 
 <template>
-  <AppLayout title="チャット">
-    <template #actions><AccountMenu :running="running" /></template>
-    <ArticleSection />
+  <section aria-label="チャット">
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <Card>
       <template #content>
@@ -146,7 +141,7 @@ watch(
     <ol aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
-  </AppLayout>
+  </section>
 </template>
 
 <style scoped>

@@ -7,7 +7,7 @@ useSignInCallback();
 
 <template>
   <RouterView v-slot="{ Component, route }">
-    <KeepAlive :include="session.connected ? 'ChatView' : []">
+    <KeepAlive :include="session.connected ? 'ArticlesView' : []">
       <component :is="Component" :key="route.path" />
     </KeepAlive>
   </RouterView>
