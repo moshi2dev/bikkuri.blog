@@ -46,12 +46,12 @@ vp run desktop#dev
 
 ### 初回設定
 
-GitHub の Settings → Secrets and variables → Actions で次の 2 項目を設定します。
+GitHub の Settings → Secrets and variables → Actions で次の 2 項目を Repository secrets に登録します。
 
-| 種類      | 名前                    | 値                                                                                      |
-| --------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| Variables | `CLOUDFLARE_ACCOUNT_ID` | `moshi2.dev` を管理する Cloudflare アカウントの ID                                      |
-| Secrets   | `CLOUDFLARE_API_TOKEN`  | 対象アカウントの Worker と `moshi2.dev` のカスタムドメインをデプロイできる API トークン |
+| 名前                    | 値                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | `moshi2.dev` を管理する Cloudflare アカウントの ID                                      |
+| `CLOUDFLARE_API_TOKEN`  | 対象アカウントの Worker と `moshi2.dev` のカスタムドメインをデプロイできる API トークン |
 
 初回デプロイ後、Cloudflare の Workers & Pages → bikkuri-auth → Settings → Variables and Secrets で `OSU_CLIENT_ID` と `OSU_CLIENT_SECRET` を Secret として登録し、変更を反映します。
 両方が揃うまで認証 API は HTTP 503 を返します。
