@@ -87,11 +87,11 @@ watch(
 <template>
   <section aria-label="チャット">
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
-    <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
-    <ol aria-label="会話" aria-live="polite" :aria-busy="running">
-      <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
-    </ol>
     <ChatDock>
+      <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
+      <ol aria-label="会話" aria-live="polite" :aria-busy="running">
+        <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
+      </ol>
       <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
         <Textarea
           class="message"
