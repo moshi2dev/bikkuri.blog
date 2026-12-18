@@ -9,8 +9,7 @@ function time(ms: number) {
 }
 </script>
 <template>
-  <details class="timeline">
-    <summary>譜面の区間</summary>
+  <section class="timeline" aria-label="譜面の区間">
     <ul>
       <li v-if="timeline.previewMs !== null">
         <Button type="button" size="small" text @click="emit('seek', timeline.previewMs / 1000)">
@@ -36,17 +35,13 @@ function time(ms: number) {
         </Button>
       </li>
     </ul>
-  </details>
+  </section>
 </template>
 <style scoped>
 .timeline {
   margin-block-start: 1rem;
   padding-block-start: 0.75rem;
   border-top: 1px solid var(--p-surface-300);
-}
-summary {
-  cursor: pointer;
-  margin-block-end: 0.75rem;
 }
 ul {
   display: flex;

@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { Music2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "@lucide/vue";
-import Card from "primevue/card";
+import { ListMusic, Music2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "@lucide/vue";
+import Avatar from "primevue/avatar";
 import Popover from "primevue/popover";
-import Select from "primevue/select";
 import Slider from "primevue/slider";
+import Toolbar from "primevue/toolbar";
 import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { osu, osuProfile } from "../lib/osu";
 import { loadTrackMedia, selectPlaylist, type Track, type TrackMedia } from "../lib/osuSoundtrack";
 import { useMediaSession } from "../lib/osuMediaSession";
-import ActionBar from "./ActionBar.vue";
 import AppLink from "./AppLink.vue";
 import IconButton from "./IconButton.vue";
-import BeatmapVideo from "./soundtrack/BeatmapVideo.vue";
-import TrackTimeline from "./soundtrack/TrackTimeline.vue";
+import PlayerDetails from "./soundtrack/PlayerDetails.vue";
 
 const props = defineProps<{ article: string; model: string }>();
 const audio = useTemplateRef("audio");
@@ -201,64 +199,55 @@ useMediaSession({
         choose(index + 1);
       "
     />
-    <Card class="player-card">
-      <template #content>
-        <ActionBar>
-          <IconButton :icon="Music2" label="osu!プレイリスト" @click="details?.toggle($event)" />
-          <span v-if="pending" role="status">記事に合う曲を選曲中…</span>
-          <template v-else-if="track">
-            <img
-              v-if="track.cover"
-              :src="track.cover"
-              alt=""
-              width="42"
-              height="32"
-              class="cover"
-            />
-            <div class="track">
-              <AppLink
-                :href="`https://osu.ppy.sh/beatmapsets/${track.id}`"
-                target="_blank"
-                rel="noopener noreferrer"
-                severity="secondary"
-                text
-              >
-                {{ track.title }}
-              </AppLink>
-              <small>{{ track.artist }}</small>
-            </div>
-            <BeatmapVideo
-              v-if="media?.videoPath"
-              :key="media.videoPath"
-              :src="convertFileSrc(media.videoPath)"
-              :offset-ms="media.timeline.videoStartMs ?? 0"
-              :position="position"
-              :playing="playing"
-            />
+    <Toolbar class="player-bar" aria-label="osu!プレイヤー">
+      <template #start>
+        <Avatar :image="track?.cover ?? undefined" aria-hidden="true">
+          <template v-if="!track?.cover" #icon><Music2 :size="18" /></template>
+        </Avatar>
+        <div class="track">
+          <template v-if="track">
+            <AppLink
+              :href="`https://osu.ppy.sh/beatmapsets/${track.id}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              severity="secondary"
+              text
+              class="track-link"
+            >
+              <span class="truncate">{{ track.title }}</span>
+            </AppLink>
+            <small v-if="!error && !loading" class="truncate">{{ track.artist }}</small>
           </template>
-          <template #end>
-            <IconButton
-              :icon="SkipBack"
-              label="前の曲"
-              :disabled="index === 0"
-              @click="choose(index - 1)"
-            />
-            <IconButton
-              :icon="playing ? Pause : Play"
-              :label="playing ? '一時停止' : '再生'"
-              :disabled="!track || loading"
-              primary
-              @click="toggle"
-            />
-            <IconButton
-              :icon="SkipForward"
-              label="次の曲"
-              :disabled="index + 1 >= playlist.length"
-              @click="choose(index + 1)"
-            />
-          </template>
-        </ActionBar>
-        <div v-if="track" class="position">
+          <small v-if="pending || loading" role="status">
+            {{ pending ? "記事に合う曲を選曲中…" : "音源を読み込み中…" }}
+          </small>
+          <small v-if="error" role="alert" class="truncate" :title="error">{{ error }}</small>
+        </div>
+        <IconButton v-if="error && !media" :icon="RotateCcw" label="再試行" @click="retry" />
+      </template>
+      <template #center>
+        <IconButton
+          :icon="SkipBack"
+          label="前の曲"
+          :disabled="index === 0"
+          @click="choose(index - 1)"
+        />
+        <IconButton
+          :icon="playing ? Pause : Play"
+          :label="playing ? '一時停止' : '再生'"
+          :disabled="!track || loading"
+          primary
+          @click="toggle"
+        />
+        <IconButton
+          :icon="SkipForward"
+          label="次の曲"
+          :disabled="index + 1 >= playlist.length"
+          @click="choose(index + 1)"
+        />
+      </template>
+      <template #end>
+        <div class="position">
           <Slider
             :model-value="position"
             :max="duration || 1"
@@ -269,26 +258,32 @@ useMediaSession({
           />
           <small>{{ time(position) }} / {{ time(duration) }}</small>
         </div>
-        <ActionBar v-if="error">
-          <p role="alert">{{ error }}</p>
-          <template #end
-            ><IconButton v-if="!media" :icon="RotateCcw" label="再試行" @click="retry"
-          /></template>
-        </ActionBar>
+        <IconButton
+          :icon="ListMusic"
+          label="osu!プレイリスト"
+          :disabled="!playlist.length"
+          @click="details?.toggle($event)"
+        />
       </template>
-    </Card>
-    <Popover ref="details" aria-label="osu!プレイリスト" class="osu-panel">
-      <Select
-        v-if="playlist.length"
-        :model-value="index"
-        :options="playlist.map((item, position) => ({ ...item, position }))"
-        option-label="title"
-        option-value="position"
-        aria-label="再生する曲"
-        fluid
-        @update:model-value="choose"
+    </Toolbar>
+    <Popover
+      ref="details"
+      aria-label="osu!プレイリスト"
+      :pt="{
+        root: { style: { width: 'min(24rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } },
+        content: { style: { padding: '0.5rem' } },
+      }"
+    >
+      <PlayerDetails
+        :tracks="playlist"
+        :current="index"
+        :playing="playing"
+        :position="position"
+        :timeline="media?.timeline"
+        :video-url="media?.videoPath ? convertFileSrc(media.videoPath) : undefined"
+        @choose="choose"
+        @seek="seek"
       />
-      <TrackTimeline v-if="media" :timeline="media.timeline" @seek="seek" />
     </Popover>
   </div>
 </template>
@@ -297,33 +292,58 @@ useMediaSession({
 .osu-player {
   position: fixed;
   z-index: 3;
-  inset-inline-start: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  width: min(29rem, calc(100vw - 2rem));
-  pointer-events: none;
+  inset: auto 0 0;
 }
-.player-card {
-  pointer-events: auto;
+.player-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.5rem clamp(0.5rem, 2vw, 1.5rem);
+  align-items: center;
+  min-height: 3.75rem;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  padding: 0.35rem clamp(0.5rem, 2vw, 1.25rem) max(0.35rem, env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 18px #29242d10;
 }
-.osu-panel {
-  width: min(26rem, calc(100vw - 2rem));
+.player-bar :deep(.p-toolbar-start),
+.player-bar :deep(.p-toolbar-center),
+.player-bar :deep(.p-toolbar-end) {
+  min-width: 0;
+  gap: 0.4rem;
+}
+.player-bar :deep(.p-toolbar-end) {
+  justify-content: stretch;
 }
 .track {
   display: grid;
   min-width: 0;
 }
-.track small {
-  padding-inline: 0.5rem;
+.track-link {
+  justify-content: start;
+  padding: 0;
+  text-align: start;
 }
-.cover {
-  border-radius: 0.4rem;
-  object-fit: cover;
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .position {
+  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(2rem, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
-  margin: 0.7rem 0.5rem 0.25rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 42rem) {
+  .player-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
+  }
+  .player-bar :deep(.p-toolbar-end) {
+    grid-column: 1 / -1;
+  }
 }
 </style>
