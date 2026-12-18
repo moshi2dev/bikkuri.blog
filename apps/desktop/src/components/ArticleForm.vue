@@ -5,8 +5,8 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import ComposerCard from "./ComposerCard.vue";
-import InfoValue from "./InfoValue.vue";
 import { publishArticleMutation } from "../lib/articleQueries";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { relayUrl } from "../lib/relaySettings";
@@ -14,28 +14,27 @@ import { composerField } from "../styles/primevue";
 
 const title = ref("");
 const content = ref("");
+const router = useRouter();
 const {
   mutate,
   isPending: pending,
-  isSuccess,
   isError,
   error,
-  data: eventId,
-  variables,
-} = useMutation(publishArticleMutation);
+} = useMutation({
+  ...publishArticleMutation,
+  onSuccess(address, post) {
+    return router.replace({
+      name: "article-published",
+      params: { address },
+      query: { relay: post.relayUrl, title: post.title.trim().slice(0, 200) },
+    });
+  },
+});
 const canPublish = computed(() => !pending.value && !!title.value.trim() && !!content.value.trim());
 
 function publish() {
   if (!canPublish.value) return;
-  mutate(
-    { relayUrl: relayUrl.value, title: title.value, content: content.value },
-    {
-      onSuccess() {
-        title.value = "";
-        content.value = "";
-      },
-    },
-  );
+  mutate({ relayUrl: relayUrl.value, title: title.value, content: content.value });
 }
 </script>
 
@@ -70,10 +69,6 @@ function publish() {
       </Button>
     </template>
   </ComposerCard>
-  <div v-if="isSuccess" class="publication">
-    <output>{{ variables?.relayUrl }} に投稿しました。</output>
-    <InfoValue v-if="eventId" label="イベントID" :value="eventId" />
-  </div>
   <p v-if="isError" role="alert">{{ getErrorMessage(error, ERROR_CODES.ARTICLE_FAILED) }}</p>
 </template>
 
@@ -86,11 +81,5 @@ function publish() {
   display: block;
   min-height: 8rem;
   max-height: 22rem;
-}
-.publication {
-  display: flex;
-  align-items: center;
-  margin-block-start: 0.75rem;
-  overflow-wrap: anywhere;
 }
 </style>

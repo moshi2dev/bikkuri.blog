@@ -4,6 +4,11 @@ import { fetchEvents } from "./nostr";
 
 const limit = 10;
 const articleAddress = new RegExp(`^${LongFormArticle}:([0-9a-f]{64}):(.*)$`, "s");
+const eventId = /^[0-9a-f]{64}$/;
+
+export function isArticleAddress(address: string) {
+  return articleAddress.test(address) || eventId.test(address);
+}
 
 export type Article = NonNullable<ReturnType<typeof toArticle>>;
 
@@ -48,7 +53,7 @@ export async function listArticles(relayUrl: string) {
 
 export async function getArticle(relayUrl: string, address: string) {
   const match = articleAddress.exec(address);
-  if (!match && !/^[0-9a-f]{64}$/.test(address)) return;
+  if (!match && !eventId.test(address)) return;
   const target = match ? { authors: [match[1]], "#d": [match[2]] } : { ids: [address] };
   const events = await fetchEvents(relayUrl, { kinds: [LongFormArticle], ...target, limit: 1 });
   // #d は複数の d タグのどれにも一致するため、一覧と同じく先頭の値で判定する。

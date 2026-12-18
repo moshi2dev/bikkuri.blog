@@ -1,24 +1,39 @@
 <script setup lang="ts">
+import { Share2 } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
+import { computed } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
+import IconButton from "../components/IconButton.vue";
 import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
+import { useCopyArticleLink } from "../lib/useCopyArticleLink";
 
-const props = defineProps<{ address: string }>();
+const props = defineProps<{ address: string; relay?: string }>();
+const sourceRelay = computed(() => props.relay ?? relayUrl.value);
+const copy = useCopyArticleLink();
 const {
   data: article,
   isFetching,
   isError,
   refetch,
-} = useQuery(() => articleQuery(relayUrl.value, props.address));
+} = useQuery(() => articleQuery(sourceRelay.value, props.address));
 </script>
 
 <template>
   <AppLayout>
-    <template #system><ArticleHeader :article="article ?? undefined" /></template>
+    <template #system>
+      <ArticleHeader :article="article ?? undefined">
+        <IconButton
+          v-if="article"
+          :icon="Share2"
+          label="共有リンクをコピー"
+          @click="copy(article.address, sourceRelay)"
+        />
+      </ArticleHeader>
+    </template>
     <div v-if="isFetching || isError || !article" class="article-status">
       <p v-if="isFetching" role="status">記事を取得中…</p>
       <template v-else-if="isError">
