@@ -7,6 +7,7 @@ import { connectRelayMutation, publishArticleMutation } from "../lib/articleQuer
 import { relayUrl } from "../lib/relaySettings";
 
 const input = ref("");
+const failures = ref(0);
 const {
   mutate: connect,
   isPending: connecting,
@@ -16,12 +17,21 @@ const {
 const pendingPosts = useIsMutating({ mutationKey: publishArticleMutation.mutationKey });
 const busy = computed(() => connecting.value || pendingPosts.value > 0);
 
+function clearError() {
+  failures.value = 0;
+  reset();
+}
+
 function updateRelay() {
   if (busy.value || !input.value.trim()) return;
   connect(input.value, {
+    onError() {
+      failures.value++;
+    },
     onSuccess(url) {
       relayUrl.value = url;
       input.value = "";
+      failures.value = 0;
     },
   });
 }
@@ -41,7 +51,7 @@ function updateRelay() {
       fluid
       required
       :disabled="busy"
-      @input="reset()"
+      @input="clearError"
     />
     <div>
       <Button
@@ -53,6 +63,7 @@ function updateRelay() {
     </div>
     <p v-if="failed" role="alert">
       変更先に接続できませんでした。現在の接続先は変更されていません。
+      <span v-if="failures > 1">（連続 {{ failures }} 回失敗）</span>
     </p>
   </form>
 </template>
