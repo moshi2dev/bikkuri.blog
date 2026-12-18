@@ -9,6 +9,7 @@ import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
 import ChatMessage from "./ChatMessage.vue";
+import ChatDock from "./ChatDock.vue";
 import { recentConversation } from "../lib/conversation";
 import { parseArticleDocument, type ArticleChatMessage } from "../lib/articleDocument";
 import { createArticlePreview } from "../lib/articlePreview";
@@ -94,56 +95,58 @@ watch(
 <template>
   <section aria-label="チャット">
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
-    <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
-      <Textarea
-        class="message"
-        :dt="composerField"
-        fluid
-        auto-resize
-        v-model="messageInput"
-        rows="2"
-        aria-label="メッセージ"
-        placeholder="メッセージを入力"
-        maxlength="12000"
-        required
-        :disabled="disabled"
-      />
-      <template #actions>
-        <IconButton
-          :icon="Trash2"
-          v-if="messages.length"
-          label="会話をクリア"
-          :disabled="busy"
-          @click="clearConversation"
-        />
-        <IconButton
-          :icon="Globe"
-          label="Web 検索を使う"
-          :aria-pressed="webSearch"
-          :disabled="busy"
-          @click="webSearch = !webSearch"
-        />
-        <ModelPicker
-          v-model="selectedModel"
-          :models="models"
-          :loading="loadingModels"
-          :disabled="disabled"
-          @refresh="refreshModels"
-        />
-        <span v-if="running" role="status">返答を待っています…</span>
-        <IconButton
-          :icon="ArrowUp"
-          type="submit"
-          primary
-          label="送信"
-          :disabled="disabled || !selectedModel || !messageInput.trim()"
-        />
-      </template>
-    </ComposerCard>
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
     <ol aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
+    <ChatDock>
+      <ComposerCard actions-label="メッセージ操作" @submit="sendMessage">
+        <Textarea
+          class="message"
+          :dt="composerField"
+          fluid
+          auto-resize
+          v-model="messageInput"
+          rows="2"
+          aria-label="メッセージ"
+          placeholder="メッセージを入力"
+          maxlength="12000"
+          required
+          :disabled="disabled"
+        />
+        <template #actions>
+          <IconButton
+            :icon="Trash2"
+            v-if="messages.length"
+            label="会話をクリア"
+            :disabled="busy"
+            @click="clearConversation"
+          />
+          <IconButton
+            :icon="Globe"
+            label="Web 検索を使う"
+            :aria-pressed="webSearch"
+            :disabled="busy"
+            @click="webSearch = !webSearch"
+          />
+          <ModelPicker
+            v-model="selectedModel"
+            :models="models"
+            :loading="loadingModels"
+            :disabled="disabled"
+            @refresh="refreshModels"
+          />
+          <span v-if="running" role="status">返答を待っています…</span>
+          <IconButton
+            :icon="ArrowUp"
+            type="submit"
+            primary
+            label="送信"
+            :disabled="disabled || !selectedModel || !messageInput.trim()"
+          />
+        </template>
+      </ComposerCard>
+    </ChatDock>
   </section>
 </template>
 
