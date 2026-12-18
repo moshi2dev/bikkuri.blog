@@ -6,7 +6,7 @@ function checkAccess({ access }: RouteMeta, connected: boolean) {
     case "public":
       return true;
     case "guest":
-      return !connected || { name: "chat", replace: true };
+      return !connected || { name: "articles", replace: true };
     case "authenticated":
       return connected || { name: "login", replace: true };
     default:

@@ -6,7 +6,7 @@ import { routes } from "./routes";
 
 vi.mock("../views/LoginView.vue", () => ({ default: {} }));
 vi.mock("../views/SettingsView.vue", () => ({ default: {} }));
-vi.mock("../views/ChatView.vue", () => ({ default: {} }));
+vi.mock("../views/ArticlesView.vue", () => ({ default: {} }));
 vi.mock("../views/ArticleView.vue", () => ({ default: {} }));
 vi.mock("../views/NotFoundView.vue", () => ({ default: {} }));
 
@@ -16,7 +16,7 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   onTestFinished(installAccessGuard(router, Promise.resolve(), () => connected.value));
   const current = () => router.currentRoute.value.matched[0];
   const login = router.resolve("/login").matched[0];
-  const chat = router.resolve("/").matched[0];
+  const articles = router.resolve("/").matched[0];
 
   const settings = router.resolve("/settings").matched[0];
   await router.push("/settings");
@@ -24,16 +24,16 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   await router.push("/");
   expect(current()).toBe(login);
   connected.value = true;
-  await vi.waitFor(() => expect(current()).toBe(chat));
-  expect(login.components?.default).not.toBe(chat.components?.default);
+  await vi.waitFor(() => expect(current()).toBe(articles));
+  expect(login.components?.default).not.toBe(articles.components?.default);
   await router.push("/missing");
   expect(current()).toBe(router.resolve("/missing").matched[0]);
   await router.push("/login");
-  expect(current()).toBe(chat);
+  expect(current()).toBe(articles);
   await router.push("/settings");
   expect(current()).toBe(settings);
   await router.push("/");
-  expect(current()).toBe(chat);
+  expect(current()).toBe(articles);
   await router.push("/settings");
   connected.value = false;
   await vi.waitFor(() => expect(current()).toBe(login));
@@ -51,7 +51,7 @@ test("記事詳細はログイン後だけ開けて、URL から記事のアド�
   await router.push(href);
   expect(router.currentRoute.value.name).toBe("login");
   connected.value = true;
-  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe("chat"));
+  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe("articles"));
   await router.push(href);
   expect(router.currentRoute.value.name).toBe("article");
   expect(router.currentRoute.value.params.address).toBe(address);
