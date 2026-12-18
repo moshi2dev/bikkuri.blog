@@ -72,10 +72,6 @@ export function useSignInCallback() {
     } catch (error) {
       sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
     }
-
-    const callbackStatus = new URLSearchParams(window.location.search).get("chatgpt");
-    if (callbackStatus) showCallbackFailure(callbackStatus);
-    if (callbackStatus) window.history.replaceState({}, "", window.location.pathname);
   });
 
   onUnmounted(() => {

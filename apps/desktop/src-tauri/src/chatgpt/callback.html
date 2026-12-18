@@ -10,11 +10,10 @@
     <main>
       <h1>{{message}}</h1>
       <p>アプリに戻ったら、このタブを閉じてください。</p>
-      <a href="bikkuri://auth/callback?chatgpt={{status}}">びっくりブログを開く</a>
+      <a href="bikkuri://open/">びっくりブログを開く</a>
     </main>
     <script>
       history.replaceState(null, "", location.pathname);
-      location.href = document.querySelector("a").href;
     </script>
   </body>
 </html>

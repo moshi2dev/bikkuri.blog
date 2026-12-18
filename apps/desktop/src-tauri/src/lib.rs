@@ -2,6 +2,17 @@ mod article;
 mod chatgpt;
 mod osu;
 
+use tauri::{AppHandle, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -20,6 +31,19 @@ pub fn run() {
             osu::begin_osu_sign_in,
             osu::sign_out_osu,
         ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                if event
+                    .urls()
+                    .iter()
+                    .any(|url| url.as_str() == "bikkuri://open/")
+                {
+                    show_main_window(&handle);
+                }
+            });
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("failed to build bikkuri.blog desktop app")
         .run(|_app, _event| {});
