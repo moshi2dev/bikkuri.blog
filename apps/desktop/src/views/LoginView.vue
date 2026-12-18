@@ -11,7 +11,6 @@ import { sessionError } from "../lib/session";
   <AppLayout>
     <AuthCard title="サインイン">
       <ProviderButton
-        class="auth-action"
         name="ChatGPT"
         :logo="logo"
         :disabled="!canSignIn || signingIn"
