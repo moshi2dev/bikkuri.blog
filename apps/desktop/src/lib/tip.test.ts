@@ -9,6 +9,7 @@ import {
   type Address,
   type TransactionReceipt,
 } from "viem";
+import { tipBreakdown } from "./tipHistory";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 import {
@@ -27,7 +28,7 @@ const token = "0x1111111111111111111111111111111111111111";
 const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
-const unitAmount = 5n * 10n ** 18n;
+const unitAmount = 10n * 10n ** 18n;
 const count = 2n;
 const value = unitAmount * count;
 const senderPubkey = `0x${"12".repeat(32)}` as const;
@@ -118,13 +119,20 @@ test("既存の枠が不足した場合だけ合計額を承認し、単価と�
   }
 });
 
-test("確定したトークン送金の内容が依頼と一致するか確認する", () => {
-  const receipt = {
+function tipReceipt(transactionHash = toHex(1), price = unitAmount, transferTo: Address = to) {
+  const value = price * count;
+  return {
     status: "success",
+    transactionHash,
+    blockHash: zeroHash,
     logs: [
       {
         address: token,
-        topics: encodeEventTopics({ abi: erc20Abi, eventName: "Transfer", args: { from, to } }),
+        topics: encodeEventTopics({
+          abi: erc20Abi,
+          eventName: "Transfer",
+          args: { from, to: transferTo },
+        }),
         data: toHex(value, { size: 32 }),
       },
       {
@@ -146,10 +154,14 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
           eventName: "TipBatchRecorded",
           args: { sender: from, recipient: to, articleEventId },
         }),
-        data: encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [unitAmount, count]),
+        data: encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [price, count]),
       },
-    ],
+    ].map((log, logIndex) => ({ ...log, transactionHash, blockHash: zeroHash, logIndex })),
   } as unknown as TransactionReceipt;
+}
+
+test("確定したトークン送金の内容が依頼と一致するか確認する", () => {
+  const receipt = tipReceipt();
   const verify = (record = receipt, expectedBang: Address = bang, expected = batch) =>
     hasTipTransfer(record, token, expectedBang, from, to, expected);
 
@@ -191,4 +203,62 @@ test("送金拒否以外のエラーは残高を確認せずにそのまま返�
   const balance = vi.fn(async () => 0n);
   expect(await tipRequestError(new Error("offline"), balance)).toBe("offline");
   expect(balance).not.toHaveBeenCalled();
+});
+
+const target = { token, bang, recipient: to, articleKey: articleEventId, decimals: 18 } as const;
+
+test("同じ記事の複数取引と同一取引の別ログを合算し、重複と規定外単価を除く", async () => {
+  const first = tipReceipt();
+  const second = tipReceipt(toHex(2));
+  const orange = tipReceipt(second.transactionHash, unitAmount * 5n);
+  const legacy = tipReceipt(toHex(3), unitAmount / 2n);
+  second.logs.push(...orange.logs.map((log) => ({ ...log, logIndex: log.logIndex + 3 })));
+  second.logs.push(...second.logs);
+  const transactions = new Map(
+    [first, second, legacy].map((r) => [
+      r.transactionHash,
+      new Map(r.logs.map((log) => [log.logIndex, r.blockHash])),
+    ]),
+  );
+  const getReceipt = vi.fn(async (hash) =>
+    [first, second, legacy].find((r) => r.transactionHash === hash)!,
+  );
+  const { colors, total } = await tipBreakdown(transactions, getReceipt, target);
+  expect(getReceipt).toHaveBeenCalledTimes(3);
+  expect(total).toBe(6n);
+  expect(colors.map(({ name, count }) => [name, count])).toEqual([
+    ["青", 4n],
+    ["オレンジ", 2n],
+  ]);
+});
+
+test("異なる記事・送金先・コントラクト・失敗・移転額不一致・別ログは集計しない", async () => {
+  const receipt = tipReceipt();
+  const transactions = new Map([[receipt.transactionHash, new Map([[2, receipt.blockHash]])]]);
+  const check = async (
+    record = receipt,
+    overrides: Partial<Parameters<typeof tipBreakdown>[2]> = {},
+  ) =>
+    expect(
+      await tipBreakdown(transactions, async () => record, { ...target, ...overrides }),
+    ).toEqual({ total: 0n, colors: [] });
+  await check(receipt, { articleKey: senderPubkey });
+  await check(receipt, { recipient: from });
+  await check(receipt, { token: bang });
+  await check(receipt, { bang: token });
+  await check({ ...receipt, status: "reverted" });
+  await check({ ...receipt, blockHash: senderPubkey });
+  await check({ ...receipt, transactionHash: senderPubkey });
+  const [transfer, tipped, recorded] = receipt.logs;
+  await check({ ...receipt, logs: [transfer, tipped, { ...recorded, logIndex: 3 }] });
+  await check(tipReceipt(receipt.transactionHash, unitAmount, bang));
+  await check({ ...receipt, logs: [transfer, tipped, { ...recorded, removed: true }] });
+  await check({
+    ...receipt,
+    logs: [{ ...transfer, data: toHex(1n, { size: 32 }) }, tipped, recorded],
+  });
+  await check({
+    ...receipt,
+    logs: [transfer, tipped, { ...recorded, logIndex: 1 }, tipped, recorded],
+  });
 });

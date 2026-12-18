@@ -1,7 +1,12 @@
-import { parseUnits } from "viem";
-import { bangPrices } from "./tip";
+import { isAddressEqual, parseUnits, type Address, type Hash, type TransactionReceipt } from "viem";
+import { bangPrices, tipTransfers } from "./tip";
 
-type RecordedBatch = { unitAmount: bigint; count: bigint };
+type RecordedBatch = {
+  transactionHash: Hash;
+  blockHash: Hash;
+  logIndex: number;
+  args: { count: bigint };
+};
 
 export async function readTipHistory(
   head: bigint,
@@ -9,7 +14,8 @@ export async function readTipHistory(
   countAt: (block: bigint) => Promise<bigint>,
   getBatches: (from: bigint, to: bigint) => Promise<RecordedBatch[]>,
 ) {
-  const counts = new Map<bigint, bigint>();
+  // tipCount には規定外の送金も含まれるため、探索範囲の絞り込みと欠落検出にだけ使う。
+  const transactions = new Map<Hash, Map<number, Hash>>();
 
   async function collect(from: bigint, to: bigint, before: bigint, after: bigint) {
     if (before === after) return;
@@ -22,9 +28,12 @@ export async function readTipHistory(
       return;
     }
     let found = 0n;
-    for (const { unitAmount, count } of await getBatches(from, to)) {
-      found += count;
-      counts.set(unitAmount, (counts.get(unitAmount) ?? 0n) + count);
+    for (const { transactionHash, logIndex, blockHash, args } of await getBatches(from, to)) {
+      const indices = transactions.get(transactionHash) ?? new Map<number, Hash>();
+      if (indices.has(logIndex)) continue;
+      indices.set(logIndex, blockHash);
+      transactions.set(transactionHash, indices);
+      found += args.count;
     }
     if (found !== after - before) throw new Error("びっくりバンの履歴が個数と一致しません。");
   }
@@ -36,15 +45,36 @@ export async function readTipHistory(
   } else {
     await collect(0n, head, 0n, total);
   }
-  return counts;
+  return transactions;
 }
 
-export function groupTipColors(counts: ReadonlyMap<bigint, bigint>, decimals: number) {
-  let other = Array.from(counts.values()).reduce((sum, count) => sum + count, 0n);
+export async function tipBreakdown(
+  transactions: Awaited<ReturnType<typeof readTipHistory>>,
+  getReceipt: (hash: Hash) => Promise<TransactionReceipt>,
+  target: { token: Address; bang: Address; recipient: Address; articleKey: Hash; decimals: number },
+) {
+  const { token, bang, recipient, articleKey, decimals } = target;
+  const counts = new Map<bigint, bigint>();
+  let total = 0n;
+  for (const [hash, indices] of transactions) {
+    const receipt = await getReceipt(hash);
+    if (receipt.transactionHash !== hash) continue;
+    const remaining = new Map(indices);
+    for (const tip of tipTransfers(receipt, token, bang)) {
+      if (
+        remaining.get(tip.logIndex) !== receipt.blockHash ||
+        tip.articleEventId !== articleKey ||
+        !isAddressEqual(tip.recipient, recipient)
+      )
+        continue;
+      remaining.delete(tip.logIndex);
+      counts.set(tip.unitAmount, (counts.get(tip.unitAmount) ?? 0n) + tip.count);
+    }
+  }
   const colors = bangPrices.flatMap((price) => {
     const count = counts.get(parseUnits(price.amount, decimals)) ?? 0n;
-    other -= count;
+    total += count;
     return count > 0n ? [{ ...price, count }] : [];
   });
-  return { colors, other };
+  return { colors, total };
 }

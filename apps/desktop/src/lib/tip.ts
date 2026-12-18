@@ -115,6 +115,48 @@ export function tipCalls(
   ];
 }
 
+export function tipTransfers(receipt: TransactionReceipt, token: Address, bang: Address) {
+  if (receipt.status !== "success") return [];
+  const logs = parseEventLogs({
+    abi: [...erc20Abi, ...bikkuriBangAbi],
+    eventName: ["Transfer", "Tipped", "TipBatchRecorded"],
+    logs: receipt.logs.filter(
+      (log) =>
+        !log.removed &&
+        log.transactionHash === receipt.transactionHash &&
+        log.blockHash === receipt.blockHash,
+    ),
+  });
+  // tipWithCount は Transfer → Tipped → TipBatchRecorded の順。別の送金のログを流用しない。
+  return logs.flatMap((batch, i) => {
+    const tipped = logs[i - 1];
+    const transfer = logs[i - 2];
+    if (
+      batch.eventName !== "TipBatchRecorded" ||
+      tipped?.eventName !== "Tipped" ||
+      transfer?.eventName !== "Transfer"
+    )
+      return [];
+    const { sender, recipient, articleEventId, unitAmount, count } = batch.args;
+    const value = unitAmount * count;
+    if (
+      !isAddressEqual(batch.address, bang) ||
+      !isAddressEqual(tipped.address, bang) ||
+      !isAddressEqual(transfer.address, token) ||
+      !isAddressEqual(tipped.args.sender, sender) ||
+      !isAddressEqual(transfer.args.from, sender) ||
+      !isAddressEqual(tipped.args.recipient, recipient) ||
+      !isAddressEqual(transfer.args.to, recipient) ||
+      tipped.args.articleEventId !== articleEventId ||
+      tipped.args.amount !== value ||
+      transfer.args.value !== value ||
+      count === 0n
+    )
+      return [];
+    return [{ ...batch.args, logIndex: batch.logIndex, senderPubkey: tipped.args.senderPubkey }];
+  });
+}
+
 export function hasTipTransfer(
   receipt: TransactionReceipt,
   token: Address,
@@ -123,39 +165,14 @@ export function hasTipTransfer(
   to: Address,
   { senderPubkey, articleKey, unitAmount, count }: TipBatch,
 ): boolean {
-  if (receipt.status !== "success") return false;
-  const value = unitAmount * count;
-  const tipped = parseEventLogs({
-    abi: bikkuriBangAbi,
-    eventName: "Tipped",
-    logs: receipt.logs,
-  }).some(
-    ({ address, args }) =>
-      isAddressEqual(address, bang) &&
-      isAddressEqual(args.sender, from) &&
-      isAddressEqual(args.recipient, to) &&
-      args.amount === value &&
-      args.senderPubkey === senderPubkey &&
-      args.articleEventId === articleKey,
-  );
-  return (
-    tipped &&
-    parseEventLogs({ abi: bikkuriBangAbi, eventName: "TipBatchRecorded", logs: receipt.logs }).some(
-      ({ address, args }) =>
-        isAddressEqual(address, bang) &&
-        isAddressEqual(args.sender, from) &&
-        isAddressEqual(args.recipient, to) &&
-        args.articleEventId === articleKey &&
-        args.unitAmount === unitAmount &&
-        args.count === count,
-    ) &&
-    parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
-      (log) =>
-        log.address.toLowerCase() === token.toLowerCase() &&
-        log.args.from.toLowerCase() === from.toLowerCase() &&
-        log.args.to.toLowerCase() === to.toLowerCase() &&
-        log.args.value === value,
-    )
+  return tipTransfers(receipt, token, bang).some(
+    (tip) =>
+      isAddressEqual(tip.sender, from) &&
+      isAddressEqual(tip.recipient, to) &&
+      tip.senderPubkey === senderPubkey &&
+      tip.articleEventId === articleKey &&
+      tip.unitAmount === unitAmount &&
+      tip.count === count,
   );
 }
 
