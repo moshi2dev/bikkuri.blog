@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import ActionBar from "../components/ActionBar.vue";
+import { ArrowLeft } from "@lucide/vue";
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Divider from "primevue/divider";
+import OsuSettings from "../components/OsuSettings.vue";
+import ConfirmDialog from "primevue/confirmdialog";
+import { useConfirm } from "primevue/useconfirm";
+import { useId } from "vue";
+import AppLayout from "../components/AppLayout.vue";
+import { session, sessionError } from "../lib/session";
+import { signIn, signingIn, signOut, signingOut, statusMessage } from "../lib/signIn";
+import SignOutButton from "../components/SignOutButton.vue";
+import WalletConnection from "../components/WalletConnection.vue";
+
+const id = useId();
+const confirm = useConfirm();
+
+function confirmSignOut() {
+  confirm.require({
+    header: "ChatGPTからサインアウトしますか？",
+    message: "びっくりブログでのChatGPTの接続を解除します。",
+    defaultFocus: "reject",
+    rejectProps: { label: "キャンセル", severity: "secondary" },
+    acceptProps: { label: "サインアウト", severity: "danger" },
+    accept: signOut,
+  });
+}
+</script>
+
+<template>
+  <AppLayout title="設定">
+    <template #actions>
+      <Button as="router-link" to="/" severity="secondary" rounded
+        ><ArrowLeft />チャットに戻る</Button
+      >
+    </template>
+    <div class="stack">
+      <Card>
+        <template #title>アカウント</template>
+        <template #content>
+          <ActionBar>
+            <img width="18" height="18" src="../assets/providers/openai/logo.svg" alt="ChatGPT" />
+            {{ session.email ?? "ChatGPT" }}
+            <SignOutButton
+              provider="ChatGPT"
+              aria-haspopup="dialog"
+              :disabled="signingIn || signingOut"
+              @click="confirmSignOut"
+            />
+            <Button
+              v-if="!session.canRunPrompts"
+              :disabled="signingIn || signingOut"
+              @click="signIn"
+              >再接続</Button
+            >
+          </ActionBar>
+          <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+          <p v-if="sessionError" role="alert">{{ sessionError }}</p>
+          <Divider />
+          <OsuSettings />
+        </template>
+      </Card>
+      <Card>
+        <template #title>ウォレット</template>
+        <template #content><WalletConnection /></template>
+      </Card>
+    </div>
+  </AppLayout>
+  <ConfirmDialog :closable="false" dismissable-mask :aria-describedby="id + '-description'">
+    <template #message="{ message }"
+      ><span :id="id + '-description'">{{ message.message }}</span></template
+    >
+  </ConfirmDialog>
+</template>
+
+<style scoped>
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sign-out {
+  margin-inline-start: auto;
+}
+</style>

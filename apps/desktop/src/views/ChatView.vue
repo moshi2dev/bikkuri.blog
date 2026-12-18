@@ -87,7 +87,7 @@ watch(
 
 <template>
   <AppLayout title="チャット">
-    <template #actions><AccountMenu /></template>
+    <template #actions><AccountMenu :running="running" /></template>
     <ArticleSection />
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
     <Card>

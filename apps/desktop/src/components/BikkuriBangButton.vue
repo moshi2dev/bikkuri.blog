@@ -46,7 +46,7 @@ onUnmounted(leaveArticle);
       送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
     </p>
     <p v-else-if="count" role="status">投げ銭の設定を確認してください。</p>
-    <p v-if="chain && !connected">アカウントメニューでウォレットを接続してください。</p>
+    <p v-if="chain && !connected">「アカウント」→「設定」でウォレットを接続してください。</p>
     <p v-if="tipMessage" role="status">{{ tipMessage }}</p>
     <p v-if="transaction">トランザクション: {{ transaction }}</p>
   </ActionBar>

@@ -5,6 +5,7 @@ import ArticleMeta from "../components/ArticleMeta.vue";
 import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
+import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
 const article = shallowRef<Article>();
@@ -27,7 +28,7 @@ onMounted(load);
   <main>
     <nav aria-label="ナビゲーション">
       <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
-      <AccountMenu />
+      <AccountMenu :running="runningPrompt" />
     </nav>
     <p v-if="state === 'loading'" role="status">記事を取得中…</p>
     <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>

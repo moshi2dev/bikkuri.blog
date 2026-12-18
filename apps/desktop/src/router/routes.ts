@@ -29,6 +29,12 @@ export const routes: AppRoute[] = [
     meta: { access: "authenticated" },
   },
   {
+    path: "/settings",
+    name: "settings",
+    component: () => import("../views/SettingsView.vue"),
+    meta: { access: "authenticated" },
+  },
+  {
     path: "/:pathMatch(.*)*",
     component: () => import("../views/NotFoundView.vue"),
     meta: { access: "public" },
