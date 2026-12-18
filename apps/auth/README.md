@@ -38,18 +38,27 @@ vp run desktop#dev
 認証情報は接続先と ChatGPT アカウントごとに OS のキーチェーンに保存します。
 選曲時に有効期限まで 2 分以内なら両トークンを更新します。
 
-## 公開する
+## GitHub Actions で公開する
 
-`vp run auth#build` で型チェックとデプロイのドライランができます。
-moshi2.dev を管理する Cloudflare アカウントを確認してから、以下を実行します。
-認証情報はプロンプトに入力します。
+[Deploy auth](../../.github/workflows/auth.yml) は `main` への push で `apps/auth/` 配下の Markdown 以外のファイルか、ワークフロー自体が変わったときに実行されます。
+認証用のテストとビルドが成功すると、`vp run auth#deploy` で Worker を公開します。
+共通の依存関係だけを更新した場合や再デプロイが必要な場合は、GitHub の Actions → Deploy auth → Run workflow で `main` を選びます。
 
-```sh
-vp -C apps/auth exec wrangler login
-vp -C apps/auth exec wrangler secret put OSU_CLIENT_ID
-vp -C apps/auth exec wrangler secret put OSU_CLIENT_SECRET
-vp run auth#deploy
-```
+### 初回設定
+
+GitHub の Settings → Secrets and variables → Actions で次の 2 項目を設定します。
+
+| 種類      | 名前                    | 値                                                                                      |
+| --------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| Variables | `CLOUDFLARE_ACCOUNT_ID` | `moshi2.dev` を管理する Cloudflare アカウントの ID                                      |
+| Secrets   | `CLOUDFLARE_API_TOKEN`  | 対象アカウントの Worker と `moshi2.dev` のカスタムドメインをデプロイできる API トークン |
+
+初回デプロイ後、Cloudflare の Workers & Pages → bikkuri-auth → Settings → Variables and Secrets で `OSU_CLIENT_ID` と `OSU_CLIENT_SECRET` を Secret として登録し、変更を反映します。
+両方が揃うまで認証 API は HTTP 503 を返します。
+以後のデプロイでもこの 2 つの値は Cloudflare 側で保持されます。
+ローカルでは `vp run auth#build` で公開せずに型チェックとドライランを実行できます。
+
+### デスクトップの接続先
 
 デプロイ時に Wrangler が `auth.bikkuri.moshi2.dev` を Worker のカスタムドメインとして登録します。
 デスクトップのビルド時に `OSU_AUTH_URL=https://auth.bikkuri.moshi2.dev` を指定します。
