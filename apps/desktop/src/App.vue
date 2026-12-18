@@ -28,18 +28,4 @@ provideBikkuriBang();
   </RouterView>
 </template>
 
-<style>
-html {
-  scrollbar-color: var(--p-surface-600) transparent;
-}
-
-* {
-  scrollbar-width: thin;
-}
-
-@media (forced-colors: active) {
-  * {
-    scrollbar-width: auto;
-  }
-}
-</style>
+<style src="./styles/scrollbar.css"></style>

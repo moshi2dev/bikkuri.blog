@@ -1,0 +1,13 @@
+html {
+  scrollbar-color: var(--p-surface-600, #695f6c) transparent;
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+@media (forced-colors: active) {
+  * {
+    scrollbar-width: auto;
+  }
+}

@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import scrollbarStyles from "../styles/scrollbar.css?inline";
 import type { ArticleBlock } from "./articleDocument";
 import { articleTextParts, articleUrl } from "./articleMarkup";
 
@@ -76,6 +77,7 @@ export const articleFrame = `<!doctype html><html lang="ja"><head><meta charset=
 <style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}</style>
 <style id="article-style"></style>
 <style>
+${scrollbarStyles}
 @media (prefers-reduced-motion:no-preference) {
   body > article > * { animation: bikkuri-assemble 420ms cubic-bezier(.18,.8,.3,1) both; }
   @keyframes bikkuri-assemble {
