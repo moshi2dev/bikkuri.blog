@@ -4,9 +4,10 @@ import Button from "primevue/button";
 import RadioButton from "primevue/radiobutton";
 import { computed, onUnmounted, ref, useId, watch } from "vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
+import type { Article } from "../lib/articles";
 import { bangPrices } from "../lib/tip";
 
-const props = defineProps<{ articleId: string }>();
+const props = defineProps<{ article: Article }>();
 const priceGroupId = useId();
 const selectedAmount = ref<(typeof bangPrices)[number]["amount"]>(bangPrices[0].amount);
 const selectedColor = computed(
@@ -15,7 +16,6 @@ const selectedColor = computed(
 
 const {
   chain,
-  recipient,
   connected,
   pending,
   count,
@@ -27,7 +27,9 @@ const {
   add,
   leaveArticle,
 } = useBikkuriBang();
-const canAdd = computed(() => !!chain && !pending.value && connected.value && !!recipient);
+const canAdd = computed(
+  () => !!chain && !pending.value && connected.value && !!props.article.tipRecipient,
+);
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
 const uncoloredCount = computed(() => {
@@ -37,11 +39,11 @@ const uncoloredCount = computed(() => {
 const tipCountFailed = ref(false);
 
 function addSelectedTip() {
-  if (canAdd.value) add(props.articleId, selectedAmount.value);
+  if (canAdd.value) add(props.article, selectedAmount.value);
 }
 
 watch(
-  [() => props.articleId, confirmedTipVersion],
+  [() => props.article.id, confirmedTipVersion],
   async ([articleId], [previousArticleId], onCleanup) => {
     if (!chain) return;
     if (previousArticleId !== articleId) confirmed.value = undefined;
@@ -91,6 +93,8 @@ onUnmounted(leaveArticle);
         </div>
       </fieldset>
     </form>
+    <small v-if="article.tipRecipient">送金先 <code>{{ article.tipRecipient }}</code></small>
+    <p v-else role="status">この記事には有効な送金先が設定されていません。</p>
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
     </p>

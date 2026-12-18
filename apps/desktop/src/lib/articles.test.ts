@@ -6,6 +6,36 @@ vi.mock("./nostr", () => ({ fetchEvents: vi.fn() }));
 
 const relayUrl = "wss://relay.example.com/";
 const pubkey = "a".repeat(64);
+const recipient = "0x3333333333333333333333333333333333333333";
+
+test("記事ごとに署名対象のタグからびっくりバンの送金先を取得する", async () => {
+  const first = post(1);
+  const second = post(2);
+  const other = "0x4444444444444444444444444444444444444444";
+  first.tags.push(["jpyc-recipient", recipient]);
+  second.tags.push(["jpyc-recipient", other]);
+  vi.mocked(fetchEvents).mockResolvedValueOnce([first, second]).mockResolvedValueOnce([first]);
+  expect((await listArticles(relayUrl)).map((a) => a.tipRecipient)).toEqual([other, recipient]);
+  expect((await getArticle(relayUrl, `30023:${pubkey}:1`))?.tipRecipient).toBe(recipient);
+});
+
+test("送金先がない、不正、または複数ある記事は送金先なしで表示する", async () => {
+  const cases = [
+    [],
+    [["jpyc-recipient"]],
+    [["jpyc-recipient", "0x1234"]],
+    [["jpyc-recipient", `0x${"0".repeat(40)}`]],
+    [["jpyc-recipient", recipient, "extra"]],
+    [
+      ["jpyc-recipient", recipient],
+      ["jpyc-recipient", "other"],
+    ],
+  ];
+  vi.mocked(fetchEvents).mockResolvedValueOnce(cases.map((tags, i) => ({ ...post(i), tags })));
+  const articles = await listArticles(relayUrl);
+  expect(articles).toHaveLength(cases.length);
+  for (const article of articles) expect(article.tipRecipient).toBeUndefined();
+});
 
 test("画像タグからHTTPまたはHTTPSのOGP画像だけを取得する", async () => {
   const withImage = post(2);

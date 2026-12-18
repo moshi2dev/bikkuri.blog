@@ -14,7 +14,7 @@ import {
   http,
 } from "viem";
 import { anvil, polygonAmoy } from "viem/chains";
-import { connectAnvil, testBang, mockJpyc, testRecipient } from "../lib/anvil";
+import { connectAnvil, testBang, mockJpyc } from "../lib/anvil";
 import {
   tipCalls,
   tipChain,
@@ -30,6 +30,7 @@ import {
   walletConnectProjectId,
   walletRejectionCode,
 } from "../lib/tip";
+import type { Article } from "../lib/articles";
 import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
 import { groupTipColors, readTipHistory } from "../lib/tipHistory";
 import { session } from "../lib/session";
@@ -43,7 +44,6 @@ function createBikkuriBang() {
   const client = chain && createPublicClient({ chain, transport: http() });
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
-  const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
   const token = local
     ? mockJpyc
     : amoy
@@ -68,7 +68,7 @@ function createBikkuriBang() {
 
   let revision = 0;
   let tipRevision = 0;
-  let queuedArticleId: string | undefined;
+  let queuedArticle: Pick<Article, "id" | "tipRecipient"> | undefined;
 
   async function readArticleTipCount(articleId: string, blockNumber?: bigint) {
     if (!client) throw new Error("投げ銭のネットワークを確認してください。");
@@ -137,18 +137,19 @@ function createBikkuriBang() {
     }
   }
 
-  function add(articleId: string, amount: (typeof bangPrices)[number]["amount"]) {
-    if (queuedArticleId !== articleId) {
+  function add({ id, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
+    if (!tipRecipient) return;
+    if (queuedArticle?.id !== id || queuedArticle.tipRecipient !== tipRecipient) {
       tipRevision++;
       cancel();
     }
-    queuedArticleId = articleId;
+    queuedArticle = { id, tipRecipient };
     enqueue(amount);
   }
 
   function leaveArticle() {
     tipRevision++;
-    queuedArticleId = undefined;
+    queuedArticle = undefined;
     cancel();
     if (!sending.value) {
       tipMessage.value = "";
@@ -230,8 +231,8 @@ function createBikkuriBang() {
   }
 
   async function sendTip(amount: string, times: number) {
-    const articleEventId = queuedArticleId;
-    if (!articleEventId || !chain || !client || pending.value || !connected.value) return;
+    if (!queuedArticle || !chain || !client || pending.value || !connected.value) return;
+    const { id: articleEventId, tipRecipient: recipient } = queuedArticle;
     const wallet: WalletClient<Transport, Chain> | undefined = local
       ? testWallet
       : provider?.session
@@ -439,7 +440,6 @@ function createBikkuriBang() {
   return {
     chain,
     local,
-    recipient,
     pending,
     connected,
     sending,

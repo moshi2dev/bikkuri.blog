@@ -4,6 +4,7 @@ use keyring::{Entry, Error as KeyringError};
 use nostr_sdk::prelude::*;
 use uuid::Uuid;
 
+const RECIPIENT_TAG: &str = "jpyc-recipient";
 const KEY_ERROR: &str = "ARTICLE_KEY_FAILED";
 const RELAY_ERROR: &str = "ARTICLE_RELAY_FAILED";
 
@@ -30,16 +31,32 @@ fn nostr_entry() -> Result<Entry, &'static str> {
     Entry::new("bikkuri.blog", "nostr").map_err(|_| KEY_ERROR)
 }
 
-fn sign_article(title: &str, content: &str, entry: &Entry) -> Result<Event, &'static str> {
+fn sign_article(
+    title: &str,
+    content: &str,
+    tip_recipient: Option<&str>,
+    entry: &Entry,
+) -> Result<Event, &'static str> {
     if title.trim().is_empty() || content.trim().is_empty() {
         return Err("INVALID_ARTICLE");
     }
-    let keys = load_or_create_keys(entry)?;
-    EventBuilder::long_form_text_note(content)
+    let mut builder = EventBuilder::long_form_text_note(content)
         .tag(Tag::identifier(Uuid::new_v4().to_string()))
-        .tag(Tag::title(title.trim()))
-        .sign_with_keys(&keys)
-        .map_err(|_| KEY_ERROR)
+        .tag(Tag::title(title.trim()));
+    if let Some(recipient) = tip_recipient {
+        let hex = recipient
+            .strip_prefix("0x")
+            .ok_or("INVALID_TIP_RECIPIENT")?;
+        if hex.len() != 40
+            || !hex.bytes().all(|b| b.is_ascii_hexdigit())
+            || hex.bytes().all(|b| b == b'0')
+        {
+            return Err("INVALID_TIP_RECIPIENT");
+        }
+        builder = builder.tag(Tag::custom(TagKind::custom(RECIPIENT_TAG), [recipient]));
+    }
+    let keys = load_or_create_keys(entry)?;
+    builder.sign_with_keys(&keys).map_err(|_| KEY_ERROR)
 }
 
 fn parse_relay_url(input: &str) -> Result<RelayUrl, &'static str> {
@@ -73,10 +90,11 @@ pub async fn publish_article(
     title: String,
     content: String,
     relay_url: String,
+    tip_recipient: Option<String>,
 ) -> Result<String, &'static str> {
     let url = parse_relay_url(&relay_url)?;
     let event = tauri::async_runtime::spawn_blocking(move || {
-        sign_article(&title, &content, &nostr_entry()?)
+        sign_article(&title, &content, tip_recipient.as_deref(), &nostr_entry()?)
     })
     .await
     .map_err(|_| KEY_ERROR)??;
@@ -119,6 +137,8 @@ mod tests {
         }
     }
 
+    const RECIPIENT: &str = "0x3333333333333333333333333333333333333333";
+
     fn mock_entry() -> Entry {
         Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()))
     }
@@ -127,10 +147,11 @@ mod tests {
     fn signs_distinct_articles_with_the_saved_key() {
         let entry = mock_entry();
         let tip_pubkey = load_or_create_keys(&entry).unwrap().public_key();
-        let sign = || sign_article(" 題名 ", "    code\n", &entry).unwrap();
+        let sign = || sign_article(" 題名 ", "    code\n", None, &entry).unwrap();
         let first = sign();
         let second = sign();
         first.verify().unwrap();
+        assert!(first.tags.find(TagKind::custom(RECIPIENT_TAG)).is_none());
         assert_eq!(first.kind, Kind::LongFormTextNote);
         assert_eq!(first.content, "    code\n");
         assert_eq!(
@@ -146,13 +167,43 @@ mod tests {
     }
 
     #[test]
+    fn signs_only_valid_tip_recipients() {
+        let entry = mock_entry();
+        for recipient in [
+            "",
+            "0x1234",
+            "0x0000000000000000000000000000000000000000",
+            "0xgggggggggggggggggggggggggggggggggggggggg",
+        ] {
+            assert_eq!(
+                sign_article("題名", "本文", Some(recipient), &entry).unwrap_err(),
+                "INVALID_TIP_RECIPIENT"
+            );
+        }
+        assert!(matches!(entry.get_secret(), Err(KeyringError::NoEntry)));
+        let event = sign_article("題名", "本文", Some(RECIPIENT), &entry).unwrap();
+        event.verify().unwrap();
+        assert_eq!(
+            event
+                .tags
+                .find(TagKind::custom("jpyc-recipient"))
+                .unwrap()
+                .content(),
+            Some(RECIPIENT)
+        );
+    }
+
+    #[test]
     fn rejects_blank_fields_and_preserves_invalid_keys() {
         let entry = mock_entry();
-        assert!(sign_article(" ", "本文", &entry).is_err());
-        assert!(sign_article("題名", "\n", &entry).is_err());
+        assert!(sign_article(" ", "本文", None, &entry).is_err());
+        assert!(sign_article("題名", "\n", None, &entry).is_err());
         assert!(matches!(entry.get_secret(), Err(KeyringError::NoEntry)));
         entry.set_secret(&[0; 32]).unwrap();
-        assert_eq!(sign_article("題名", "本文", &entry).unwrap_err(), KEY_ERROR);
+        assert_eq!(
+            sign_article("題名", "本文", None, &entry).unwrap_err(),
+            KEY_ERROR
+        );
         assert_eq!(entry.get_secret().unwrap(), [0; 32]);
     }
 
@@ -176,7 +227,8 @@ mod tests {
                 .map(|port| port.parse::<u16>().unwrap())
                 .unwrap_or(8080);
             let url = parse_relay_url(&format!("ws://127.0.0.1:{port}/")).unwrap();
-            let event = sign_article("投稿テスト", "確認用の本文", &mock_entry()).unwrap();
+            let event =
+                sign_article("投稿テスト", "確認用の本文", Some(RECIPIENT), &mock_entry()).unwrap();
             assert_eq!(send_article(&event, &url).await.unwrap(), event.id.to_hex());
             let reader = Client::default();
             reader.add_relay(&url).await.unwrap();

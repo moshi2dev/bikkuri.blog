@@ -38,6 +38,6 @@ export const connectRelayMutation = mutationOptions({
 export const publishArticleMutation = mutationOptions({
   ...relayOptions,
   mutationKey: ["articles", "publish"],
-  mutationFn: (post: { relayUrl: string; title: string; content: string }) =>
+  mutationFn: (post: { relayUrl: string; title: string; content: string; tipRecipient?: string }) =>
     invoke<string>("publish_article", post),
 });

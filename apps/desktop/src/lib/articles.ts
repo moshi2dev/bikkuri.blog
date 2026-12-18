@@ -1,6 +1,8 @@
 import { LongFormArticle } from "nostr-tools/kinds";
 import { sortEvents, type Event } from "nostr-tools/pure";
+import * as v from "valibot";
 import { fetchEvents } from "./nostr";
+import { tipAddress } from "./tip";
 
 const limit = 10;
 const articleAddress = new RegExp(`^${LongFormArticle}:([0-9a-f]{64}):(.*)$`, "s");
@@ -40,7 +42,20 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
 
   // 編集後も同じ URL で開けるよう、d タグがない場合だけイベント ID を使う。
   const address = d === undefined ? id : `${LongFormArticle}:${pubkey}:${d}`;
-  return { id, address, pubkey, d, title: title?.trim() || "無題", updatedAt, content, imageUrl };
+  const recipients = tags.filter(([name]) => name === "jpyc-recipient");
+  const recipient =
+    recipients.length === 1 && recipients[0].length === 2 ? recipients[0][1] : undefined;
+  return {
+    id,
+    address,
+    pubkey,
+    d,
+    title: title?.trim() || "無題",
+    updatedAt,
+    content,
+    imageUrl,
+    tipRecipient: v.is(tipAddress, recipient) ? recipient : undefined,
+  };
 }
 
 export async function listArticles(relayUrl: string) {
