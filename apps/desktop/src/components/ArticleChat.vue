@@ -38,6 +38,12 @@ async function refreshModels() {
   }
 }
 
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey)) return;
+  event.preventDefault();
+  if (!event.repeat) void send();
+}
+
 async function send() {
   const content = messageInput.value.trim();
   if (!content || !selectedModel.value || disabled.value) return;
@@ -88,6 +94,7 @@ async function send() {
         placeholder="記事について質問する"
         maxlength="12000"
         required
+        @keydown.enter="onEnter"
         :disabled="disabled"
       />
       <template #actions>
@@ -118,6 +125,7 @@ async function send() {
           type="submit"
           primary
           label="送信"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           :disabled="disabled || !selectedModel || !messageInput.trim()"
         />
       </template>
