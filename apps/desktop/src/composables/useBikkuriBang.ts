@@ -17,6 +17,8 @@ import {
   tipChain,
   formatTipTotal,
   hasTipTransfer,
+  tipAddress,
+  tipArticleEventId,
   tipAmount,
   tipMetadata,
   tipRequestError,
@@ -32,6 +34,7 @@ import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 function createBikkuriBang() {
   const chain = tipChain(import.meta.env.VITE_TIP_NETWORK, import.meta.env.DEV);
+  const client = chain && createPublicClient({ chain, transport: http() });
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
   const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
@@ -61,6 +64,16 @@ function createBikkuriBang() {
   let revision = 0;
   let tipRevision = 0;
   let queuedArticleId: string | undefined;
+
+  async function readArticleTipCount(articleId: string) {
+    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
+    return client.readContract({
+      address: v.parse(tipAddress, bang),
+      abi: bikkuriBangAbi,
+      functionName: "tipCount",
+      args: [v.parse(tipArticleEventId, articleId)],
+    });
+  }
 
   function add(articleId: string) {
     if (queuedArticleId !== articleId) cancel();
@@ -153,7 +166,7 @@ function createBikkuriBang() {
 
   async function sendTip(times: number) {
     const articleEventId = queuedArticleId;
-    if (!articleEventId || !chain || pending.value || !connected.value) return;
+    if (!articleEventId || !chain || !client || pending.value || !connected.value) return;
     const wallet: WalletClient<Transport, Chain> | undefined = local
       ? testWallet
       : provider?.session
@@ -180,7 +193,6 @@ function createBikkuriBang() {
         );
       }
       const { recipient: recipientAddress, token: tokenAddress, bang: contract } = settings.output;
-      const client = createPublicClient({ chain, transport: http() });
       const [account] = await wallet.getAddresses();
       if (!account) throw new Error("ウォレットのアカウントを選択してください。");
       const checkWallet = async () => {
@@ -206,13 +218,17 @@ function createBikkuriBang() {
         functionName: "token",
       });
       if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
+      await readArticleTipCount(articleEventId).catch(() => {
+        throw new Error("送金コントラクトの回数記録機能を確認できませんでした。");
+      });
       const decimals = await client.readContract({
         address: tokenAddress,
         abi: erc20Abi,
         functionName: "decimals",
       });
       if (!connected.value) return;
-      const value = v.parse(tipAmount(decimals), settings.output.amount) * BigInt(times);
+      const unitAmount = v.parse(tipAmount(decimals), settings.output.amount);
+      const value = unitAmount * BigInt(times);
       const total = `${times} 回分（${formatUnits(value, decimals)} ${currency}）`;
       const senderPubkey = await invoke<string>("get_nostr_pubkey").catch(() => {
         throw new Error(
@@ -220,6 +236,7 @@ function createBikkuriBang() {
         );
       });
       const metadata = v.parse(tipMetadata, { senderPubkey, articleEventId });
+      const batch = { ...metadata, unitAmount, count: BigInt(times) };
       const allowance = () =>
         client.readContract({
           address: tokenAddress,
@@ -227,14 +244,7 @@ function createBikkuriBang() {
           functionName: "allowance",
           args: [account, contract],
         });
-      const calls = tipCalls(
-        tokenAddress,
-        contract,
-        recipientAddress,
-        value,
-        await allowance(),
-        metadata,
-      );
+      const calls = tipCalls(tokenAddress, contract, recipientAddress, await allowance(), batch);
       const methods = provider?.session?.namespaces.eip155?.methods ?? [];
       const canBatch =
         calls.length > 1 &&
@@ -302,8 +312,7 @@ function createBikkuriBang() {
         contract,
         account,
         recipientAddress,
-        value,
-        metadata,
+        batch,
       );
       outcomeUnknown = !transferred;
       if (transferred) approvalPending = false;
@@ -317,9 +326,7 @@ function createBikkuriBang() {
           error,
           async () => {
             const [account] = await wallet.getAddresses();
-            return createPublicClient({ chain, transport: http() }).getBalance({
-              address: account,
-            });
+            return client.getBalance({ address: account });
           },
           chain.name,
         );

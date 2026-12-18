@@ -27,10 +27,13 @@ const token = "0x1111111111111111111111111111111111111111";
 const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
-const value = 10n * 10n ** 18n;
+const unitAmount = 5n * 10n ** 18n;
+const count = 2n;
+const value = unitAmount * count;
 const senderPubkey = `0x${"12".repeat(32)}` as const;
 const articleEventId = `0x${"34".repeat(32)}` as const;
 const metadata = { senderPubkey, articleEventId };
+const batch = { ...metadata, unitAmount, count };
 
 test.each([true, false])("接続先を判定し、未知の値では送金しない（開発モード %s）", (dev) => {
   expect(tipChain("amoy", dev)?.id).toBe(80002);
@@ -83,19 +86,19 @@ test("nostr 公開鍵と記事のイベント ID を bytes32 に変換し、不�
   }
 });
 
-test("既存の枠が不足した場合だけ合計額を承認し、送金に公開鍵と記事のイベント ID を渡す", () => {
+test("既存の枠が不足した場合だけ合計額を承認し、単価と回数を送金に渡す", () => {
   for (const [limit, expected] of [
     [0n, [value]],
     [1n, [0n, value]],
     [value, []],
     [value + 1n, []],
   ] as const) {
-    const calls = tipCalls(token, bang, to, value, limit, metadata);
+    const calls = tipCalls(token, bang, to, limit, batch);
     const tip = calls.pop()!;
     expect(tip.to).toBe(bang);
     expect(decodeFunctionData({ abi: bikkuriBangAbi, data: tip.data })).toEqual({
-      functionName: "tip",
-      args: [to, value, senderPubkey, articleEventId],
+      functionName: "tipWithCount",
+      args: [to, unitAmount, count, senderPubkey, articleEventId],
     });
     expect(calls.map((call) => decodeFunctionData({ abi: erc20Abi, data: call.data }))).toEqual(
       expected.map((amount) => ({ functionName: "approve", args: [bang, amount] })),
@@ -124,21 +127,30 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
           [value, senderPubkey],
         ),
       },
+      {
+        address: bang,
+        topics: encodeEventTopics({
+          abi: bikkuriBangAbi,
+          eventName: "TipBatchRecorded",
+          args: { sender: from, recipient: to, articleEventId },
+        }),
+        data: encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [unitAmount, count]),
+      },
     ],
   } as unknown as TransactionReceipt;
-  const verify = (
-    record = receipt,
-    expectedBang: Address = bang,
-    amount = value,
-    expected = metadata,
-  ) => hasTipTransfer(record, token, expectedBang, from, to, amount, expected);
+  const verify = (record = receipt, expectedBang: Address = bang, expected = batch) =>
+    hasTipTransfer(record, token, expectedBang, from, to, expected);
 
   expect(verify()).toBe(true);
-  for (const log of receipt.logs) expect(verify({ ...receipt, logs: [log] })).toBe(false);
+  for (const missingLog of receipt.logs) {
+    expect(verify({ ...receipt, logs: receipt.logs.filter((log) => log !== missingLog) })).toBe(
+      false,
+    );
+  }
   expect(verify(receipt, token)).toBe(false);
-  expect(verify(receipt, bang, value + 1n)).toBe(false);
-  expect(verify(receipt, bang, value, { ...metadata, senderPubkey: articleEventId })).toBe(false);
-  expect(verify(receipt, bang, value, { ...metadata, articleEventId: senderPubkey })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, unitAmount: value, count: 1n })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, senderPubkey: articleEventId })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, articleEventId: senderPubkey })).toBe(false);
   expect(verify({ ...receipt, status: "reverted" })).toBe(false);
 });
 
