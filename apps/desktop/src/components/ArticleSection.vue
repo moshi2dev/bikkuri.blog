@@ -1,22 +1,19 @@
 <script setup lang="ts">
 import ArticleForm from "./ArticleForm.vue";
+import ArticleMeta from "./ArticleMeta.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
-import { listArticles } from "../lib/articles";
+import { listArticles, type Article } from "../lib/articles";
 import { connectRelay } from "../lib/nostr";
 import { relayUrl } from "../lib/relaySettings";
 
 const relayUrlInput = ref(relayUrl.value);
 const changed = computed(() => relayUrlInput.value.trim() !== relayUrl.value);
 const publishing = ref(false);
-const articles = shallowRef<Awaited<ReturnType<typeof listArticles>>>([]);
+const articles = shallowRef<Article[]>([]);
 const connecting = ref(false);
 const connectionFailed = ref(false);
 const listState = ref<"idle" | "loading" | "ready" | "failed">("idle");
 const busy = computed(() => connecting.value || listState.value === "loading");
-const dateFormat = new Intl.DateTimeFormat("ja-JP", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 async function updateRelay() {
   if (busy.value || publishing.value) return;
@@ -85,16 +82,12 @@ onMounted(refresh);
     <p v-else-if="!articles.length" role="status">記事はまだありません。</p>
     <ol v-if="articles.length">
       <li v-for="article in articles" :key="article.id">
-        <strong>{{ article.title }}</strong>
-        <small>
-          <time :datetime="article.updatedAt.toISOString()">
-            {{ dateFormat.format(article.updatedAt) }}
-          </time>
-          ·
-          <span :title="article.pubkey">
-            {{ article.pubkey.slice(0, 6) }}…{{ article.pubkey.slice(-4) }}
-          </span>
-        </small>
+        <strong>
+          <RouterLink :to="{ name: 'article', params: { address: article.address } }">
+            {{ article.title }}
+          </RouterLink>
+        </strong>
+        <ArticleMeta :article="article" />
       </li>
     </ol>
   </section>

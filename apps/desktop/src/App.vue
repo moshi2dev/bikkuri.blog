@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { session } from "./lib/session";
 import { useSignInCallback } from "./lib/signIn";
 
 useSignInCallback();
 </script>
 
 <template>
-  <RouterView />
+  <RouterView v-slot="{ Component, route }">
+    <KeepAlive :include="session.connected ? 'ChatView' : []">
+      <component :is="Component" :key="route.path" />
+    </KeepAlive>
+  </RouterView>
 </template>
