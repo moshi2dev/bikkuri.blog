@@ -12,7 +12,7 @@ import ChatMessage from "./ChatMessage.vue";
 import ChatDock from "./ChatDock.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { session } from "../lib/session";
+import { runningPrompt as running, session } from "../lib/session";
 
 const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
@@ -22,7 +22,6 @@ const messages = ref<Message[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
-const running = defineModel<boolean>("running", { required: true });
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 
