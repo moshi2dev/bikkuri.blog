@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
+import { ArrowUp, Globe, LoaderCircle, Trash2 } from "@lucide/vue";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
@@ -66,6 +66,12 @@ async function send() {
     finish();
   }
 }
+
+function sendShortcut(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  event.preventDefault();
+  if (!event.repeat) void send();
+}
 </script>
 
 <template>
@@ -89,6 +95,7 @@ async function send() {
         maxlength="12000"
         required
         :disabled="disabled"
+        @keydown.ctrl.enter.exact="sendShortcut"
       />
       <template #actions>
         <IconButton
@@ -112,12 +119,14 @@ async function send() {
           :disabled="disabled"
           @refresh="refreshModels"
         />
-        <span v-if="running" role="status">返答を待っています…</span>
         <IconButton
-          :icon="ArrowUp"
+          :icon="running ? LoaderCircle : ArrowUp"
           type="submit"
           primary
-          label="送信"
+          :label="running ? '返答を待っています' : '送信'"
+          aria-keyshortcuts="Control+Enter"
+          :aria-busy="running"
+          :class="{ 'chat-sending': running }"
           :disabled="disabled || !selectedModel || !messageInput.trim()"
         />
       </template>
@@ -129,6 +138,16 @@ async function send() {
 .chat-composer {
   border-radius: 0;
   box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-sending :deep(svg) {
+    animation: chat-spin 0.8s linear infinite;
+  }
+}
+@keyframes chat-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .message {
   display: block;
