@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { ListMusic, Music2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "@lucide/vue";
+import {
+  ListMusic,
+  Music2,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from "@lucide/vue";
 import Avatar from "primevue/avatar";
 import Popover from "primevue/popover";
 import Slider from "primevue/slider";
@@ -16,6 +26,10 @@ import PlayerPlaylist from "./soundtrack/PlayerPlaylist.vue";
 const props = defineProps<{ article: string; model: string }>();
 const audio = useTemplateRef("audio");
 const details = useTemplateRef<InstanceType<typeof Popover>>("details");
+const volumePanel = useTemplateRef<InstanceType<typeof Popover>>("volumePanel");
+const volumeKey = "bikkuri.osu.volume";
+const savedVolume = Number(localStorage.getItem(volumeKey) ?? "100");
+const volume = ref(Number.isFinite(savedVolume) ? Math.min(100, Math.max(0, savedVolume)) : 100);
 const profileReady = ref(false);
 const enabled = computed(() => profileReady.value && !!osuProfile.value);
 const playlist = ref<Track[]>([]);
@@ -31,6 +45,16 @@ const error = ref("");
 let requestId = "";
 let operation = 0;
 let disposed = false;
+
+watch([audio, volume], ([player, value]) => {
+  if (player) player.volume = value / 100;
+});
+
+function setVolume(value: number | number[]) {
+  if (typeof value !== "number") return;
+  volume.value = value;
+  localStorage.setItem(volumeKey, String(value));
+}
 
 onMounted(async () => {
   if (!osu.available) return;
@@ -259,6 +283,11 @@ useMediaSession({
           <small>{{ time(position) }} / {{ time(duration) }}</small>
         </div>
         <IconButton
+          :icon="volume > 0 ? Volume2 : VolumeX"
+          label="音量調整"
+          @click="volumePanel?.toggle($event)"
+        />
+        <IconButton
           :icon="ListMusic"
           label="osu!プレイリスト"
           :disabled="!playlist.length"
@@ -266,6 +295,16 @@ useMediaSession({
         />
       </template>
     </Toolbar>
+    <Popover
+      ref="volumePanel"
+      aria-label="音量調整"
+      :pt="{ root: { style: { width: 'min(14rem, calc(100vw - 1.5rem))', borderRadius: '1rem' } } }"
+    >
+      <div class="volume-control">
+        <Slider :model-value="volume" aria-label="音量" @update:model-value="setVolume" />
+        <small>{{ volume }}%</small>
+      </div>
+    </Popover>
     <Popover
       ref="details"
       aria-label="osu!プレイリスト"
@@ -326,6 +365,14 @@ useMediaSession({
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.volume-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 0.8rem;
+  padding-inline: 0.25rem;
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 42rem) {
