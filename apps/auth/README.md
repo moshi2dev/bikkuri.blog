@@ -4,6 +4,34 @@ Hono で認可開始、認可コードの交換、トークン更新を扱いま
 譜面検索とプロフィール取得はデスクトップアプリが osu! API に直接リクエストします。
 Worker にはユーザーのトークンを保存しません。
 
+## エンドポイント
+
+ベース URL はローカルが `http://127.0.0.1:8787`、本番が `https://osu-auth.bikkuri.moshi2.dev` です。
+
+| メソッド | パス             | 用途                           | 必須パラメーター                   | 成功時                       |
+| -------- | ---------------- | ------------------------------ | ---------------------------------- | ---------------------------- |
+| GET      | `/osu/authorize` | 認可を開始する                 | クエリに `state`、`code_challenge` | 302 で osu! の認可画面へ移動 |
+| POST     | `/osu/token`     | 認可コードをトークンに交換する | JSON に `code`、`code_verifier`    | 200 でトークンを返す         |
+| POST     | `/osu/refresh`   | トークンを更新する             | JSON に `refresh_token`            | 200 で新しいトークンを返す   |
+
+認可には PKCE の `S256` とスコープ `identify public` を使います。
+許可後の `http://localhost:5180/auth/osu/callback` はデスクトップアプリが受け付けます。
+
+両方の POST で `Content-Type: application/json` を指定します。
+レスポンスには `access_token`、`refresh_token`、有効期間を秒で表す `expires_in` が含まれます。
+更新後は両方のトークンを新しい値に置き換えます。
+
+### エラーの見分け方
+
+| HTTP ステータス | 確認すること                                                                            |
+| --------------- | --------------------------------------------------------------------------------------- |
+| 400             | 必須パラメーターの不足や形式の誤り                                                      |
+| 401             | osu! が `invalid_grant` を返したため、再ログインが必要                                  |
+| 413             | POST 本文が 16 KiB を超えている                                                         |
+| 415             | POST の Content-Type が `application/json` 以外                                         |
+| 502             | osu! への通信失敗、トークン交換の拒否、応答形式の不一致                                 |
+| 503             | Worker の `OSU_CLIENT_ID` が未設定または数字以外、あるいは `OSU_CLIENT_SECRET` が未設定 |
+
 ## ローカルで確認する
 
 [osu! のアカウント設定](https://osu.ppy.sh/home/account/edit#oauth) で OAuth アプリを登録します。
@@ -56,15 +84,26 @@ GitHub の Settings → Secrets and variables → Actions で次の 2 項目を 
 | `CLOUDFLARE_ACCOUNT_ID` | `moshi2.dev` を管理する Cloudflare アカウントの ID                                      |
 | `CLOUDFLARE_API_TOKEN`  | 対象アカウントの Worker と `moshi2.dev` のカスタムドメインをデプロイできる API トークン |
 
-初回デプロイ後、Cloudflare の Workers & Pages → bikkuri-auth → Settings → Variables and Secrets で `OSU_CLIENT_ID` と `OSU_CLIENT_SECRET` を Secret として登録し、変更を反映します。
-両方が揃うまで認証 API は HTTP 503 を返します。
-以後のデプロイでもこの 2 つの値は Cloudflare 側で保持されます。
 ローカルでは `vp run auth#build` で公開せずに型チェックとドライランを実行できます。
+
+### Cloudflare Workers に登録する Secrets
+
+初回デプロイ後、Cloudflare の Workers & Pages → bikkuri-auth → Settings → Variables and Secrets を開きます。
+Add から種類に **Secret** を選び、同じ [osu! OAuth アプリ](https://osu.ppy.sh/home/account/edit#oauth) で発行した次の 2 項目を登録し、Deploy で反映します。
+
+| 名前                | 登録する値        | 用途                                     |
+| ------------------- | ----------------- | ---------------------------------------- |
+| `OSU_CLIENT_ID`     | Client ID（数字） | 認可、コード交換、更新でアプリを識別する |
+| `OSU_CLIENT_SECRET` | Client Secret     | コード交換と更新でアプリを認証する       |
+
+`apps/auth/.dev.vars` の値は本番に自動転送されません。
+実際の値は `wrangler.jsonc` や Git に含めず、Cloudflare 側で管理します。
+以後のコードのデプロイでもこの 2 項目は保持されます。
 
 ### デスクトップの接続先
 
 デプロイ時に Wrangler が `osu-auth.bikkuri.moshi2.dev` を Worker のカスタムドメインとして登録します。
-デスクトップのビルド時に `OSU_AUTH_URL=https://auth.bikkuri.moshi2.dev` を指定します。
+デスクトップのビルド時に `OSU_AUTH_URL=https://osu-auth.bikkuri.moshi2.dev` を指定します。
 環境変数は `apps/desktop/.env.local` より優先されます。
 接続先を変更したらデスクトップアプリを再ビルドします。
 未設定の場合は osu! の接続時に設定を促すエラーが表示されます。
