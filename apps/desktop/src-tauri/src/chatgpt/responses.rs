@@ -20,6 +20,12 @@ use super::{
 };
 
 const RESOURCE: &str = "https://api.openai.com/v1";
+const ARTICLE_INSTRUCTIONS: &str = "あなたはブログ記事を制作します。依頼や修正指示に合わせて、本文の構成、内容、見た目をすべて作ってください。\
+    回答は JSON オブジェクト {\"html\":\"...\",\"css\":\"...\"} だけにし、コードフェンスや説明は付けないでください。\
+    html は単一の article 要素をルートとする HTML 断片、css は style タグを含まない CSS です。\
+    読者が最初に見る見出し、本文、必要なら図版を CSS で作ってください。スマートフォンの幅でも読めるようにしてください。\
+    JavaScript、フォーム、外部画像・フォント、URL を読み込む CSS は使わないでください。\
+    続きの依頼では、前の記事を修正した完成版を同じ形式で返してください。";
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,6 +135,7 @@ fn create_response_request(
     CreateResponse {
         model: Some(model),
         input: InputParam::Items(input),
+        instructions: Some(ARTICLE_INSTRUCTIONS.to_owned()),
         store: Some(false),
         stream: Some(true),
         tools: web_search.then(|| vec![Tool::WebSearch(WebSearchTool::default())]),
@@ -337,6 +344,7 @@ mod tests {
         assert_eq!(request["stream"], true);
         assert_eq!(request["input"][0]["role"], "user");
         assert_eq!(request["input"][0]["content"], "hello");
+        assert_eq!(request["instructions"], super::ARTICLE_INSTRUCTIONS);
         assert_eq!(request["tools"][0]["type"], "web_search");
     }
 

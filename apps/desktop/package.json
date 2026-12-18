@@ -10,7 +10,6 @@
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@walletconnect/ethereum-provider": "catalog:",
     "dompurify": "catalog:",
-    "marked": "catalog:",
     "nostr-tools": "catalog:",
     "primevue": "catalog:",
     "valibot": "catalog:",

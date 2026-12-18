@@ -1,9 +1,6 @@
-import type { Citation } from "./citations";
-
 export type Message = {
   role: "user" | "assistant";
   content: string;
-  citations?: Citation[];
 };
 
 export function recentConversation(history: Message[], nextMessage: Message): Message[] {

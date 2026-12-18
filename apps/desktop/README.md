@@ -15,6 +15,11 @@ URL の編集中も「一覧を更新」は現在の接続先から取得し、�
 
 ビルド済みアプリから接続する場合は、リレーの起動時に [`RELAY_ORIGIN_PATTERNS`](../relay/README.md#起動時の設定) に `localhost:*,127.0.0.1:*,localhost,tauri.localhost` を指定する。
 
+## 生成記事を API なしで確認する
+
+ローカルリレーの起動後に、リポジトリ直下で `vp run desktop#nostr:seed` を実行すると、表示の指示を含むサンプルプロンプトを 3 件投稿する。
+`VITE_MOCK_STREAM=true` を設定してフロントを起動し、「雨が上がったら、川へ。」のプロンプトを送信すると、固定の HTML と CSS を使って生成記事の表示を確認できる。
+
 # びっくりバンの設定
 
 `apps/desktop/.env` には Polygon 本番と Amoy の公開コントラクトアドレスだけを保存し、Git で共有する。

@@ -9,7 +9,10 @@ import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
 import ChatMessage from "./ChatMessage.vue";
-import { recentConversation, type Message } from "../lib/conversation";
+import { recentConversation } from "../lib/conversation";
+import { parseArticleDocument, type ArticleChatMessage } from "../lib/articleDocument";
+import { createArticlePreview } from "../lib/articlePreview";
+import type { Citation } from "../lib/citations";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 
@@ -17,7 +20,7 @@ const props = defineProps<{ prompt: string }>();
 const models = ref<Model[]>([]);
 const selectedModel = ref("");
 const messageInput = ref(props.prompt);
-const messages = ref<Message[]>([]);
+const messages = ref<ArticleChatMessage[]>([]);
 const webSearch = ref(true);
 const errorMessage = ref("");
 const loadingModels = ref(false);
@@ -47,21 +50,26 @@ async function sendMessage() {
   running.value = true;
   errorMessage.value = "";
   try {
-    const user: Message = { role: "user", content };
-    const reply = ref<Message>({ role: "assistant", content: "" });
+    const user = { role: "user", content } as const;
+    let text = "";
+    let citations: Citation[] | undefined;
     const stream = chatgpt.runPrompt({
       model: selectedModel.value,
       webSearch: webSearch.value,
-      messages: recentConversation(messages.value, user),
+      messages: recentConversation(messages.value, user).map(({ role, content }) => ({
+        role,
+        content,
+      })),
     });
     for await (const chunk of stream) {
-      if (!reply.value.content) {
-        messages.value.push(user, reply.value);
-        messageInput.value = "";
-      }
-      reply.value.content += chunk.text;
-      if (chunk.citations) reply.value.citations = chunk.citations;
+      text += chunk.text;
+      if (chunk.citations) citations = chunk.citations;
     }
+    const article = parseArticleDocument(text);
+    const preview = article && createArticlePreview(article);
+    if (!preview) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+    messages.value.push(user, { role: "assistant", content: text, preview, citations });
+    messageInput.value = "";
   } catch (error) {
     errorMessage.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
