@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { ImageOff } from "@lucide/vue";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 
-defineProps<{ imageUrl?: string }>();
+const props = defineProps<{ imageUrl?: string }>();
 const failed = ref(false);
+watch(
+  () => props.imageUrl,
+  () => (failed.value = false),
+);
 </script>
 
 <template>
   <span class="cover" aria-hidden="true">
     <img
       v-if="imageUrl && !failed"
+      :key="imageUrl"
       :src="imageUrl"
       alt=""
       width="1200"
