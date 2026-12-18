@@ -28,9 +28,9 @@ async function setup() {
   }
   vi.resetModules();
   useWebSocketImplementation(Socket);
-  const { fetchEvents } = await import("./nostr");
+  const { connectRelay, fetchEvents } = await import("./nostr");
   vi.useFakeTimers();
-  return { fetchEvents, respond, sent, connect };
+  return { connectRelay, fetchEvents, respond, sent, connect };
 }
 
 afterEach(() => {
@@ -65,6 +65,18 @@ test("0 件でも EOSE で購読を解除し、更新時は同じ接続で再取
   expect(sent.map(([type]) => type)).toEqual(["REQ", "CLOSE", "REQ", "CLOSE"]);
   expect(sent[1][1]).toBe(sent[0][1]);
   expect(sent[3][1]).toBe(sent[2][1]);
+});
+
+test("接続先の変更だけでは購読せず、一覧取得時に同じ接続を使う", async () => {
+  const { connectRelay, fetchEvents, respond, sent, connect } = await setup();
+  const relay = await connectRelay("wss://relay.example.com/news/");
+  expect(relay.url).toBe("wss://relay.example.com/news");
+  expect(sent).toEqual([]);
+
+  respond.mockImplementation((id) => [["EOSE", id]]);
+  await fetchEvents(relay.url, filter);
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(sent.map(([type]) => type)).toEqual(["REQ", "CLOSE"]);
 });
 
 test("リレー URL を変更すると指定した接続先に切り替わる", async () => {
