@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from "vue";
+import AccountMenu from "../components/AccountMenu.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
+import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
+import { runningPrompt } from "../lib/session";
 
 const props = defineProps<{ address: string }>();
 const article = shallowRef<Article>();
@@ -23,7 +26,10 @@ onMounted(load);
 
 <template>
   <main>
-    <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+    <nav aria-label="ナビゲーション">
+      <RouterLink to="/#article-list-title">← 記事一覧に戻る</RouterLink>
+      <AccountMenu :running="runningPrompt" />
+    </nav>
     <p v-if="state === 'loading'" role="status">記事を取得中…</p>
     <p v-else-if="state === 'missing'" role="status">記事が見つかりませんでした。</p>
     <div v-else-if="state === 'failed'">
@@ -36,6 +42,9 @@ onMounted(load);
         <ArticleMeta :article="article" />
       </header>
       <p class="content">{{ article.content }}</p>
+      <footer>
+        <BikkuriBangButton :article-id="article.id" />
+      </footer>
     </article>
   </main>
 </template>
@@ -46,6 +55,13 @@ main {
   margin: 2rem auto;
   padding-inline: 1rem;
   overflow-wrap: anywhere;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 header {
   margin-block: 2rem 1.5rem;

@@ -30,7 +30,7 @@ export function tipChain(network: string | undefined, dev: boolean) {
   }
 }
 
-const tipAddress = v.custom<Address>(
+export const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
 );
 
@@ -64,16 +64,31 @@ export function tipAmount(decimals: number) {
   );
 }
 
-// 記事機能と連携するまでは公開鍵と記事 ID をともに未指定とする。
-export const placeholder = { senderPubkey: zeroHash, articleEventId: zeroHash };
+const nostrHex = (message: string) =>
+  v.pipe(
+    v.string(message),
+    v.regex(/^[0-9a-f]{64}$/, message),
+    v.transform((value) => `0x${value}` as const),
+    v.notValue(zeroHash, message),
+  );
+
+export const tipArticleEventId = nostrHex("記事のイベント ID を確認できませんでした。");
+
+export const tipMetadata = v.object({
+  senderPubkey: nostrHex("送金者の nostr 公開鍵を確認できませんでした。"),
+  articleEventId: tipArticleEventId,
+});
+
+type TipBatch = v.InferOutput<typeof tipMetadata> & { unitAmount: bigint; count: bigint };
 
 export function tipCalls(
   token: Address,
   bang: Address,
   recipient: Address,
-  amount: bigint,
   allowance: bigint,
+  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
 ) {
+  const amount = unitAmount * count;
   const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
   return [
     ...approvals.map((value) => ({
@@ -84,8 +99,8 @@ export function tipCalls(
       to: bang,
       data: encodeFunctionData({
         abi: bikkuriBangAbi,
-        functionName: "tip",
-        args: [recipient, amount, placeholder.senderPubkey, placeholder.articleEventId],
+        functionName: "tipWithCount",
+        args: [recipient, unitAmount, count, senderPubkey, articleEventId],
       }),
     },
   ];
@@ -97,9 +112,10 @@ export function hasTipTransfer(
   bang: Address,
   from: Address,
   to: Address,
-  value: bigint,
+  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
 ): boolean {
   if (receipt.status !== "success") return false;
+  const value = unitAmount * count;
   const tipped = parseEventLogs({
     abi: bikkuriBangAbi,
     eventName: "Tipped",
@@ -110,11 +126,20 @@ export function hasTipTransfer(
       isAddressEqual(args.sender, from) &&
       isAddressEqual(args.recipient, to) &&
       args.amount === value &&
-      args.senderPubkey === placeholder.senderPubkey &&
-      args.articleEventId === placeholder.articleEventId,
+      args.senderPubkey === senderPubkey &&
+      args.articleEventId === articleEventId,
   );
   return (
     tipped &&
+    parseEventLogs({ abi: bikkuriBangAbi, eventName: "TipBatchRecorded", logs: receipt.logs }).some(
+      ({ address, args }) =>
+        isAddressEqual(address, bang) &&
+        isAddressEqual(args.sender, from) &&
+        isAddressEqual(args.recipient, to) &&
+        args.articleEventId === articleEventId &&
+        args.unitAmount === unitAmount &&
+        args.count === count,
+    ) &&
     parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
       (log) =>
         log.address.toLowerCase() === token.toLowerCase() &&
