@@ -2,6 +2,7 @@
 import Button from "primevue/button";
 import type { RouteLocationRaw } from "vue-router";
 
+defineOptions({ inheritAttrs: false });
 defineProps<
   | { to: RouteLocationRaw; href?: never; target?: never; rel?: never }
   | { href: string; to?: never; target?: string; rel?: string }
@@ -11,7 +12,7 @@ defineProps<
 <template>
   <Button
     :as="to ? 'router-link' : 'a'"
-    v-bind="to ? { to } : { href, target, rel }"
+    v-bind="{ ...$attrs, ...(to ? { to } : { href, target, rel }) }"
     rounded
     class="app-link"
   >
