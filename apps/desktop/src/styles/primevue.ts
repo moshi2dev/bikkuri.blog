@@ -51,3 +51,7 @@ export const preset = definePreset(Aura, {
     button: { root: { iconOnlyWidth: "2.75rem" } },
   },
 });
+
+export const primeVueOptions = {
+  theme: { preset, options: { darkModeSelector: false as const, cssLayer: { name: "primevue" } } },
+};
