@@ -5,7 +5,7 @@ import { ref } from "vue";
 import { connectRelay } from "../lib/nostr";
 import { relayUrl } from "../lib/relaySettings";
 
-const input = ref(relayUrl.value);
+const input = ref("");
 const connecting = ref(false);
 const failed = ref(false);
 
@@ -15,7 +15,8 @@ async function updateRelay() {
   failed.value = false;
   try {
     const relay = await connectRelay(input.value.trim());
-    relayUrl.value = input.value = relay.url;
+    relayUrl.value = relay.url;
+    input.value = "";
   } catch {
     failed.value = true;
   } finally {
@@ -25,13 +26,27 @@ async function updateRelay() {
 </script>
 
 <template>
+  <dl class="current-relay">
+    <dt>現在の接続先</dt>
+    <dd><code>{{ relayUrl }}</code></dd>
+  </dl>
   <form @submit.prevent="updateRelay">
-    <label for="relay-url">リレーURL</label>
-    <InputText id="relay-url" v-model="input" type="url" fluid required :disabled="connecting" />
+    <label for="relay-url">変更先のリレーURL</label>
+    <InputText
+      id="relay-url"
+      v-model="input"
+      type="url"
+      fluid
+      required
+      :disabled="connecting"
+      @input="failed = false"
+    />
     <div>
-      <Button type="submit" label="接続先を更新" :loading="connecting" />
+      <Button type="submit" label="接続先を更新" :loading="connecting" :disabled="!input.trim()" />
     </div>
-    <p v-if="failed" role="alert">リレーに接続できませんでした。</p>
+    <p v-if="failed" role="alert">
+      変更先に接続できませんでした。現在の接続先は変更されていません。
+    </p>
   </form>
 </template>
 
@@ -39,5 +54,14 @@ async function updateRelay() {
 form {
   display: grid;
   gap: 0.5rem;
+}
+.current-relay {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+}
+.current-relay dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 </style>
