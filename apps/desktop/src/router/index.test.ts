@@ -5,6 +5,7 @@ import { installAccessGuard } from "./access";
 import { routes } from "./routes";
 
 vi.mock("../views/LoginView.vue", () => ({ default: {} }));
+vi.mock("../views/SettingsView.vue", () => ({ default: {} }));
 vi.mock("../views/ChatView.vue", () => ({ default: {} }));
 vi.mock("../views/ArticleView.vue", () => ({ default: {} }));
 vi.mock("../views/NotFoundView.vue", () => ({ default: {} }));
@@ -17,6 +18,9 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   const login = router.resolve("/login").matched[0];
   const chat = router.resolve("/").matched[0];
 
+  const settings = router.resolve("/settings").matched[0];
+  await router.push("/settings");
+  expect(current()).toBe(login);
   await router.push("/");
   expect(current()).toBe(login);
   connected.value = true;
@@ -26,6 +30,11 @@ test("直リンクとログイン状態の変化に同じアクセス条件を�
   expect(current()).toBe(router.resolve("/missing").matched[0]);
   await router.push("/login");
   expect(current()).toBe(chat);
+  await router.push("/settings");
+  expect(current()).toBe(settings);
+  await router.push("/");
+  expect(current()).toBe(chat);
+  await router.push("/settings");
   connected.value = false;
   await vi.waitFor(() => expect(current()).toBe(login));
 });
