@@ -14,8 +14,8 @@ import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
 import { session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut } from "../lib/signIn";
-import BikkuriBangButton from "../components/BikkuriBangButton.vue";
 import SignOutButton from "../components/SignOutButton.vue";
+import WalletConnection from "../components/WalletConnection.vue";
 
 const id = useId();
 const confirm = useConfirm();
@@ -71,7 +71,7 @@ function confirmSignOut() {
       </Card>
       <Card>
         <template #title>ウォレット</template>
-        <template #content><BikkuriBangButton /></template>
+        <template #content><WalletConnection /></template>
       </Card>
     </div>
   </AppLayout>

@@ -4,6 +4,7 @@ import type { Article } from "../lib/articles";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
+import ArticleTipPopover from "./ArticleTipPopover.vue";
 
 defineProps<{ article?: Article }>();
 </script>
@@ -26,14 +27,17 @@ defineProps<{ article?: Article }>();
         <ArticleMeta :article="article" class="metadata" />
       </div>
     </div>
-    <div class="actions"><slot /></div>
+    <div class="actions">
+      <ArticleTipPopover v-if="article" :article-id="article.id" />
+      <slot />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .article-header {
   display: grid;
-  grid-template-columns: 1fr minmax(0, 3fr) 1fr;
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr) minmax(5rem, 1fr);
   align-items: center;
   gap: 0.5rem;
 }
@@ -64,6 +68,7 @@ defineProps<{ article?: Article }>();
   justify-content: center;
 }
 .actions {
+  display: flex;
   grid-column: 3;
   justify-self: end;
 }

@@ -3,6 +3,7 @@ import { articleStream, type GeneratedArticle } from "./articleDocument";
 import { sanitizeArticleBlock } from "./articlePreview";
 import { chatgpt, type Model } from "./chatgpt";
 import { ERROR_CODES, getErrorMessage } from "./errors";
+import { beginPrompt } from "./session";
 
 type Generation = GeneratedArticle & {
   status: "idle" | "building" | "ready" | "failed";
@@ -47,6 +48,7 @@ export async function generateArticle(
   generation.blocks = [];
   generation.css = "";
   generation.error = "";
+  const finish = beginPrompt();
   let offset = 0;
   let invalid = false;
   let finished = false;
@@ -95,5 +97,6 @@ export async function generateArticle(
     generation.status = "failed";
   } finally {
     finished = true;
+    finish();
   }
 }

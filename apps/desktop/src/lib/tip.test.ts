@@ -6,14 +6,17 @@ import {
   encodeEventTopics,
   erc20Abi,
   toHex,
+  type Address,
   type TransactionReceipt,
 } from "viem";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 import {
+  formatArticleTipCount,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
+  tipMetadata,
   tipRequestError,
   tipSettings,
   tipCalls,
@@ -25,7 +28,13 @@ const token = "0x1111111111111111111111111111111111111111";
 const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
-const value = 10n * 10n ** 18n;
+const unitAmount = 5n * 10n ** 18n;
+const count = 2n;
+const value = unitAmount * count;
+const senderPubkey = `0x${"12".repeat(32)}` as const;
+const articleEventId = `0x${"34".repeat(32)}` as const;
+const metadata = { senderPubkey, articleEventId };
+const batch = { ...metadata, unitAmount, count };
 
 test.each([true, false])("接続先を判定し、未知の値では送金しない（開発モード %s）", (dev) => {
   expect(tipChain("amoy", dev)?.id).toBe(80002);
@@ -41,6 +50,14 @@ test("連打中の合計金額を小数の丸め誤差なく表示する", () =>
   expect(formatTipTotal("10", 12)).toBe("120");
   expect(formatTipTotal("0.000000000000000001", 3)).toBe("0.000000000000000003");
   expect(formatTipTotal("invalid", 2)).toBeUndefined();
+});
+
+test("記事のびっくりバンは 10 個から合計個数を併記する", () => {
+  expect(formatArticleTipCount(0n)).toBe("💥 0");
+  expect(formatArticleTipCount(3n)).toBe("💥💥💥");
+  expect(formatArticleTipCount(9n)).toBe("💥".repeat(9));
+  expect(formatArticleTipCount(10n)).toBe(`${"💥".repeat(10)} 10`);
+  expect(formatArticleTipCount(9007199254740993n)).toBe(`${"💥".repeat(10)} 9007199254740993`);
 });
 
 test("投げ銭のアドレスと金額の小数桁数を検証する", () => {
@@ -69,19 +86,28 @@ test("小数桁数を検証して投げ銭の金額を最小単位に変換す�
   expect(() => v.parse(schema, "0.00")).toThrow("金額は 0 より大きくしてください。");
 });
 
-test("既存の枠が不足した場合だけ合計額を承認し、送金に未連携の値を渡す", () => {
+test("nostr 公開鍵と記事のイベント ID を bytes32 に変換し、不正な値を拒否する", () => {
+  const input = { senderPubkey: senderPubkey.slice(2), articleEventId: articleEventId.slice(2) };
+  expect(v.parse(tipMetadata, input)).toEqual(metadata);
+  for (const invalid of ["", "x".repeat(64), "a".repeat(63), zeroHash.slice(2)]) {
+    expect(v.safeParse(tipMetadata, { ...input, senderPubkey: invalid }).success).toBe(false);
+    expect(v.safeParse(tipMetadata, { ...input, articleEventId: invalid }).success).toBe(false);
+  }
+});
+
+test("既存の枠が不足した場合だけ合計額を承認し、単価と回数を送金に渡す", () => {
   for (const [limit, expected] of [
     [0n, [value]],
     [1n, [0n, value]],
     [value, []],
     [value + 1n, []],
   ] as const) {
-    const calls = tipCalls(token, bang, to, value, limit);
+    const calls = tipCalls(token, bang, to, limit, batch);
     const tip = calls.pop()!;
     expect(tip.to).toBe(bang);
     expect(decodeFunctionData({ abi: bikkuriBangAbi, data: tip.data })).toEqual({
-      functionName: "tip",
-      args: [to, value, zeroHash, zeroHash],
+      functionName: "tipWithCount",
+      args: [to, unitAmount, count, senderPubkey, articleEventId],
     });
     expect(calls.map((call) => decodeFunctionData({ abi: erc20Abi, data: call.data }))).toEqual(
       expected.map((amount) => ({ functionName: "approve", args: [bang, amount] })),
@@ -103,20 +129,38 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
         topics: encodeEventTopics({
           abi: bikkuriBangAbi,
           eventName: "Tipped",
-          args: { sender: from, recipient: to, articleEventId: zeroHash },
+          args: { sender: from, recipient: to, articleEventId },
         }),
-        data: encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [value, zeroHash]),
+        data: encodeAbiParameters(
+          [{ type: "uint256" }, { type: "bytes32" }],
+          [value, senderPubkey],
+        ),
+      },
+      {
+        address: bang,
+        topics: encodeEventTopics({
+          abi: bikkuriBangAbi,
+          eventName: "TipBatchRecorded",
+          args: { sender: from, recipient: to, articleEventId },
+        }),
+        data: encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [unitAmount, count]),
       },
     ],
   } as unknown as TransactionReceipt;
-  expect(hasTipTransfer(receipt, token, bang, from, to, value)).toBe(true);
-  for (const log of receipt.logs)
-    expect(hasTipTransfer({ ...receipt, logs: [log] }, token, bang, from, to, value)).toBe(false);
-  expect(hasTipTransfer(receipt, token, token, from, to, value)).toBe(false);
-  expect(hasTipTransfer(receipt, token, bang, from, to, value + 1n)).toBe(false);
-  expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, bang, from, to, value)).toBe(
-    false,
-  );
+  const verify = (record = receipt, expectedBang: Address = bang, expected = batch) =>
+    hasTipTransfer(record, token, expectedBang, from, to, expected);
+
+  expect(verify()).toBe(true);
+  for (const missingLog of receipt.logs) {
+    expect(verify({ ...receipt, logs: receipt.logs.filter((log) => log !== missingLog) })).toBe(
+      false,
+    );
+  }
+  expect(verify(receipt, token)).toBe(false);
+  expect(verify(receipt, bang, { ...batch, unitAmount: value, count: 1n })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, senderPubkey: articleEventId })).toBe(false);
+  expect(verify(receipt, bang, { ...batch, articleEventId: senderPubkey })).toBe(false);
+  expect(verify({ ...receipt, status: "reverted" })).toBe(false);
 });
 
 test("送金拒否後に POL 残高がゼロなら原因を断定せずに残高を伝える", async () => {
