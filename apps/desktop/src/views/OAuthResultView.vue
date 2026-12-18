@@ -1,25 +1,29 @@
 <script setup lang="ts">
-import { ArrowRight } from "@lucide/vue";
-import AppLayout from "../components/AppLayout.vue";
+import { ArrowRight, Check, CircleAlert } from "@lucide/vue";
 import AppLink from "../components/AppLink.vue";
 import AuthCard from "../components/AuthCard.vue";
+import AuthLayout from "../components/AuthLayout.vue";
 
 const { status } = defineProps<{ status: string }>();
+const connected = status === "connected";
 const messages = new Map([
-  ["connected", "ChatGPTに接続しました"],
-  ["plan_usage_disabled", "ChatGPTのプラン利用を許可して再接続してください"],
-  ["permission_not_granted", "ChatGPTへの接続が許可されませんでした"],
-  ["expired_sign_in", "認証の有効期限が切れました"],
+  ["plan_usage_disabled", "ChatGPTで利用を許可してください"],
+  ["permission_not_granted", "ChatGPTの利用が許可されませんでした"],
+  ["expired_sign_in", "時間が経ったため、もう一度お試しください"],
 ]);
-const title = messages.get(status) ?? "認証に失敗しました";
+const title = connected ? "準備ができました" : (messages.get(status) ?? "もう一度お試しください");
 </script>
 
 <template>
-  <AppLayout>
-    <AuthCard :title="title">
-      <AppLink href="bikkuri://open/" fluid>
-        びっくりブログを開く<ArrowRight :size="18" />
+  <AuthLayout>
+    <AuthCard :title="title" :positive="connected">
+      <template #mark>
+        <Check v-if="connected" :size="36" aria-hidden="true" />
+        <CircleAlert v-else :size="32" aria-hidden="true" />
+      </template>
+      <AppLink href="bikkuri://open/" size="large" fluid>
+        {{ connected ? "アプリを開く" : "アプリに戻る" }}<ArrowRight :size="18" />
       </AppLink>
     </AuthCard>
-  </AppLayout>
+  </AuthLayout>
 </template>
