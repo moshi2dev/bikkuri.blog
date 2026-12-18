@@ -63,7 +63,7 @@ GitHub の Settings → Secrets and variables → Actions で次の 2 項目を 
 
 ### デスクトップの接続先
 
-デプロイ時に Wrangler が `auth.bikkuri.moshi2.dev` を Worker のカスタムドメインとして登録します。
+デプロイ時に Wrangler が `osu-auth.bikkuri.moshi2.dev` を Worker のカスタムドメインとして登録します。
 デスクトップのビルド時に `OSU_AUTH_URL=https://auth.bikkuri.moshi2.dev` を指定します。
 環境変数は `apps/desktop/.env.local` より優先されます。
 接続先を変更したらデスクトップアプリを再ビルドします。
