@@ -6,6 +6,7 @@ const signedOut: Session = { connected: false, email: null, canRunPrompts: false
 const current = ref(signedOut);
 export const session = readonly(current);
 export const sessionError = ref("");
+export const runningPrompt = ref(false);
 
 export async function endSession() {
   const result = await chatgpt.signOut();
