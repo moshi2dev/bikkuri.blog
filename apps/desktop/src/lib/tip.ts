@@ -64,8 +64,20 @@ export function tipAmount(decimals: number) {
   );
 }
 
-// 記事機能と連携するまでは公開鍵と記事 ID をともに未指定とする。
-export const placeholder = { senderPubkey: zeroHash, articleEventId: zeroHash };
+const nostrHex = (message: string) =>
+  v.pipe(
+    v.string(message),
+    v.regex(/^[0-9a-f]{64}$/, message),
+    v.transform((value) => `0x${value}` as const),
+    v.notValue(zeroHash, message),
+  );
+
+export const tipMetadata = v.object({
+  senderPubkey: nostrHex("送金者の nostr 公開鍵を確認できませんでした。"),
+  articleEventId: nostrHex("記事のイベント ID を確認できませんでした。"),
+});
+
+type TipMetadata = v.InferOutput<typeof tipMetadata>;
 
 export function tipCalls(
   token: Address,
@@ -73,6 +85,7 @@ export function tipCalls(
   recipient: Address,
   amount: bigint,
   allowance: bigint,
+  { senderPubkey, articleEventId }: TipMetadata,
 ) {
   const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
   return [
@@ -85,7 +98,7 @@ export function tipCalls(
       data: encodeFunctionData({
         abi: bikkuriBangAbi,
         functionName: "tip",
-        args: [recipient, amount, placeholder.senderPubkey, placeholder.articleEventId],
+        args: [recipient, amount, senderPubkey, articleEventId],
       }),
     },
   ];
@@ -98,6 +111,7 @@ export function hasTipTransfer(
   from: Address,
   to: Address,
   value: bigint,
+  { senderPubkey, articleEventId }: TipMetadata,
 ): boolean {
   if (receipt.status !== "success") return false;
   const tipped = parseEventLogs({
@@ -110,8 +124,8 @@ export function hasTipTransfer(
       isAddressEqual(args.sender, from) &&
       isAddressEqual(args.recipient, to) &&
       args.amount === value &&
-      args.senderPubkey === placeholder.senderPubkey &&
-      args.articleEventId === placeholder.articleEventId,
+      args.senderPubkey === senderPubkey &&
+      args.articleEventId === articleEventId,
   );
   return (
     tipped &&

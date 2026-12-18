@@ -1,4 +1,5 @@
 import { computed, inject, onUnmounted, provide, ref, watch, type InjectionKey } from "vue";
+import { invoke } from "@tauri-apps/api/core";
 import { useTipBatch } from "./useTipBatch";
 import {
   createPublicClient,
@@ -17,6 +18,7 @@ import {
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
+  tipMetadata,
   tipRequestError,
   tipSettings,
   walletConnectProjectId,
@@ -53,14 +55,22 @@ function createBikkuriBang() {
   const connected = ref(false);
   let testWallet: Awaited<ReturnType<typeof connectAnvil>> | undefined;
   let provider: Awaited<ReturnType<typeof EthereumProvider.init>> | undefined;
-  const { count, sending, add, cancel } = useTipBatch(sendTip);
+  const { count, sending, add: enqueue, cancel } = useTipBatch(sendTip);
   const queuedTotal = computed(() => formatTipTotal(amount, count.value));
 
   let revision = 0;
   let tipRevision = 0;
+  let queuedArticleId: string | undefined;
+
+  function add(articleId: string) {
+    if (queuedArticleId !== articleId) cancel();
+    queuedArticleId = articleId;
+    enqueue();
+  }
 
   function leaveArticle() {
     tipRevision++;
+    queuedArticleId = undefined;
     cancel();
     if (!sending.value) {
       tipMessage.value = "";
@@ -142,7 +152,8 @@ function createBikkuriBang() {
   }
 
   async function sendTip(times: number) {
-    if (!chain || pending.value || !connected.value) return;
+    const articleEventId = queuedArticleId;
+    if (!articleEventId || !chain || pending.value || !connected.value) return;
     const wallet: WalletClient<Transport, Chain> | undefined = local
       ? testWallet
       : provider?.session
@@ -203,6 +214,12 @@ function createBikkuriBang() {
       if (!connected.value) return;
       const value = v.parse(tipAmount(decimals), settings.output.amount) * BigInt(times);
       const total = `${times} 回分（${formatUnits(value, decimals)} ${currency}）`;
+      const senderPubkey = await invoke<string>("get_nostr_pubkey").catch(() => {
+        throw new Error(
+          "送金者の nostr 公開鍵を取得できませんでした。OS の資格情報ストアを確認してください。",
+        );
+      });
+      const metadata = v.parse(tipMetadata, { senderPubkey, articleEventId });
       const allowance = () =>
         client.readContract({
           address: tokenAddress,
@@ -210,7 +227,14 @@ function createBikkuriBang() {
           functionName: "allowance",
           args: [account, contract],
         });
-      const calls = tipCalls(tokenAddress, contract, recipientAddress, value, await allowance());
+      const calls = tipCalls(
+        tokenAddress,
+        contract,
+        recipientAddress,
+        value,
+        await allowance(),
+        metadata,
+      );
       const methods = provider?.session?.namespaces.eip155?.methods ?? [];
       const canBatch =
         calls.length > 1 &&
@@ -279,6 +303,7 @@ function createBikkuriBang() {
         account,
         recipientAddress,
         value,
+        metadata,
       );
       outcomeUnknown = !transferred;
       if (transferred) approvalPending = false;

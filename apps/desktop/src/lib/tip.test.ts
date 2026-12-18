@@ -6,6 +6,7 @@ import {
   encodeEventTopics,
   erc20Abi,
   toHex,
+  type Address,
   type TransactionReceipt,
 } from "viem";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
@@ -14,6 +15,7 @@ import {
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
+  tipMetadata,
   tipRequestError,
   tipSettings,
   tipCalls,
@@ -26,6 +28,9 @@ const bang = "0x4444444444444444444444444444444444444444";
 const from = "0x2222222222222222222222222222222222222222";
 const to = "0x3333333333333333333333333333333333333333";
 const value = 10n * 10n ** 18n;
+const senderPubkey = `0x${"12".repeat(32)}` as const;
+const articleEventId = `0x${"34".repeat(32)}` as const;
+const metadata = { senderPubkey, articleEventId };
 
 test.each([true, false])("接続先を判定し、未知の値では送金しない（開発モード %s）", (dev) => {
   expect(tipChain("amoy", dev)?.id).toBe(80002);
@@ -69,19 +74,28 @@ test("小数桁数を検証して投げ銭の金額を最小単位に変換す�
   expect(() => v.parse(schema, "0.00")).toThrow("金額は 0 より大きくしてください。");
 });
 
-test("既存の枠が不足した場合だけ合計額を承認し、送金に未連携の値を渡す", () => {
+test("nostr 公開鍵と記事のイベント ID を bytes32 に変換し、不正な値を拒否する", () => {
+  const input = { senderPubkey: senderPubkey.slice(2), articleEventId: articleEventId.slice(2) };
+  expect(v.parse(tipMetadata, input)).toEqual(metadata);
+  for (const invalid of ["", "x".repeat(64), "a".repeat(63), zeroHash.slice(2)]) {
+    expect(v.safeParse(tipMetadata, { ...input, senderPubkey: invalid }).success).toBe(false);
+    expect(v.safeParse(tipMetadata, { ...input, articleEventId: invalid }).success).toBe(false);
+  }
+});
+
+test("既存の枠が不足した場合だけ合計額を承認し、送金に公開鍵と記事のイベント ID を渡す", () => {
   for (const [limit, expected] of [
     [0n, [value]],
     [1n, [0n, value]],
     [value, []],
     [value + 1n, []],
   ] as const) {
-    const calls = tipCalls(token, bang, to, value, limit);
+    const calls = tipCalls(token, bang, to, value, limit, metadata);
     const tip = calls.pop()!;
     expect(tip.to).toBe(bang);
     expect(decodeFunctionData({ abi: bikkuriBangAbi, data: tip.data })).toEqual({
       functionName: "tip",
-      args: [to, value, zeroHash, zeroHash],
+      args: [to, value, senderPubkey, articleEventId],
     });
     expect(calls.map((call) => decodeFunctionData({ abi: erc20Abi, data: call.data }))).toEqual(
       expected.map((amount) => ({ functionName: "approve", args: [bang, amount] })),
@@ -103,20 +117,29 @@ test("確定したトークン送金の内容が依頼と一致するか確認�
         topics: encodeEventTopics({
           abi: bikkuriBangAbi,
           eventName: "Tipped",
-          args: { sender: from, recipient: to, articleEventId: zeroHash },
+          args: { sender: from, recipient: to, articleEventId },
         }),
-        data: encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [value, zeroHash]),
+        data: encodeAbiParameters(
+          [{ type: "uint256" }, { type: "bytes32" }],
+          [value, senderPubkey],
+        ),
       },
     ],
   } as unknown as TransactionReceipt;
-  expect(hasTipTransfer(receipt, token, bang, from, to, value)).toBe(true);
-  for (const log of receipt.logs)
-    expect(hasTipTransfer({ ...receipt, logs: [log] }, token, bang, from, to, value)).toBe(false);
-  expect(hasTipTransfer(receipt, token, token, from, to, value)).toBe(false);
-  expect(hasTipTransfer(receipt, token, bang, from, to, value + 1n)).toBe(false);
-  expect(hasTipTransfer({ ...receipt, status: "reverted" }, token, bang, from, to, value)).toBe(
-    false,
-  );
+  const verify = (
+    record = receipt,
+    expectedBang: Address = bang,
+    amount = value,
+    expected = metadata,
+  ) => hasTipTransfer(record, token, expectedBang, from, to, amount, expected);
+
+  expect(verify()).toBe(true);
+  for (const log of receipt.logs) expect(verify({ ...receipt, logs: [log] })).toBe(false);
+  expect(verify(receipt, token)).toBe(false);
+  expect(verify(receipt, bang, value + 1n)).toBe(false);
+  expect(verify(receipt, bang, value, { ...metadata, senderPubkey: articleEventId })).toBe(false);
+  expect(verify(receipt, bang, value, { ...metadata, articleEventId: senderPubkey })).toBe(false);
+  expect(verify({ ...receipt, status: "reverted" })).toBe(false);
 });
 
 test("送金拒否後に POL 残高がゼロなら原因を断定せずに残高を伝える", async () => {

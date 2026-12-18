@@ -4,6 +4,8 @@ import Button from "primevue/button";
 import { onUnmounted } from "vue";
 import { useBikkuriBang } from "../composables/useBikkuriBang";
 
+defineProps<{ articleId: string }>();
+
 const {
   chain,
   local,
@@ -36,7 +38,8 @@ onUnmounted(leaveArticle);
       {{ amoy ? "Polygon Amoy（テストネット）" : "Polygon" }} で 1 回あたり {{ amount }}
       {{ currency }} を {{ recipient }} に送金します。
     </p>
-    <Button severity="secondary" :disabled="pending || !connected" @click="add"
+    <p v-if="chain">送金者の nostr 公開鍵と記事のイベント ID が取引とともに公開されます。</p>
+    <Button severity="secondary" :disabled="pending || !connected" @click="add(articleId)"
       >びっくりバン</Button
     >
     <p v-if="count && queuedTotal" role="status">

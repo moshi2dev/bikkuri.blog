@@ -42,7 +42,7 @@ onMounted(load);
       </header>
       <p class="content">{{ article.content }}</p>
       <footer>
-        <BikkuriBangButton />
+        <BikkuriBangButton :article-id="article.id" />
       </footer>
     </article>
   </main>
