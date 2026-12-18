@@ -1,6 +1,6 @@
 import ConfirmationService from "primevue/confirmationservice";
 import PrimeVue from "primevue/config";
-import { preset } from "./styles/primevue";
+import { primeVueOptions } from "./styles/primevue";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { installRouter } from "./router";
@@ -12,9 +12,7 @@ if (navigator.userAgent.includes("iPhone")) {
 }
 
 createApp(App)
-  .use(PrimeVue, {
-    theme: { preset, options: { darkModeSelector: false, cssLayer: { name: "primevue" } } },
-  })
+  .use(PrimeVue, primeVueOptions)
   .use(ConfirmationService)
   .use(installRouter)
   .use(useTabFocus)

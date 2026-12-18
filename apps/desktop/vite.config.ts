@@ -1,4 +1,5 @@
 import { defineConfig } from "@vizejs/vite-plugin/vite-plus";
+import { fileURLToPath } from "node:url";
 
 const engine = process.env.CONTAINER_ENGINE ?? "docker";
 
@@ -43,6 +44,14 @@ export default defineConfig(
     server: {
       host: "127.0.0.1",
       strictPort: true,
+    },
+    build: {
+      rolldownOptions: {
+        input: [
+          fileURLToPath(new URL("./index.html", import.meta.url)),
+          fileURLToPath(new URL("./oauth-result.html", import.meta.url)),
+        ],
+      },
     },
   },
   { tasks: false },
