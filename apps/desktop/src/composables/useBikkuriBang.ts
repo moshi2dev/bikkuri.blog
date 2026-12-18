@@ -1,4 +1,5 @@
 import { computed, inject, onUnmounted, provide, ref, watch, type InjectionKey } from "vue";
+import { useToast } from "primevue/usetoast";
 import { invoke } from "@tauri-apps/api/core";
 import { useTipBatch } from "./useTipBatch";
 import {
@@ -37,12 +38,12 @@ import type { WalletClient, Transport, Chain } from "viem";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 function createBikkuriBang() {
+  const toast = useToast();
   const chain = tipChain(import.meta.env.VITE_TIP_NETWORK, import.meta.env.DEV);
   const client = chain && createPublicClient({ chain, transport: http() });
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
   const recipient = local ? testRecipient : import.meta.env.VITE_TIP_RECIPIENT_ADDRESS;
-  const currency = local ? "模擬 JPYC" : amoy ? "テスト用 JPYC" : "JPYC";
   const token = local
     ? mockJpyc
     : amoy
@@ -293,7 +294,8 @@ function createBikkuriBang() {
       if (!connected.value) return;
       const unitAmount = v.parse(tipAmount(decimals), settings.output.amount);
       const value = unitAmount * BigInt(times);
-      const total = `${times} 回分（${formatUnits(value, decimals)} ${currency}）`;
+      const totalJpyc = `${formatUnits(value, decimals)} JPYC`;
+      const total = `${times} 回分（${totalJpyc}）`;
       const senderPubkey = await invoke<string>("get_nostr_pubkey").catch(() => {
         throw new Error(
           "送金者の nostr 公開鍵を取得できませんでした。OS の資格情報ストアを確認してください。",
@@ -382,10 +384,17 @@ function createBikkuriBang() {
       if (transferred) {
         approvalPending = false;
         confirmedTipVersion.value++;
+        tipMessage.value = "";
+        toast.add({
+          group: "bikkuri-bang",
+          severity: "success",
+          summary: "びっくりバンを送りました",
+          detail: `${totalJpyc}（${times} 回分）`,
+          life: 5000,
+        });
+      } else {
+        tipMessage.value = "送金を確認できませんでした。トランザクションを確認してください。";
       }
-      tipMessage.value = transferred
-        ? `びっくりバン ${total}を送金しました。`
-        : "送金を確認できませんでした。トランザクションを確認してください。";
     } catch (error) {
       if (requesting && walletRejectionCode(error)) {
         outcomeUnknown = false;
@@ -430,9 +439,7 @@ function createBikkuriBang() {
   return {
     chain,
     local,
-    amoy,
     recipient,
-    currency,
     pending,
     connected,
     sending,

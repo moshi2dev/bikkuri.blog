@@ -16,7 +16,6 @@ const selectedColor = computed(
 const {
   chain,
   recipient,
-  currency,
   connected,
   pending,
   count,
@@ -69,7 +68,12 @@ onUnmounted(leaveArticle);
 <template>
   <section class="bang-section" aria-label="びっくりバン">
     <form class="bang-controls" @submit.prevent="addSelectedTip">
-      <fieldset class="bang-prices" :aria-label="`びっくりバンの金額（${currency}）`">
+      <Button type="submit" size="small" rounded label="びっくりバン" :disabled="!canAdd">
+        <template #icon>
+          <BikkuriBangIcon class="bang-price-icon" :color="selectedColor" />
+        </template>
+      </Button>
+      <fieldset class="bang-prices" aria-label="びっくりバンの金額">
         <div class="bang-options">
           <div v-for="{ name, color, amount } in bangPrices" :key="amount" class="bang-option">
             <RadioButton
@@ -77,21 +81,15 @@ onUnmounted(leaveArticle);
               :input-id="`${priceGroupId}-${amount}`"
               :name="priceGroupId"
               :value="amount"
-              :aria-label="`${name} ${amount} ${currency}`"
+              :aria-label="`${name} ${amount} JPYC`"
               size="small"
             />
             <label :for="`${priceGroupId}-${amount}`">
-              <BikkuriBangIcon class="bang-price-icon" :color="color" />{{ amount }}
+              <BikkuriBangIcon class="bang-price-icon" :color="color" />{{ amount }} JPYC
             </label>
           </div>
-          <span class="bang-currency" aria-hidden="true">{{ currency }}</span>
         </div>
       </fieldset>
-      <Button type="submit" size="small" rounded label="びっくりバン" :disabled="!canAdd">
-        <template #icon
-          ><BikkuriBangIcon class="bang-price-icon" :color="selectedColor"
-        /></template>
-      </Button>
     </form>
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
@@ -109,7 +107,7 @@ onUnmounted(leaveArticle);
         class="bang-count"
         role="img"
         :aria-label="`${name}のびっくりバン ${times} 個`"
-        :title="`${amount} ${currency}`"
+        :title="`${amount} JPYC`"
       >
         <BikkuriBangIcon
           v-for="icon in showTipCounts ? 1 : Number(times)"
@@ -131,11 +129,14 @@ onUnmounted(leaveArticle);
     </div>
     <p v-else-if="tipCountFailed" role="status">びっくりバンの個数を取得できませんでした。</p>
     <p v-if="count && queuedTotal" role="status">
-      送金待ち {{ count }} 回分（{{ queuedTotal }} {{ currency }}）
+      送金待ち {{ count }} 回分（{{ queuedTotal }} JPYC）
     </p>
     <p v-else-if="count" role="status">投げ銭の設定を確認してください。</p>
     <p v-if="tipMessage" role="status">{{ tipMessage }}</p>
-    <p v-if="transaction">トランザクション: {{ transaction }}</p>
+    <details v-if="transaction" class="bang-transaction">
+      <summary>取引ハッシュ</summary>
+      <code>{{ transaction }}</code>
+    </details>
   </section>
 </template>
 
@@ -188,8 +189,13 @@ onUnmounted(leaveArticle);
   height: 1rem;
 }
 
-.bang-currency {
+.bang-transaction {
+  font-size: 0.875rem;
   color: var(--p-text-muted-color);
+}
+
+.bang-transaction summary {
+  cursor: pointer;
 }
 
 .bang-count {
@@ -203,6 +209,7 @@ onUnmounted(leaveArticle);
 
 .bang-option label {
   min-height: 1.75rem;
+  white-space: nowrap;
   cursor: pointer;
 }
 </style>
