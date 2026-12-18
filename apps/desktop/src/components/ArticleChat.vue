@@ -10,6 +10,7 @@ import ModelPicker from "./ModelPicker.vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
 import { signingOut } from "../lib/signIn";
 import ChatMessage from "./ChatMessage.vue";
+import ChatDock from "./ChatDock.vue";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session, sessionError } from "../lib/session";
@@ -86,61 +87,63 @@ watch(
 <template>
   <section aria-label="チャット">
     <p v-if="!session.canRunPrompts">プラン利用を許可して再接続してください。</p>
-    <Card>
-      <template #content>
-        <form @submit.prevent="sendMessage">
-          <Textarea
-            class="message"
-            :dt="{ root: { ...borderless, background: 'transparent' } }"
-            fluid
-            auto-resize
-            v-model="messageInput"
-            rows="2"
-            aria-label="メッセージ"
-            placeholder="メッセージを入力"
-            maxlength="12000"
-            required
-            :disabled="disabled"
-          />
-          <ActionBar aria-label="メッセージ操作"
-            ><template #end>
-              <IconButton
-                :icon="Trash2"
-                v-if="messages.length"
-                label="会話をクリア"
-                :disabled="busy"
-                @click="clearConversation"
-              />
-              <IconButton
-                :icon="Globe"
-                label="Web 検索を使う"
-                :aria-pressed="webSearch"
-                :disabled="busy"
-                @click="webSearch = !webSearch"
-              />
-              <ModelPicker
-                v-model="selectedModel"
-                :models="models"
-                :loading="loadingModels"
-                :disabled="disabled"
-                @refresh="refreshModels"
-              />
-              <span v-if="running" role="status">返答を待っています…</span>
-              <IconButton
-                :icon="ArrowUp"
-                type="submit"
-                primary
-                label="送信"
-                :disabled="disabled || !selectedModel || !messageInput.trim()"
-              /> </template
-          ></ActionBar>
-        </form>
-      </template>
-    </Card>
     <p v-if="errorMessage || sessionError" role="alert">{{ errorMessage || sessionError }}</p>
     <ol aria-label="会話" aria-live="polite" :aria-busy="running">
       <ChatMessage v-for="(message, index) in messages" :key="index" :message="message" />
     </ol>
+    <ChatDock>
+      <Card>
+        <template #content>
+          <form @submit.prevent="sendMessage">
+            <Textarea
+              class="message"
+              :dt="{ root: { ...borderless, background: 'transparent' } }"
+              fluid
+              auto-resize
+              v-model="messageInput"
+              rows="2"
+              aria-label="メッセージ"
+              placeholder="メッセージを入力"
+              maxlength="12000"
+              required
+              :disabled="disabled"
+            />
+            <ActionBar aria-label="メッセージ操作"
+              ><template #end>
+                <IconButton
+                  :icon="Trash2"
+                  v-if="messages.length"
+                  label="会話をクリア"
+                  :disabled="busy"
+                  @click="clearConversation"
+                />
+                <IconButton
+                  :icon="Globe"
+                  label="Web 検索を使う"
+                  :aria-pressed="webSearch"
+                  :disabled="busy"
+                  @click="webSearch = !webSearch"
+                />
+                <ModelPicker
+                  v-model="selectedModel"
+                  :models="models"
+                  :loading="loadingModels"
+                  :disabled="disabled"
+                  @refresh="refreshModels"
+                />
+                <span v-if="running" role="status">返答を待っています…</span>
+                <IconButton
+                  :icon="ArrowUp"
+                  type="submit"
+                  primary
+                  label="送信"
+                  :disabled="disabled || !selectedModel || !messageInput.trim()"
+                /> </template
+            ></ActionBar>
+          </form>
+        </template>
+      </Card>
+    </ChatDock>
   </section>
 </template>
 
