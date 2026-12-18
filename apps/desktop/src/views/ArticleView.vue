@@ -6,6 +6,7 @@ import AccountMenu from "../components/AccountMenu.vue";
 import AppLayout from "../components/AppLayout.vue";
 import AppLink from "../components/AppLink.vue";
 import ArticleChat from "../components/ArticleChat.vue";
+import ArticleCover from "../components/ArticleCover.vue";
 import ArticleMeta from "../components/ArticleMeta.vue";
 import { getArticle, type Article } from "../lib/articles";
 import { relayUrl } from "../lib/relaySettings";
@@ -43,8 +44,9 @@ onMounted(load);
     <article v-else-if="article">
       <header>
         <h1>{{ article.title }}</h1>
-        <ArticleMeta :article="article" />
+        <ArticleMeta :article="article" show-author />
       </header>
+      <ArticleCover v-if="article.imageUrl" class="article-cover" :image-url="article.imageUrl" />
       <ArticleChat :prompt="article.content" v-model:running="running" />
     </article>
   </AppLayout>
@@ -59,5 +61,8 @@ header {
 h1 {
   margin: 0;
   line-height: 1.4;
+}
+.article-cover {
+  margin-block-end: 1.5rem;
 }
 </style>
