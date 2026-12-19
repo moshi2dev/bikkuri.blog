@@ -75,7 +75,7 @@ export const articleFrame = `<!doctype html><html lang="ja"><head><meta charset=
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}</style>
+<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}pre{box-sizing:border-box;max-width:100%;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}</style>
 <style id="article-style"></style>
 <style>
 ${scrollbarStyles}
