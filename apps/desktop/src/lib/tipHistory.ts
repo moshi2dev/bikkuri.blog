@@ -9,6 +9,7 @@ type RecordedBatch = {
 };
 
 export async function readTipHistory(
+  deployment: bigint,
   head: bigint,
   total: bigint,
   countAt: (block: bigint) => Promise<bigint>,
@@ -17,16 +18,7 @@ export async function readTipHistory(
   // tipCount には規定外の送金も含まれるため、探索範囲の絞り込みと欠落検出にだけ使う。
   const transactions = new Map<Hash, Map<number, Hash>>();
 
-  async function collect(from: bigint, to: bigint, before: bigint, after: bigint) {
-    if (before === after) return;
-    // Polygon の公開 RPC は一度に 100 ブロックまでログを返す。
-    if (to - from >= 100n) {
-      const middle = (from + to) / 2n;
-      const atMiddle = await countAt(middle);
-      await collect(from, middle, before, atMiddle);
-      await collect(middle + 1n, to, atMiddle, after);
-      return;
-    }
+  async function readPage(from: bigint, to: bigint) {
     let found = 0n;
     for (const { transactionHash, logIndex, blockHash, args } of await getBatches(from, to)) {
       const indices = transactions.get(transactionHash) ?? new Map<number, Hash>();
@@ -35,15 +27,41 @@ export async function readTipHistory(
       transactions.set(transactionHash, indices);
       found += args.count;
     }
-    if (found !== after - before) throw new Error("びっくりバンの履歴が個数と一致しません。");
+    return found;
   }
 
-  if (total > 0n && head >= 100n) {
-    const earlier = await countAt(head - 100n);
-    await collect(0n, head - 100n, 0n, earlier);
-    await collect(head - 99n, head, earlier, total);
+  async function collect(
+    from: bigint,
+    to: bigint,
+    expected: bigint,
+    before: bigint,
+  ): Promise<void> {
+    if (expected === 0n) return;
+    // Polygon の公開 RPC に合わせ、ログを一度に取得する範囲を 100 ブロックに絞る。
+    if (to - from >= 100n) {
+      const middle = (from + to) / 2n;
+      const atMiddle = await countAt(middle).catch(() => undefined);
+      if (atMiddle !== undefined) {
+        const left = atMiddle - before;
+        await collect(from, middle, left, before);
+        await collect(middle + 1n, to, expected - left, atMiddle);
+        return;
+      }
+    }
+    // 過去の状態を保持していない RPC でも、ログは新しい順に必要な分だけ取得する。
+    while (to >= from && expected > 0n) {
+      const start = to - from >= 100n ? to - 99n : from;
+      expected -= await readPage(start, to);
+      to = start - 1n;
+    }
+    if (expected !== 0n) throw new Error("びっくりバンの履歴が個数と一致しません。");
+  }
+
+  if (total > 0n && head - deployment >= 100n) {
+    const recent = await readPage(head - 99n, head);
+    await collect(deployment, head - 100n, total - recent, 0n);
   } else {
-    await collect(0n, head, 0n, total);
+    await collect(deployment, head, total, 0n);
   }
   return transactions;
 }

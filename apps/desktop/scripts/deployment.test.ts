@@ -5,7 +5,7 @@ import {
   bangDeployment,
   deploymentChain,
   deploymentToken,
-  updateBangAddress,
+  updateBangDeployment,
   verifyDeployment,
 } from "./deployment.ts";
 
@@ -36,17 +36,21 @@ test("デプロイ先は明示した 1 つのネットワークに限る", () =>
     expect(() => deploymentChain(args)).toThrow();
 });
 
-test("本番のデプロイで変更するのは BikkuriBang のアドレスだけ", () => {
-  const env = `VITE_JPYC_CONTRACT_ADDRESS=${account}\nVITE_BIKKURI_BANG_ADDRESS=old\nVITE_AMOY_JPYC_ADDRESS=${amoyToken}\nVITE_AMOY_BIKKURI_BANG_ADDRESS=${account}\n`;
-  expect(updateBangAddress(env, polygon, bang)).toBe(env.replace("old", bang));
-  expect(() => updateBangAddress("", polygon, bang)).toThrow();
+test("本番のデプロイで BikkuriBang のアドレスと開始ブロックを更新する", () => {
+  const env = `VITE_JPYC_CONTRACT_ADDRESS=${account}\nVITE_BIKKURI_BANG_ADDRESS=old\nVITE_BIKKURI_BANG_DEPLOY_BLOCK=1\nVITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK=2\nVITE_AMOY_JPYC_ADDRESS=${amoyToken}\nVITE_AMOY_BIKKURI_BANG_ADDRESS=${account}\n`;
+  expect(updateBangDeployment(env, polygon, bang, 123n)).toBe(
+    env.replace("old", bang).replace("BLOCK=1", "BLOCK=123"),
+  );
+  expect(() => updateBangDeployment("", polygon, bang, 123n)).toThrow();
 });
 
 test("Amoy の BikkuriBang だけを更新し、両ネットワークの JPYC と改行を保持する", () => {
-  const env = `VITE_JPYC_CONTRACT_ADDRESS=${account}\r\nVITE_BIKKURI_BANG_ADDRESS=${account}\r\nVITE_AMOY_JPYC_ADDRESS=${amoyToken}\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=old\r\n`;
-  expect(updateBangAddress(env, polygonAmoy, bang)).toBe(env.replace("old", bang));
-  for (const invalid of ["", env + env])
-    expect(() => updateBangAddress(invalid, polygonAmoy, bang)).toThrow();
+  const env = `VITE_JPYC_CONTRACT_ADDRESS=${account}\r\nVITE_BIKKURI_BANG_ADDRESS=${account}\r\nVITE_AMOY_JPYC_ADDRESS=${amoyToken}\r\n# keep\r\nVITE_AMOY_BIKKURI_BANG_ADDRESS=old\r\nVITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK=1\r\n`;
+  expect(updateBangDeployment(env, polygonAmoy, bang, 123n)).toBe(
+    env.replace("old", bang).replace("BLOCK=1", "BLOCK=123"),
+  );
+  for (const invalid of ["", env + env, env.replace("DEPLOY_BLOCK", "OTHER")])
+    expect(() => updateBangDeployment(invalid, polygonAmoy, bang, 123n)).toThrow();
 });
 
 test.each([polygonAmoy, polygon])(
@@ -54,7 +58,12 @@ test.each([polygonAmoy, polygon])(
   async (chain) => {
     expect(input).toBe("0x1234" + "0".repeat(24) + amoyToken.slice(2));
     const tx = { from: account, input, value: 0n, to: null };
-    const receipt = { status: "success", contractAddress: bang, transactionHash: zeroHash };
+    const receipt = {
+      status: "success",
+      contractAddress: bang,
+      transactionHash: zeroHash,
+      blockNumber: 123n,
+    };
     const verify = (overrides = {}) =>
       verifyDeployment(
         {
@@ -71,7 +80,7 @@ test.each([polygonAmoy, polygon])(
         input,
         amoyToken,
       );
-    await expect(verify()).resolves.toBe(bang);
+    await expect(verify()).resolves.toEqual({ address: bang, blockNumber: 123n });
     for (const change of [
       { getChainId: async () => (chain.id === 137 ? 80002 : 137) },
       { waitForTransactionReceipt: async () => ({ ...receipt, status: "reverted" }) },

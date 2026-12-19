@@ -20,7 +20,7 @@ test("100 ブロックずつ履歴を取得し、取引ハッシュとログ番�
       .filter((event) => from <= event.block && event.block <= to)
       .flatMap((event) => [event, event]);
   });
-  const transactions = await readTipHistory(90_020n, 10n, countAt, getBatches);
+  const transactions = await readTipHistory(11n, 90_020n, 10n, countAt, getBatches);
   expect(getBatches).toHaveBeenCalledTimes(3);
   expect(transactions.size).toBe(4);
 });
@@ -28,10 +28,41 @@ test("100 ブロックずつ履歴を取得し、取引ハッシュとログ番�
 test("ログが欠けている場合は色別の内訳を信頼しない", async () => {
   await expect(
     readTipHistory(
+      1n,
       10n,
       1n,
       async () => 0n,
       async () => [],
     ),
   ).rejects.toThrow("履歴が個数と一致しません");
+});
+
+test("デプロイ前の状態を照会せず、過去の状態を取得できなければログを遡る", async () => {
+  const deployment = 55_776_848n;
+  const countAt = vi.fn(async (block: bigint) => {
+    if (block < deployment) throw new Error("デプロイ前");
+    throw new Error("Unknown state");
+  });
+  const getBatches = vi.fn(async (from: bigint, to: bigint) => {
+    expect(from).toBeGreaterThanOrEqual(deployment);
+    expect(to - from).toBeLessThan(100n);
+    const block = deployment + 350n;
+    return from <= block && block <= to
+      ? [{ transactionHash: toHex(1), blockHash: toHex(block), logIndex: 2, args: { count: 1n } }]
+      : [];
+  });
+  const history = await readTipHistory(deployment, deployment + 500n, 1n, countAt, getBatches);
+  expect(countAt.mock.calls).toEqual([[deployment + 200n]]);
+  expect(getBatches).toHaveBeenCalledTimes(2);
+  expect(history.size).toBe(1);
+});
+
+test("デプロイから 100 ブロック以内はデプロイブロックの分も 1 回で取得する", async () => {
+  const countAt = vi.fn();
+  const getBatches = vi.fn(async () => [
+    { transactionHash: toHex(1), blockHash: toHex(10), logIndex: 0, args: { count: 1n } },
+  ]);
+  await readTipHistory(10n, 109n, 1n, countAt, getBatches);
+  expect(getBatches).toHaveBeenCalledWith(10n, 109n);
+  expect(countAt).not.toHaveBeenCalled();
 });

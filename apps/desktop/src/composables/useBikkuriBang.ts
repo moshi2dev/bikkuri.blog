@@ -6,8 +6,6 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
-  decodeFunctionResult,
-  encodeFunctionData,
   isAddressEqual,
   erc20Abi,
   formatUnits,
@@ -43,6 +41,11 @@ function createBikkuriBang() {
   const client = chain && createPublicClient({ chain, transport: http() });
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
+  const historyUrl = import.meta.env.VITE_TIP_HISTORY_RPC_URL?.trim();
+  const historyClient =
+    chain && !local && historyUrl
+      ? createPublicClient({ chain, transport: http(historyUrl) })
+      : client;
   const token = local
     ? mockJpyc
     : amoy
@@ -71,8 +74,9 @@ function createBikkuriBang() {
   let queuedArticle: { tipKey: Hex; tipRecipient: Address } | undefined;
 
   async function readArticleTipCount(articleKey: Hex, blockNumber?: bigint) {
-    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
-    return client.readContract({
+    const rpc = blockNumber === undefined ? client : historyClient;
+    if (!rpc) throw new Error("投げ銭のネットワークを確認してください。");
+    return rpc.readContract({
       address: v.parse(tipAddress, bang),
       abi: bikkuriBangAbi,
       functionName: "tipCount",
@@ -82,38 +86,37 @@ function createBikkuriBang() {
   }
 
   async function readArticleTipBreakdown(articleKey: Hex, recipient: Address) {
-    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
+    if (!historyClient || !chain) throw new Error("投げ銭のネットワークを確認してください。");
     const address = v.parse(tipAddress, bang);
-    const args = [articleKey] as const;
+    if (historyClient !== client && (await historyClient.getChainId()) !== chain.id)
+      throw new Error("履歴取得用 RPC のネットワークを確認してください。");
+    const deployment = local
+      ? 0n
+      : BigInt(
+          amoy
+            ? import.meta.env.VITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK
+            : import.meta.env.VITE_BIKKURI_BANG_DEPLOY_BLOCK,
+        );
     const tokenAddress = v.parse(tipAddress, token);
     const blockTag = local ? "latest" : "finalized";
     const lastTipBlock = lastTip?.articleKey === articleKey ? lastTip.blockNumber : 0n;
-    let { number: head } = await client.getBlock({ blockTag });
+    let { number: head } = await historyClient.getBlock({ blockTag });
     // レシートが届いた直後は、送金ブロックの確定が追いついていないことがある。
     for (let retry = 0; head < lastTipBlock && retry < 10; retry++) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
-      head = (await client.getBlock({ blockTag })).number;
+      head = (await historyClient.getBlock({ blockTag })).number;
     }
     const total = await readArticleTipCount(articleKey, head);
     if (total === 0n) return { total, colors: [] };
 
-    const data = encodeFunctionData({ abi: bikkuriBangAbi, functionName: "tipCount", args });
     const [transactions, configured] = await Promise.all([
       readTipHistory(
+        deployment,
         head,
         total,
-        async (blockNumber) => {
-          const { data: result } = await client.call({ to: address, data, blockNumber });
-          // デプロイ前のブロックにはコントラクトが存在しない。
-          if (!result || result === "0x") return 0n;
-          return decodeFunctionResult({
-            abi: bikkuriBangAbi,
-            functionName: "tipCount",
-            data: result,
-          });
-        },
+        (blockNumber) => readArticleTipCount(articleKey, blockNumber),
         async (fromBlock, toBlock) => {
-          const logs = await client.getContractEvents({
+          const logs = await historyClient.getContractEvents({
             address,
             abi: bikkuriBangAbi,
             eventName: "TipBatchRecorded",
@@ -125,7 +128,7 @@ function createBikkuriBang() {
           return logs.filter((log) => !log.removed);
         },
       ),
-      client.readContract({
+      historyClient.readContract({
         address,
         abi: bikkuriBangAbi,
         functionName: "token",
@@ -133,13 +136,13 @@ function createBikkuriBang() {
       }),
     ]);
     if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
-    const decimals = await client.readContract({
+    const decimals = await historyClient.readContract({
       address: tokenAddress,
       abi: erc20Abi,
       functionName: "decimals",
       blockNumber: head,
     });
-    return tipBreakdown(transactions, (hash) => client.getTransactionReceipt({ hash }), {
+    return tipBreakdown(transactions, (hash) => historyClient.getTransactionReceipt({ hash }), {
       articleKey,
       recipient,
       token: tokenAddress,
