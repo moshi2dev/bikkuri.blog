@@ -40,6 +40,28 @@ Server = https://github.com/moshi2dev/bikkuri.blog/releases/latest/download
 sudo pacman -Sy bikkuri-blog
 ```
 
+## 構成図
+
+著者は記事のタイトルと生成用のプロンプトを Nostr リレーに投稿します。
+読者が記事を開くと、アプリはそのプロンプトを使って本文とレイアウトを生成します。
+
+```mermaid
+flowchart LR
+    subgraph clients["共通の Vue 画面"]
+        desktop["デスクトップ版<br/>Tauri"]
+        web["Web 版<br/>ブラウザ"]
+    end
+
+    desktop -->|記事生成| openai["OpenAI API"]
+    clients <--> relay["Nostr リレー<br/>Go"] --- db[("Badger")]
+    clients --> wallet["ウォレット"] -->|JPYC 送金| contract["びっくりバン<br/>Polygon"]
+    web --> api["Web 版 API<br/>Cloudflare Workers"]
+    api -->|ログイン| keycloak["Keycloak"]
+    api -->|記事生成| sakura["さくらの AI Engine"]
+    api -->|音楽連携| auth["osu! 認証 Worker"]
+    desktop -->|音楽連携| auth
+```
+
 ## 開発
 
 ### 前提条件
