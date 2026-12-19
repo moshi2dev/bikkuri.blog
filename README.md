@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > コードフリーズ時点でのコミットハッシュ:
-> [50879e934e414d1c81f68d1bdb9972fb9aba3f13](https://github.com/moshi2dev/bikkuri.blog/commit/50879e934e414d1c81f68d1bdb9972fb9aba3f13)
+> [50879e934e414d1c81f68d1bdb9972fb9aba3f13](https://github.com/moshi2dev/bikkuri.blog/tree/50879e934e414d1c81f68d1bdb9972fb9aba3f13)
 
 Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。
 デスクトップアプリは Tauri と Vue で構成しています。
