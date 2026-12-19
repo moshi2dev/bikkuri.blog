@@ -169,6 +169,7 @@ function sendShortcut(event: KeyboardEvent) {
   display: block;
   min-height: 4.35rem;
   max-height: 12rem;
+  background: var(--p-surface-0);
 }
 .history {
   display: grid;
