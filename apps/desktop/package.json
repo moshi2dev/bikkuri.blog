@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@lucide/vue": "catalog:",
+    "@phosphor-icons/vue": "catalog:",
     "@primeuix/themes": "catalog:",
     "@tanstack/vue-query": "catalog:",
     "@tauri-apps/api": "^2.9.0",
