@@ -59,7 +59,9 @@ VITE_TIP_NETWORK=anvil vp run web#dev
   公開前に音源の利用条件を確認してください。
 - [Cloudflare Web Search](https://developers.cloudflare.com/web-search/how-to-use/) は AI Gateway の `default` を使います。
   別のゲートウェイを使うときは `AI_GATEWAY_ID` を変更します。
-  検索はさくらとは別にクレジットを消費します。
+  記事の生成時と Web 検索を有効にした質問では、さくらの AI Engine が検索語を決め、Worker が [Exa](https://developers.cloudflare.com/web-search/providers/) に検索語を送ります。
+  1 回につき上位 5 件の説明文を各 3,000 文字まで渡し、モデルが追加調査を求めた場合のみ合計 3 回まで検索します。
+  検索ごとにさくらとは別にクレジットを消費します。
 - 生成と選曲は部員共通の API キーを使います。
   アプリ側で利用額を制限しないため、クーポン消化後の請求設定を確認してください。
 - 公開してよいビルド設定は Desktop 版の `apps/desktop/.env.local` と共用します。
@@ -70,6 +72,18 @@ VITE_TIP_NETWORK=anvil vp run web#dev
 
 `vp run web#build` で型検査、画面ビルド、Worker のドライランを行います。
 設定を確認してから `vp run web#deploy` で公開します。
+
+## Web 検索の確認
+
+ブラウザの開発者ツールで Network を開いてから記事を生成し、`/api/prompt` の応答末尾の `done` イベントを確認します。
+キャッシュを表示した場合は検索も生成も行いません。
+
+- `searches` に成功した検索の検索語と有効な結果件数を返します。
+  検索履歴は記事のキャッシュには保存しません。
+- `searchIncomplete` が `true` なら、追加調査に失敗し、取得済みの資料だけを使いました。
+- `searchUnavailable` が `true` なら、検索処理に失敗し、資料なしで記事を生成しました。
+- `citations` は検索結果のうち本文に URL が登場した資料です。
+  空でも検索失敗とは限りません。
 
 ## ログインと投稿の鍵
 
