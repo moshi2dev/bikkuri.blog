@@ -56,8 +56,42 @@ jobs:
           path: apps/desktop/src-tauri/target/release/bundle/${{ matrix.file }}
           if-no-files-found: error
 
-  release:
+  pacman:
     needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-deb
+          path: pkg
+      - name: Build pacman repository
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          deb="$(basename pkg/*.deb)"
+          sha="$(sha256sum "pkg/$deb" | cut -d' ' -f1)"
+          sed -e "s|@VERSION@|$version|g" -e "s|@FILE@|$deb|g" -e "s|@SHA256@|$sha|g" \
+            apps/desktop/packaging/arch/PKGBUILD > pkg/PKGBUILD
+          useradd -m builder
+          chown -R builder pkg
+          su builder -c 'cd pkg && makepkg --nodeps'
+          mkdir repo
+          cp pkg/*.pkg.tar.zst repo/
+          repo-add repo/bikkuri.db.tar.gz repo/*.pkg.tar.zst
+          cp -L repo/bikkuri.db pacman-db
+          rm repo/bikkuri.db* repo/bikkuri.files*
+          mv pacman-db repo/bikkuri.db
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-pacman
+          path: repo/*
+          if-no-files-found: error
+
+  release:
+    needs: [build, pacman]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,5 +106,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" installers/*.dmg installers/*.exe installers/*.deb \
+            installers/*.pkg.tar.zst installers/bikkuri.db \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
+
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+      - name: Update Homebrew tap and Scoop bucket
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          publish() {
+            local repo="$1" template="$2" dest="$3" installer="$4"
+            export GH_TOKEN="$5"
+            gh auth setup-git
+            local file sha
+            file="$(basename "$installer")"
+            sha="$(sha256sum "$installer" | cut -d' ' -f1)"
+            git clone "https://github.com/$repo.git" "tmp/$repo"
+            mkdir -p "$(dirname "tmp/$repo/$dest")"
+            sed -e "s|@VERSION@|$version|g" -e "s|@FILE@|$file|g" -e "s|@SHA256@|$sha|g" \
+              "$template" > "tmp/$repo/$dest"
+            git -C "tmp/$repo" add "$dest"
+            git -C "tmp/$repo" commit -m "bikkuri-blog $version"
+            git -C "tmp/$repo" push origin HEAD:main
+          }
+
+          publish moshi2dev/homebrew-tap apps/desktop/packaging/homebrew/bikkuri-blog.rb \
+            Casks/bikkuri-blog.rb installers/*.dmg "$HOMEBREW_TAP_TOKEN"
+          publish moshi2dev/scoop-bucket apps/desktop/packaging/scoop/bikkuri-blog.json \
+            bucket/bikkuri-blog.json installers/*.exe "$SCOOP_BUCKET_TOKEN"
