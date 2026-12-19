@@ -50,7 +50,9 @@ export async function devReply(article: boolean, onDelta: (delta: string) => voi
     ? [JSON.stringify({ css }), ...blocks.map((html) => JSON.stringify({ html }))].map(
         (line) => `${line}\n`,
       )
-    : ["橋のたもとでは、水面に映る雲の切れ間を探してみてください。"];
+    : [
+        "**橋のたもと**では、水面に映る雲の切れ間を探してみてください。\n\n出発前に[川の防災情報](https://www.river.go.jp/)で水位を確認しましょう。",
+      ];
   for (const chunk of chunks) {
     await new Promise((resolve) => setTimeout(resolve, 440));
     onDelta(chunk);
