@@ -53,12 +53,14 @@ flowchart LR
     end
 
     desktop -->|記事生成| openai["OpenAI API"]
-    clients <--> relay["Nostr リレー<br/>Go"] --- db[("Badger")]
     clients --> wallet["ウォレット"] -->|JPYC 送金| contract["びっくりバン<br/>Polygon"]
+    desktop <-->|投稿・取得| relay["Nostr リレー<br/>Go"]
+    web <-->|投稿・取得| relay
+    relay ---|保存| db[("Badger")]
     web --> api["Web 版 API<br/>Cloudflare Workers"]
     api -->|ログイン| keycloak["Keycloak"]
     api -->|記事生成| sakura["さくらの AI Engine"]
-    api -->|音楽連携| auth["osu! 認証 Worker"]
+    api --->|音楽連携| auth["osu! 認証 Worker"]
     desktop -->|音楽連携| auth
 ```
 
