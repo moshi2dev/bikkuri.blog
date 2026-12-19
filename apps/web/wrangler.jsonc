@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bikkuri-web",
+  "main": "src/index.ts",
+  "routes": [{ "pattern": "bikkuri-blog.moshi2.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "APP_ORIGIN": "https://bikkuri-blog.moshi2.dev", "AI_GATEWAY_ID": "default" },
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+}

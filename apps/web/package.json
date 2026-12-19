@@ -1,0 +1,19 @@
+{
+  "name": "web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "eventsource-parser": "catalog:",
+    "hono": "catalog:",
+    "jose": "^6.1.0",
+    "openid-client": "^6.8.1",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@vizejs/vite-plugin": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "wrangler": "catalog:"
+  }
+}
