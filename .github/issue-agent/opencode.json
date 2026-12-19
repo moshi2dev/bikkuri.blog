@@ -26,6 +26,7 @@
     "read": { "*": "allow", "*.env": "deny", "*.env.*": "deny" },
     "glob": "allow",
     "grep": "allow",
+    "websearch": "allow",
     "edit": { "*": "allow", ".git/*": "deny", ".github/*": "deny" }
   }
 }

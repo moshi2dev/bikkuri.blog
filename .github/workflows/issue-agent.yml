@@ -54,6 +54,7 @@ jobs:
           node-version: "24"
       - name: Implement and test with Sakura AI Engine
         env:
+          OPENCODE_ENABLE_EXA: "true"
           SAKURA_TOKEN: ${{ secrets.SAKURA_TOKEN }}
         run: bash .github/issue-agent/solve.sh
       - uses: actions/upload-artifact@v7.0.2
