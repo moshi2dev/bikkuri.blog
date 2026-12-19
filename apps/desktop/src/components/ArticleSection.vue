@@ -16,8 +16,14 @@ import { relayUrl } from "../lib/relaySettings";
 import { session } from "../lib/session";
 import { useArticleOgp } from "../lib/useArticleOgp";
 
-const { state: list, refetch } = useQuery(() => articleListQuery(relayUrl.value));
-const { cardFor, pending } = useArticleOgp(() => list.value.data);
+const {
+  data: articles,
+  isFetching,
+  isPending,
+  isError,
+  refetch,
+} = useQuery(() => articleListQuery(relayUrl.value));
+const { cardFor, pending } = useArticleOgp(() => articles.value);
 const modelDialog = ref(false);
 watch(
   () => session.value.canRunPrompts,
@@ -45,7 +51,7 @@ onMounted(refetch);
           type="button"
           severity="secondary"
           label="一覧を更新"
-          :disabled="list.isFetching"
+          :disabled="isFetching"
           @click="refetch()"
         />
       </div>
@@ -56,12 +62,12 @@ onMounted(refetch);
         <Button type="button" label="閉じる" @click="modelDialog = false" />
       </template>
     </Dialog>
-    <p v-if="list.isFetching" role="status">記事を取得中…</p>
-    <p v-else-if="list.isPending" role="status">「一覧を更新」で記事を取得できます。</p>
-    <p v-else-if="list.isError" role="alert">記事を取得できませんでした。</p>
-    <p v-else-if="!list.data?.length" role="status">記事はまだありません。</p>
-    <ol v-if="list.data?.length">
-      <li v-for="article in list.data" :key="article.id">
+    <p v-if="isFetching" role="status">記事を取得中…</p>
+    <p v-else-if="isPending" role="status">「一覧を更新」で記事を取得できます。</p>
+    <p v-else-if="isError" role="alert">記事を取得できませんでした。</p>
+    <p v-else-if="!articles?.length" role="status">記事はまだありません。</p>
+    <ol v-if="articles?.length">
+      <li v-for="article in articles" :key="article.id">
         <AppLink
           :to="{ name: 'article', params: { address: article.address } }"
           :aria-label="article.title"
