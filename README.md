@@ -2,6 +2,42 @@
 
 Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。デスクトップアプリは Tauri と Vue で構成しています。
 
+## インストール
+
+[GitHub Releases](https://github.com/moshi2dev/bikkuri.blog/releases) からインストーラーを取得できます。
+パッケージマネージャーでもインストールできます。
+
+### macOS（Apple Silicon）
+
+```bash
+brew install moshi2dev/tap/bikkuri-blog
+```
+
+アプリは署名していません。
+起動できない場合は `xattr -dr com.apple.quarantine /Applications/bikkuri.blog.app` を実行します。
+
+### Windows
+
+```powershell
+scoop bucket add bikkuri https://github.com/moshi2dev/scoop-bucket
+scoop install bikkuri/bikkuri-blog
+```
+
+### Arch Linux
+
+`/etc/pacman.conf` に次の設定を追加します。
+パッケージには署名していません。
+
+```ini
+[bikkuri]
+SigLevel = Optional TrustAll
+Server = https://github.com/moshi2dev/bikkuri.blog/releases/latest/download
+```
+
+```bash
+sudo pacman -Sy bikkuri-blog
+```
+
 ## 開発
 
 ### 前提条件
