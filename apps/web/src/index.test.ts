@@ -8,6 +8,9 @@ test("未認証の API とコールバックを SPA に渡さない", async () =
   const api = await app.request("/api/models", {}, env);
   expect(api.status).toBe(401);
   expect(api.headers.get("cache-control")).toBe("no-store");
+  expect((await app.request("/api/osu/session", {}, env)).status).toBe(401);
+  const osu = await app.request("/auth/osu/callback?code=invalid", {}, env);
+  expect(osu.headers.get("location")).toBe("/login?error=auth");
   const callback = await app.request("/auth/callback?code=invalid", {}, env);
   expect(callback.headers.get("location")).toBe("/login?error=auth");
   expect(env.ASSETS.fetch).not.toHaveBeenCalled();
