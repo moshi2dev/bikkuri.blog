@@ -21,3 +21,8 @@ export function listArticleModels(refresh = false) {
   }
   return catalog;
 }
+
+export function selectedArticleModel(models: Model[]) {
+  const selected = articleModel.value;
+  return selected && models.some(({ slug }) => slug === selected) ? selected : undefined;
+}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import Button from "primevue/button";
+import Dialog from "primevue/dialog";
 import { useToast } from "primevue/usetoast";
-import { onScopeDispose, ref, shallowRef, watch } from "vue";
+import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
   articleGeneration,
   editArticle,
@@ -9,12 +10,13 @@ import {
   regenerateArticle,
 } from "../lib/articleGeneration";
 import type { ArticleChanges } from "../lib/articleChatEdit";
-import { articleModel, listArticleModels } from "../lib/articleModel";
+import { listArticleModels, selectArticleModel, selectedArticleModel } from "../lib/articleModel";
 import type { Model, Reply } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
+import ModelPicker from "./ModelPicker.vue";
 import OsuPlayer from "./OsuPlayer.vue";
 
 const props = defineProps<{ id: string; prompt: string }>();
@@ -27,6 +29,8 @@ function regenerate(reply: Reply) {
   if (generation.value) regenerateArticle(props.id, generation.value, reply);
 }
 const choices = ref<Model[]>([]);
+const choosing = ref(false);
+const selected = computed(() => selectedArticleModel(choices.value));
 const loading = ref(false);
 const generating = computed(() => loading.value || generation.value?.status === "building");
 const modelError = ref("");
@@ -37,19 +41,22 @@ onScopeDispose(() => (disposed = true));
 async function prepare(replace = false) {
   if (generating.value || !session.value.canRunPrompts) return;
   loading.value = true;
+  const refresh = !!modelError.value;
   modelError.value = "";
   try {
-    choices.value = await listArticleModels();
-    const model = choices.value.find(({ slug }) => slug === articleModel.value) ?? choices.value[0];
-    if (!model) throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
+    choices.value = await listArticleModels(refresh);
     if (disposed || !session.value.canRunPrompts) return;
+    if (!choices.value.length) throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
+    const model = selected.value;
+    choosing.value = !model;
+    if (!model) return;
     const next = articleGeneration(props.id);
     generation.value = next;
     const error = await generateArticle(
       props.id,
       next,
       props.prompt,
-      model.slug,
+      model,
       choices.value,
       replace,
     );
@@ -86,6 +93,29 @@ watch(
 
 <template>
   <div class="canvas">
+    <Dialog
+      v-model:visible="choosing"
+      modal
+      header="記事生成モデルを選ぶ"
+      style="width: min(23rem, 94vw)"
+    >
+      <ModelPicker
+        :model-value="selected ?? ''"
+        :models="choices"
+        :loading="loading"
+        :disabled="!session.canRunPrompts || loading"
+        @update:model-value="selectArticleModel"
+      />
+      <template #footer>
+        <Button type="button" severity="secondary" label="キャンセル" @click="choosing = false" />
+        <Button
+          type="button"
+          :label="generation?.status === 'ready' ? '記事を再生成' : '記事を生成'"
+          :disabled="!session.canRunPrompts || loading || !selected"
+          @click="prepare(generation?.status === 'ready')"
+        />
+      </template>
+    </Dialog>
     <GeneratedArticleView
       v-if="generation && (generation.status !== 'failed' || generation.blocks.length)"
       :article="generation"
