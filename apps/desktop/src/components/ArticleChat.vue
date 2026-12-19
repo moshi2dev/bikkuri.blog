@@ -159,6 +159,16 @@ function sendShortcut(event: KeyboardEvent) {
 .history + .chat-composer {
   border-top: 1px solid var(--p-surface-200);
 }
+.chat-composer :deep(.p-toolbar-end) {
+  flex-wrap: nowrap;
+  column-gap: 0.5rem;
+}
+.chat-composer :deep(.p-select) {
+  min-width: 0;
+}
+.chat-composer :deep(.p-toolbar-end > button) {
+  flex-shrink: 0;
+}
 @media (prefers-reduced-motion: no-preference) {
   .chat-sending :deep(svg) {
     animation: chat-spin 0.8s linear infinite;
