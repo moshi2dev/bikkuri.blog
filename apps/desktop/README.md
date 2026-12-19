@@ -265,3 +265,20 @@ cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml round_trip
 ```bash
 cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml article::tests -- --include-ignored
 ```
+
+# GitHub Releases での配布
+
+`desktop-v1.2.3` のように `desktop-v` と 3 つの数値をドットで区切ったバージョンからなるタグを push すると、[Release desktop](../../.github/workflows/desktop-release.yml) が起動する。
+タグのバージョンをアプリに設定し、次のファイルがすべてそろうと GitHub Release を自動公開する。
+
+| OS              | CPU           | 配布形式                    |
+| --------------- | ------------- | --------------------------- |
+| macOS           | Apple Silicon | DMG                         |
+| Windows         | x64           | NSIS インストーラー（.exe） |
+| Debian / Ubuntu | x64           | .deb                        |
+
+ビルドには [本番の osu! 認証サーバー](../auth/README.md) を使う。
+びっくりバンを利用するには、タグを push する前に GitHub の Settings → Secrets and variables → Actions → Variables でリポジトリ変数 `VITE_WALLETCONNECT_PROJECT_ID` を設定する。
+この値は配布ファイルに含まれる。
+
+macOS の Developer ID 署名と公証、Windows のコード署名は行わないため、インストール時や起動時に OS が警告を表示することがある。
