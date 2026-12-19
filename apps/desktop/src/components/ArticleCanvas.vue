@@ -93,7 +93,12 @@ watch(
 
 <template>
   <div class="canvas">
-    <Dialog v-model:visible="choosing" modal header="記事生成モデルを選ぶ">
+    <Dialog
+      v-model:visible="choosing"
+      modal
+      header="記事生成モデルを選ぶ"
+      style="width: min(23rem, 94vw)"
+    >
       <ModelPicker
         :model-value="selected ?? ''"
         :models="choices"
