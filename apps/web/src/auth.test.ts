@@ -81,8 +81,10 @@ async function login(returnTo: string) {
   return { params, callback, tokenRequest, cookie };
 }
 
-test("ログイン画面と静的ファイル以外では、API は 401、記事は元の URL を保持してログインへ", async () => {
+test("ログインとダウンロードは公開し、API と記事は引き続き認証を求める", async () => {
   expect(await (await request("/login")).text()).toBe("SPA");
+  expect((await request("/download")).status).toBe(200);
+  expect((await request("/download", "", "POST")).status).toBe(401);
   expect(await (await request("/assets/app.js")).text()).toBe("SPA");
   expect((await request("/api/identity")).status).toBe(401);
   expect((await request("/api/session", "__Host-session=invalid")).status).toBe(401);
