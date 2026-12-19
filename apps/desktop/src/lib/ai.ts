@@ -1,4 +1,6 @@
 import { chatgpt } from "./chatgpt";
+import { isWeb } from "./platform";
+import { webAi } from "./webAi";
 import type { Citation } from "./citations";
 import type { Message } from "./conversation";
 
@@ -11,4 +13,4 @@ export interface AiClient {
   runPrompt(prompt: Prompt, onDelta: (delta: string) => void): Promise<Reply>;
 }
 
-export const ai: AiClient = chatgpt;
+export const ai: AiClient = isWeb ? webAi : chatgpt;

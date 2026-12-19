@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
+import { useToast } from "primevue/usetoast";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { articleGeneration, generateArticle } from "../lib/articleGeneration";
 import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
@@ -20,6 +21,7 @@ const draft = ref("");
 const dialog = ref(false);
 const loading = ref(false);
 const modelError = ref("");
+const toast = useToast();
 let disposed = false;
 onScopeDispose(() => (disposed = true));
 
@@ -59,6 +61,18 @@ function commitModel() {
   dialog.value = false;
   activate(draft.value, true);
 }
+
+watch(
+  () => generation.value?.searchUnavailable,
+  (unavailable) => {
+    if (unavailable)
+      toast.add({
+        severity: "warn",
+        summary: "Web 検索が利用できなかったため、検索なしで記事を生成しました。",
+        life: 6000,
+      });
+  },
+);
 
 watch(
   () => session.value.canRunPrompts,
