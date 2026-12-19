@@ -18,7 +18,11 @@ export default defineConfig(
     run: {
       tasks: {
         dev: { command: "vp dev", cache: false },
-        api: { command: "wrangler dev --ip 127.0.0.1 --port 8788 --local", cache: false },
+        api: {
+          command:
+            "wrangler dev -c wrangler.jsonc -c ../auth/wrangler.jsonc --ip 127.0.0.1 --port 8788 --local",
+          cache: false,
+        },
         build: { command: "tsc --noEmit && vp build && wrangler deploy --dry-run", cache: false },
         deploy: { command: "vp build && wrangler deploy", cache: false },
       },

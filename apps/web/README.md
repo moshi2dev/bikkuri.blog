@@ -11,6 +11,10 @@ Cloudflare Workers で Hono の API と Desktop 版と共通の Vue 画面を配
 `apps/web/.env.example` を `apps/web/.dev.vars` にコピーし、開発用の値を設定します。
 Keycloak の開発用クライアントには `http://localhost:5176/auth/callback` を登録します。
 
+osu! 連携を試す場合は `apps/auth/.env.example` を `apps/auth/.dev.vars` にコピーし、開発用の osu! の Client ID と Client Secret を設定します。
+開発用の OAuth アプリには `http://localhost:5176/auth/osu/callback` を登録します。
+`web#api` が両方の Worker を同時に起動します。
+
 ```bash
 vp run web#build
 vp run web#api
@@ -44,11 +48,12 @@ VITE_TIP_NETWORK=anvil vp run web#dev
 | `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | 認可コードフローと PKCE S256 を利用できる機密クライアント                                   |
 | `SESSION_SECRET`                               | Cookie 用に安全にランダム生成した 32 バイト以上の値を文字列にしたもの                       |
 | `SAKURA_TOKEN`                                 | [さくらの AI Engine](https://manual.sakura.ad.jp/cloud/ai-engine/02-howto.html) の API キー |
-| `OSU_CLIENT_ID`, `OSU_CLIENT_SECRET`           | 音楽連携を使う場合の Web 専用 OAuth クライアント                                            |
 
 - Keycloak のコールバックは `https://bikkuri-blog.moshi2.dev/auth/callback` です。
   クライアントにログインできる全員が生成 API を使えるため、部員に限定されていることを確認します。
-- osu! のコールバックは `https://bikkuri-blog.moshi2.dev/auth/osu/callback` です。
+- osu! の認証は Service Binding の `OSU_AUTH` から同じアカウントの `bikkuri-auth` を呼び出します。
+  [既存の OAuth アプリに Web 用のコールバック URL を追加](../auth/README.md#osu-のコールバック-url) し、認証用 Worker を先に公開してください。
+  `OSU_CLIENT_ID` と `OSU_CLIENT_SECRET` は `bikkuri-auth` だけに登録します。
   設定から連携し、有効期限が切れたら再接続します。
   音源はブラウザから osu.direct に直接リクエストします。
   公開前に音源の利用条件を確認してください。

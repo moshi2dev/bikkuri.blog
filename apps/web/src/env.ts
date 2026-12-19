@@ -5,8 +5,7 @@ export type WebEnv = {
     KEYCLOAK_CLIENT_ID: string;
     KEYCLOAK_CLIENT_SECRET: string;
     SESSION_SECRET: string;
-    OSU_CLIENT_ID: string;
-    OSU_CLIENT_SECRET: string;
+    OSU_AUTH: { fetch(request: Request): Promise<Response> };
     SAKURA_TOKEN: string;
     AI_GATEWAY_ID: string;
     AI: {

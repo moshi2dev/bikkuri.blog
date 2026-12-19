@@ -50,21 +50,29 @@ async function read<K extends keyof Cookies>(c: Ctx, name: K) {
   return result?.payload.data;
 }
 
+function authRequest(c: Ctx, path: string, init?: RequestInit) {
+  // ブラウザのヘッダーや Cookie を転送せず、認可先へのリダイレクトはブラウザに任せる。
+  const request = new Request(c.env.APP_ORIGIN + path, { ...init, redirect: "manual" });
+  return c.env.OSU_AUTH.fetch(request);
+}
+
 osu.post("/api/osu/login", async (c) => {
-  if (!c.env.OSU_CLIENT_ID || !c.env.OSU_CLIENT_SECRET) return c.body(null, 503);
   const state = randomState();
   const verifier = randomPKCECodeVerifier();
-  await save(c, login, { state, verifier }, 600);
   const query = new URLSearchParams({
-    client_id: c.env.OSU_CLIENT_ID,
-    redirect_uri: c.env.APP_ORIGIN + callback,
-    response_type: "code",
-    scope: "identify public",
     state,
     code_challenge: await calculatePKCECodeChallenge(verifier),
-    code_challenge_method: "S256",
   });
-  return c.json({ url: `https://osu.ppy.sh/oauth/authorize?${query}` });
+  const response = await authRequest(c, "/osu/authorize?" + query);
+  const url = response.headers.get("Location");
+  if (
+    response.status !== 302 ||
+    !url?.startsWith("https://osu.ppy.sh/oauth/authorize?") ||
+    new URL(url).searchParams.get("redirect_uri") !== c.env.APP_ORIGIN + callback
+  )
+    return c.body(null, 503);
+  await save(c, login, { state, verifier }, 600);
+  return c.json({ url });
 });
 
 async function request(path: string, init: RequestInit) {
@@ -83,24 +91,18 @@ osu.get(callback, async (c) => {
   const { code, state } = c.req.query();
   if (!pending || pending.state !== state || !code) return c.redirect("/settings?osu=failed");
   try {
-    const response = await request("/oauth/token", {
+    const response = await authRequest(c, "/osu/token", {
       method: "POST",
-      headers: { Accept: "application/json" },
-      body: new URLSearchParams({
-        client_id: c.env.OSU_CLIENT_ID,
-        client_secret: c.env.OSU_CLIENT_SECRET,
-        redirect_uri: c.env.APP_ORIGIN + callback,
-        grant_type: "authorization_code",
-        code,
-        code_verifier: pending.verifier,
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, code_verifier: pending.verifier }),
     });
+    if (!response.ok) throw new Error("OSU_REQUEST_FAILED");
     const { access_token: token, expires_in } = v.parse(
       v.object({
         access_token: v.pipe(v.string(), v.nonEmpty()),
         expires_in: v.pipe(v.number(), v.integer(), v.minValue(1)),
       }),
-      response,
+      await response.json(),
     );
     const user = await request("/api/v2/me", {
       headers: { Accept: "application/json", Authorization: "Bearer " + token },
