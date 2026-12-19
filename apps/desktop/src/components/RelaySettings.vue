@@ -68,7 +68,7 @@ form {
   padding: 0.75rem;
   border-radius: var(--p-border-radius-md);
   color: var(--p-red-800);
-  animation: highlight-error 1s ease-out;
+  animation: highlight-error 500ms ease-out;
 }
 @keyframes highlight-error {
   from {
