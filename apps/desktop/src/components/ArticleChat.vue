@@ -96,6 +96,7 @@ function sendShortcut(event: KeyboardEvent) {
         required
         :disabled="disabled"
         @keydown.ctrl.enter.exact="sendShortcut"
+        @keydown.meta.enter.exact="sendShortcut"
       />
       <template #actions>
         <IconButton
@@ -118,7 +119,7 @@ function sendShortcut(event: KeyboardEvent) {
           type="submit"
           primary
           :label="running ? '返答を待っています' : '送信'"
-          aria-keyshortcuts="Control+Enter"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           :aria-busy="running"
           :class="{ 'chat-sending': running }"
           :disabled="disabled || !selectedModel || !messageInput.trim()"
