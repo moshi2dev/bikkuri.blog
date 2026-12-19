@@ -71,7 +71,9 @@ VITE_TIP_NETWORK=anvil vp run web#dev
   `VITE_` で始まる変数には秘密情報を入れないでください。
 
 `vp run web#build` で型検査、画面ビルド、Worker のドライランを行います。
-設定を確認してから `vp run web#deploy` で公開します。
+Web 版に関連する変更が `main` に入ると、GitHub Actions の `Deploy web` が検証後に `bikkuri-web` を公開します。
+手動で公開し直す場合も、`main` を指定して同じワークフローを実行します。
+GitHub Actions には Cloudflare のアカウント ID と対象 Worker にデプロイできる API トークンを、`CLOUDFLARE_ACCOUNT_ID` と `CLOUDFLARE_API_TOKEN` として登録します。
 
 ## Web 検索の確認
 
