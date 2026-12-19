@@ -13,11 +13,23 @@ const releasesSchema = v.array(
 );
 
 const installers = [
-  { platform: "macOS（Apple Silicon）", asset: /^bikkuri\.blog_[\w.+-]+_aarch64\.dmg$/u },
-  { platform: "Windows（x64）", asset: /^bikkuri\.blog_[\w.+-]+_x64-setup\.exe$/u },
-  { platform: "Arch Linux（x86_64）", asset: /^bikkuri-blog-[\w.+-]+-x86_64\.pkg\.tar\.zst$/u },
-  { platform: "Debian・Ubuntu（amd64）", asset: /^bikkuri\.blog_[\w.+-]+_amd64\.deb$/u },
-];
+  {
+    os: "mac",
+    platform: "macOS（Apple Silicon）",
+    asset: /^bikkuri\.blog_[\w.+-]+_aarch64\.dmg$/u,
+  },
+  { os: "windows", platform: "Windows（x64）", asset: /^bikkuri\.blog_[\w.+-]+_x64-setup\.exe$/u },
+  {
+    os: "linux",
+    platform: "Arch Linux（x86_64）",
+    asset: /^bikkuri-blog-[\w.+-]+-x86_64\.pkg\.tar\.zst$/u,
+  },
+  {
+    os: "linux",
+    platform: "Debian・Ubuntu（amd64）",
+    asset: /^bikkuri\.blog_[\w.+-]+_amd64\.deb$/u,
+  },
+] as const;
 
 export function desktopDownloads(input: unknown) {
   const releases = v
@@ -26,12 +38,13 @@ export function desktopDownloads(input: unknown) {
       ({ tag_name, draft, prerelease }) =>
         /^desktop-v[\w.+-]+$/u.test(tag_name) && !draft && !prerelease,
     );
-  return installers.flatMap(({ platform, asset }) => {
+  return installers.flatMap(({ os, platform, asset }) => {
     for (const { tag_name, assets } of releases) {
       const installer = assets.find(({ name, state }) => state === "uploaded" && asset.test(name));
       if (installer)
         return [
           {
+            os,
             platform,
             href: `${releasesPage}/download/${encodeURIComponent(tag_name)}/${encodeURIComponent(installer.name)}`,
           },

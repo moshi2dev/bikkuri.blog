@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { Download } from "@lucide/vue";
+import { PhAppleLogo, PhDownloadSimple, PhLinuxLogo, PhWindowsLogo } from "@phosphor-icons/vue";
 import { useQuery } from "@tanstack/vue-query";
 import AppLink from "./AppLink.vue";
+import InstallCommand from "./InstallCommand.vue";
 import { latestRelease, loadDesktopDownloads, releasesPage } from "../lib/desktopRelease";
+
+const icons = { mac: PhAppleLogo, windows: PhWindowsLogo, linux: PhLinuxLogo };
+const scoop =
+  "scoop bucket add bikkuri https://github.com/moshi2dev/scoop-bucket\nscoop install bikkuri/bikkuri-blog";
+const pacmanConfig = `[bikkuri]\nSigLevel = Optional TrustAll\nServer = ${latestRelease}/download`;
 
 const {
   data: downloads,
@@ -24,9 +30,22 @@ const {
         インストーラーを取得できませんでした。
       </p>
       <ul v-else class="downloads">
-        <li v-for="{ platform, href } in downloads" :key="platform">
-          <AppLink :href="href" severity="secondary">
-            <Download :size="16" aria-hidden="true" />{{ platform }}
+        <li v-for="{ os, platform, href } in downloads" :key="platform">
+          <AppLink
+            :href="href"
+            severity="secondary"
+            class="download"
+            :aria-label="`${platform}をダウンロード`"
+          >
+            <component
+              :is="icons[os]"
+              :size="22"
+              weight="fill"
+              class="platform-icon"
+              aria-hidden="true"
+            />
+            <span>{{ platform }}</span>
+            <PhDownloadSimple class="download-icon" :size="16" aria-hidden="true" />
           </AppLink>
         </li>
       </ul>
@@ -35,17 +54,10 @@ const {
       </AppLink>
     </section>
     <div class="commands">
-      <h2>Homebrew</h2>
-      <pre><code>brew install moshi2dev/tap/bikkuri-blog</code></pre>
-      <h2>Scoop</h2>
-      <pre><code>scoop bucket add bikkuri https://github.com/moshi2dev/scoop-bucket
-scoop install bikkuri/bikkuri-blog</code></pre>
-      <h2>pacman</h2>
-      <p>未署名。設定先: <code>/etc/pacman.conf</code></p>
-      <pre><code>[bikkuri]
-SigLevel = Optional TrustAll
-Server = {{ latestRelease }}/download</code></pre>
-      <pre><code>sudo pacman -Sy bikkuri-blog</code></pre>
+      <InstallCommand label="Homebrew" command="brew install moshi2dev/tap/bikkuri-blog" />
+      <InstallCommand label="Scoop" :command="scoop" />
+      <InstallCommand label="/etc/pacman.conf（未署名）" :command="pacmanConfig" />
+      <InstallCommand label="pacman" command="sudo pacman -Sy bikkuri-blog" />
     </div>
   </section>
 </template>
@@ -57,29 +69,39 @@ Server = {{ latestRelease }}/download</code></pre>
 }
 .commands {
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-}
-.commands h2 {
-  margin: 0.45rem 0 0;
-  font-size: 0.95rem;
-}
-.commands p {
-  margin: 0;
+  gap: 0.5rem;
 }
 .downloads {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 0.5rem;
+  margin: 0 0 0.8rem;
   padding: 0;
   list-style: none;
 }
-pre {
-  margin: 0;
-  padding: 0.45rem 0.65rem;
-  border-radius: var(--p-border-radius-lg);
-  background: var(--p-surface-100);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.download {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--p-primary-200);
+  border-radius: 0.75rem;
+  background: var(--p-surface-0);
+  color: var(--p-text-color);
+  text-align: start;
+  font-size: 0.8rem;
+}
+.download:hover {
+  border-color: var(--p-primary-400);
+  background: var(--p-highlight-background);
+  color: var(--p-text-color);
+}
+.platform-icon,
+.download-icon {
+  color: var(--p-primary-600);
 }
 </style>
