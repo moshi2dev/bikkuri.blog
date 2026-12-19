@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { LongFormArticle } from "nostr-tools/kinds";
-import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools/pure";
+import {
+  finalizeEvent,
+  generateSecretKey,
+  getPublicKey,
+  verifyEvent,
+  type Event,
+} from "nostr-tools/pure";
 import * as v from "valibot";
 import { ERROR_CODES } from "./errors";
 import { connectRelay } from "./nostr";
@@ -68,4 +74,56 @@ export async function publishArticle(post: {
     throw new Error(ERROR_CODES.ARTICLE_RELAY_FAILED);
   }
   return `${event.kind}:${event.pubkey}:${identifier}`;
+}
+
+export async function changeTipRecipient(change: {
+  relayUrl: string;
+  article: Event;
+  tipRecipient?: string;
+}) {
+  if (!isWeb) return invoke<void>("change_tip_recipient", change);
+  const { relayUrl, tipRecipient } = change;
+  if (tipRecipient !== undefined && !v.is(tipAddress, tipRecipient)) {
+    throw new Error(ERROR_CODES.INVALID_TIP_RECIPIENT);
+  }
+  // リアクティブな値や検証済みフラグを持ち込まないよう、フィールドを写してから署名を検証する。
+  const { id, pubkey, created_at, kind, tags: original, content, sig } = change.article;
+  const article = {
+    id,
+    pubkey,
+    created_at,
+    kind,
+    tags: original.map((tag) => [...tag]),
+    content,
+    sig,
+  };
+  if (
+    article.kind !== LongFormArticle ||
+    !article.tags.some(([name]) => name === "d") ||
+    !verifyEvent(article)
+  ) {
+    throw new Error(ERROR_CODES.INVALID_ARTICLE);
+  }
+  const tags = article.tags.filter(([name]) => name !== "jpyc-recipient");
+  if (tipRecipient !== undefined) tags.push(["jpyc-recipient", tipRecipient]);
+  const event = await withSigningKey((secret) => {
+    if (getPublicKey(secret) !== article.pubkey) return;
+    return finalizeEvent(
+      {
+        kind: LongFormArticle,
+        // リレーが新しい版として置き換えるよう、前の版より後の時刻にする。
+        created_at: Math.max(Math.floor(Date.now() / 1000), article.created_at + 1),
+        tags,
+        content: article.content,
+      },
+      secret,
+    );
+  });
+  if (!event) throw new Error(ERROR_CODES.INVALID_ARTICLE);
+  try {
+    const relay = await connectRelay(relayUrl);
+    await relay.publish(event);
+  } catch {
+    throw new Error(ERROR_CODES.ARTICLE_RELAY_FAILED);
+  }
 }

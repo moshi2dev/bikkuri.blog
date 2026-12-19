@@ -15,7 +15,8 @@ export function isArticleAddress(address: string) {
 
 export type Article = NonNullable<ReturnType<typeof toArticle>>;
 
-function toArticle({ id, pubkey, tags, created_at, content }: Event) {
+function toArticle(event: Event) {
+  const { id, pubkey, tags, created_at, content } = event;
   const updatedAt = new Date(created_at * 1000);
   if (Number.isNaN(updatedAt.getTime())) return;
 
@@ -57,6 +58,8 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
     imageUrl,
     tipKey: d === undefined ? undefined : keccak256(stringToBytes(address)),
     tipRecipient: v.is(tipAddress, recipient) ? recipient : undefined,
+    // 送金先の変更で、元のタグを保ったまま署名し直すために使う。
+    event,
   };
 }
 

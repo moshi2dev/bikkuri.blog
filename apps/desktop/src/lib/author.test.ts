@@ -1,6 +1,6 @@
-import { verifyEvent, type Event } from "nostr-tools/pure";
+import { finalizeEvent, generateSecretKey, verifyEvent, type Event } from "nostr-tools/pure";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { nostrPubkey, publishArticle } from "./author";
+import { changeTipRecipient, nostrPubkey, publishArticle } from "./author";
 import { connectRelay } from "./nostr";
 
 const publish = vi.hoisted(() => vi.fn<(event: Event) => Promise<string>>());
@@ -91,4 +91,39 @@ test("空の記事と不正な送金先は署名せず、リレーの拒否も�
   mockDatabase();
   publish.mockRejectedValueOnce(new Error("rejected"));
   await expect(publishArticle(post)).rejects.toThrow("ARTICLE_RELAY_FAILED");
+});
+
+test("送金先の変更では、同じタグと本文のまま送金先だけを差し替えた新しい版を送る", async () => {
+  mockDatabase();
+  await publishArticle({ ...post, tipRecipient });
+  const [[article]] = publish.mock.calls;
+  const other = "0x4444444444444444444444444444444444444444";
+  await changeTipRecipient({ relayUrl: post.relayUrl, article, tipRecipient: other });
+  const [, [changed]] = publish.mock.calls;
+  expect(verifyEvent(structuredClone(changed))).toBe(true);
+  expect(changed).toMatchObject({ kind: 30023, pubkey: article.pubkey, content: post.content });
+  expect(changed.created_at).toBeGreaterThan(article.created_at);
+  expect(changed.tags).toEqual([article.tags[0], article.tags[1], ["jpyc-recipient", other]]);
+
+  await changeTipRecipient({ relayUrl: post.relayUrl, article: changed });
+  const [, , [removed]] = publish.mock.calls;
+  expect(removed.tags).toEqual(article.tags.slice(0, 2));
+  expect(removed.created_at).toBeGreaterThan(changed.created_at);
+});
+
+test("他人の記事、改ざんされた記事、不正な送金先では送金先を変更しない", async () => {
+  mockDatabase();
+  const others = finalizeEvent(
+    { kind: 30023, created_at: 1, tags: [["d", "a"]], content: "本文" },
+    generateSecretKey(),
+  );
+  const change = { relayUrl: post.relayUrl, article: others };
+  await expect(changeTipRecipient(change)).rejects.toThrow("INVALID_ARTICLE");
+  await expect(
+    changeTipRecipient({ ...change, article: { ...others, content: "改ざん" } }),
+  ).rejects.toThrow("INVALID_ARTICLE");
+  await expect(changeTipRecipient({ ...change, tipRecipient: "0x0" })).rejects.toThrow(
+    "INVALID_TIP_RECIPIENT",
+  );
+  expect(publish).not.toHaveBeenCalled();
 });
