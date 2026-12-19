@@ -1,0 +1,76 @@
+name: Release desktop
+
+on:
+  push:
+    tags:
+      - "desktop-v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            bundle: dmg
+            file: "dmg/*.dmg"
+          - runner: windows-latest
+            bundle: nsis
+            file: "nsis/*.exe"
+          - runner: ubuntu-24.04
+            bundle: deb
+            file: "deb/*.deb"
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev libssl-dev librsvg2-dev
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version: "24"
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Build installer
+        shell: bash
+        env:
+          OSU_AUTH_URL: https://osu-auth.bikkuri.moshi2.dev
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ vars.VITE_WALLETCONNECT_PROJECT_ID }}
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          printf '{"version":"%s"}\n' "$version" > apps/desktop/src-tauri/release.json
+          vp -C apps/desktop exec tauri build --ci --bundles ${{ matrix.bundle }} --config src-tauri/release.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.bundle }}
+          path: apps/desktop/src-tauri/target/release/bundle/${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/*.dmg installers/*.exe installers/*.deb \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
