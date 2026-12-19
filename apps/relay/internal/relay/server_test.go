@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -17,9 +18,48 @@ import (
 )
 
 func TestServer(t *testing.T) {
+	t.Run("NIP-11 の CORS とプリフライトに対応する", testNIP11CORS)
 	t.Run("再起動後は最新の未削除の投稿だけを返し、一時イベントは残さない", testPersistence)
 	t.Run("イベント配信中も購読と解除を繰り返せる", testConcurrentSubscriptions)
 	t.Run("終了時は接続を切断してから保存処理の完了を待つ", testCloseWaitsForStorage)
+}
+
+func testNIP11CORS(t *testing.T) {
+	handler := newServer(nil, config.Default())
+	tests := []struct {
+		name       string
+		method     string
+		accept     string
+		statusCode int
+	}{
+		{name: "リレー情報", method: http.MethodGet, accept: "application/nostr+json", statusCode: http.StatusOK},
+		{name: "プリフライト", method: http.MethodOptions, statusCode: http.StatusNoContent},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, "/", nil)
+			req.Header.Set("Origin", "http://localhost:5173")
+			req.Header.Set("Access-Control-Request-Method", "GET")
+			req.Header.Set("Access-Control-Request-Headers", "accept")
+			if tt.accept != "" {
+				req.Header.Set("Accept", tt.accept)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tt.statusCode {
+				t.Fatalf("status = %d, want %d", res.Code, tt.statusCode)
+			}
+			for header, want := range map[string]string{
+				"Access-Control-Allow-Origin":  "*",
+				"Access-Control-Allow-Headers": "*",
+				"Access-Control-Allow-Methods": "GET, OPTIONS",
+			} {
+				if got := res.Header().Get(header); got != want {
+					t.Errorf("%s = %q, want %q", header, got, want)
+				}
+			}
+		})
+	}
 }
 
 func testPersistence(t *testing.T) {

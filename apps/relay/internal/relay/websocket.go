@@ -40,11 +40,15 @@ func (s *server) Close() {
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	if req.Method == http.MethodOptions {
+		setNIP11CORSHeaders(w)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	// NIP-11: WebSocket と同じ URL で Accept ヘッダーに応じてリレー情報を返す
 	if req.Header.Get("Accept") == "application/nostr+json" {
 		w.Header().Set("Content-Type", "application/nostr+json")
-		// NIP-11: 別オリジンのクライアントからもリレー情報を取得できるようにする
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		setNIP11CORSHeaders(w)
 		json.NewEncoder(w).Encode(map[string]any{
 			"name":           "びっくりブログ",
 			"supported_nips": []int{1, 9, 11, 23, 40},
@@ -95,6 +99,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 		s.relay.handle(ctx, c, msg)
 	}
+}
+
+func setNIP11CORSHeaders(w http.ResponseWriter) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Headers", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
 }
 
 func (c *session) write(ctx context.Context, conn *websocket.Conn, writeTimeout time.Duration) {
