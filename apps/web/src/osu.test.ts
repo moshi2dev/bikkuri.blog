@@ -158,3 +158,40 @@ test("検索結果と照合した曲だけを AI の指定順で返す", async (
   expect(new URL(url).searchParams.get("g")).toBe("10");
   expect(options.headers).toMatchObject({ Authorization: "Bearer " + token });
 });
+
+test("記事本文の音楽の記述と照合し、無関係な人気曲で候補を埋めない", async () => {
+  const { finish, upstream } = await connect();
+  const cookie = sessionCookie(await finish());
+  const article = "本人は蓮ノ空女学院スクールアイドルクラブの楽曲を聴く。";
+  vi.mocked(complete).mockResolvedValueOnce(
+    JSON.stringify([
+      { kind: "genre", genre: 10 },
+      {
+        kind: "term",
+        query: "Hasunosora",
+        evidence: "蓮ノ空女学院スクールアイドルクラブの楽曲を聴く",
+      },
+      { kind: "term", query: "Highscore", evidence: "Highscore が好き" },
+    ]),
+  );
+  upstream.mockReturnValueOnce(
+    Response.json({
+      beatmapsets: [
+        { id: 1, title: "Highscore", artist: "Panda Eyes & Teminite" },
+        {
+          id: 2,
+          title: "Dream Believers",
+          artist: "蓮ノ空女学院スクールアイドルクラブ",
+          tags: "love-live hasunosora",
+        },
+      ],
+    }),
+  );
+  const response = await request("/api/osu/playlist", cookie, { article, model: "model" });
+  expect(await response.json()).toEqual([
+    { id: 2, title: "Dream Believers", artist: "蓮ノ空女学院スクールアイドルクラブ" },
+  ]);
+  expect(upstream).toHaveBeenCalledTimes(3);
+  const [url] = upstream.mock.calls[2];
+  expect(new URL(url).searchParams.get("q")).toBe("Hasunosora");
+});
