@@ -2,7 +2,7 @@
 import { Download } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
 import AppLink from "./AppLink.vue";
-import { latestRelease, loadDesktopDownloads } from "../lib/desktopRelease";
+import { latestRelease, loadDesktopDownloads, releasesPage } from "../lib/desktopRelease";
 
 const {
   data: downloads,
@@ -30,7 +30,7 @@ const {
           </AppLink>
         </li>
       </ul>
-      <AppLink v-if="isError || (!isPending && !downloads?.length)" :href="latestRelease" text>
+      <AppLink v-if="isError || (!isPending && !downloads?.length)" :href="releasesPage" text>
         GitHub のリリース
       </AppLink>
     </section>

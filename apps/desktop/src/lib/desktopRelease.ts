@@ -1,8 +1,16 @@
 import * as v from "valibot";
 
 const repository = "moshi2dev/bikkuri.blog";
-export const latestRelease = `https://github.com/${repository}/releases/latest`;
-const releaseSchema = v.object({ assets: v.array(v.object({ name: v.string() })) });
+export const releasesPage = `https://github.com/${repository}/releases`;
+export const latestRelease = `${releasesPage}/latest`;
+const releasesSchema = v.array(
+  v.object({
+    tag_name: v.string(),
+    draft: v.boolean(),
+    prerelease: v.boolean(),
+    assets: v.array(v.object({ name: v.string(), state: v.string() })),
+  }),
+);
 
 const installers = [
   { platform: "macOS（Apple Silicon）", asset: /^bikkuri\.blog_[\w.+-]+_aarch64\.dmg$/u },
@@ -11,18 +19,30 @@ const installers = [
   { platform: "Debian・Ubuntu（amd64）", asset: /^bikkuri\.blog_[\w.+-]+_amd64\.deb$/u },
 ];
 
-export function desktopDownloads(release: unknown) {
-  const { assets } = v.parse(releaseSchema, release);
+export function desktopDownloads(input: unknown) {
+  const releases = v
+    .parse(releasesSchema, input)
+    .filter(
+      ({ tag_name, draft, prerelease }) =>
+        /^desktop-v[\w.+-]+$/u.test(tag_name) && !draft && !prerelease,
+    );
   return installers.flatMap(({ platform, asset }) => {
-    const installer = assets.find(({ name }) => asset.test(name));
-    return installer
-      ? [{ platform, href: `${latestRelease}/download/${encodeURIComponent(installer.name)}` }]
-      : [];
+    for (const { tag_name, assets } of releases) {
+      const installer = assets.find(({ name, state }) => state === "uploaded" && asset.test(name));
+      if (installer)
+        return [
+          {
+            platform,
+            href: `${releasesPage}/download/${encodeURIComponent(tag_name)}/${encodeURIComponent(installer.name)}`,
+          },
+        ];
+    }
+    return [];
   });
 }
 
 export async function loadDesktopDownloads() {
-  const response = await fetch(`https://api.github.com/repos/${repository}/releases/latest`);
+  const response = await fetch(`https://api.github.com/repos/${repository}/releases?per_page=10`);
   if (!response.ok) throw new Error("DESKTOP_RELEASE_UNAVAILABLE");
   return desktopDownloads(await response.json());
 }
