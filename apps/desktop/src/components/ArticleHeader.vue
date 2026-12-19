@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ArrowLeft, FileText } from "@lucide/vue";
-import Popover from "primevue/popover";
-import { useTemplateRef } from "vue";
 import type { Article } from "../lib/articles";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
@@ -9,8 +7,8 @@ import ArticleMeta from "./ArticleMeta.vue";
 import ArticleTipPopover from "./ArticleTipPopover.vue";
 import IconButton from "./IconButton.vue";
 
-defineProps<{ article?: Article }>();
-const source = useTemplateRef<InstanceType<typeof Popover>>("source");
+defineProps<{ article?: Article; sourceVisible: boolean }>();
+defineEmits<{ toggleSource: [] }>();
 </script>
 
 <template>
@@ -19,12 +17,13 @@ const source = useTemplateRef<InstanceType<typeof Popover>>("source");
       <AppLink to="/#article-list-title" severity="secondary" text aria-label="記事一覧に戻る">
         <ArrowLeft :size="19" aria-hidden="true" />
       </AppLink>
-      <template v-if="article?.content">
-        <IconButton :icon="FileText" label="元のプロンプトを表示" @click="source?.toggle($event)" />
-        <Popover ref="source" aria-label="元のプロンプト">
-          <pre class="source-prompt" tabindex="0">{{ article.content }}</pre>
-        </Popover>
-      </template>
+      <IconButton
+        v-if="article?.content"
+        :icon="FileText"
+        label="元のプロンプトを表示"
+        :aria-pressed="sourceVisible"
+        @click="$emit('toggleSource')"
+      />
     </div>
     <div v-if="article" class="identity">
       <ArticleCover v-if="article.imageUrl" class="cover" :image-url="article.imageUrl" />
@@ -50,16 +49,6 @@ const source = useTemplateRef<InstanceType<typeof Popover>>("source");
 .navigation {
   display: flex;
   justify-self: start;
-}
-.source-prompt {
-  box-sizing: border-box;
-  width: min(32rem, 75vw);
-  max-height: 55dvh;
-  margin: 0;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  font: inherit;
 }
 .identity {
   grid-column: 2;
