@@ -5,7 +5,6 @@ import Menu from "primevue/menu";
 import { useId, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 
-defineProps<{ running: boolean }>();
 const router = useRouter();
 const menu = useTemplateRef<InstanceType<typeof Menu>>("menu");
 const id = useId();
@@ -17,7 +16,6 @@ const items = [{ label: "設定", command: () => router.push({ name: "settings" 
     severity="secondary"
     aria-haspopup="menu"
     :aria-controls="id"
-    :disabled="running"
     @click="menu?.toggle($event)"
   >
     <UserRound /> アカウント <ChevronDown />
