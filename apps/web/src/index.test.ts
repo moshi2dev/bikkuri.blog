@@ -11,7 +11,14 @@ test("未認証の API とコールバックを SPA に渡さない", async () =
   const callback = await app.request("/auth/callback?code=invalid", {}, env);
   expect(callback.headers.get("location")).toBe("/login?error=auth");
   expect(env.ASSETS.fetch).not.toHaveBeenCalled();
-  expect(await (await app.request("/login", {}, env)).text()).toBe("SPA");
+});
+
+test("静的ファイルから返すログイン画面にも配信時の制限を適用する", async () => {
+  const response = await app.request("/login", {}, env);
+  expect(await response.text()).toBe("SPA");
+  expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+  expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
 });
 
 test("POST は自サイトからの JSON だけを受け付ける", async () => {
