@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { ImageOff } from "@lucide/vue";
-import { ref, watch } from "vue";
+import { ImageOff, LoaderCircle } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import type { OgpCard } from "../lib/articleOgp";
+import { renderArticleOgp } from "../lib/renderArticleOgp";
 
-const props = defineProps<{ imageUrl?: string }>();
+const props = defineProps<{ imageUrl?: string; ogp?: OgpCard; generating?: boolean }>();
 const failed = ref(false);
-watch(
-  () => props.imageUrl,
-  () => (failed.value = false),
-);
+const source = computed(() => (props.ogp && renderArticleOgp(props.ogp)) ?? props.imageUrl);
+watch(source, () => (failed.value = false));
 </script>
 
 <template>
-  <span class="cover" aria-hidden="true">
+  <span class="cover">
+    <span v-if="generating" role="status" aria-label="OGP 画像を生成中">
+      <LoaderCircle class="spinner" :size="28" aria-hidden="true" />
+    </span>
     <img
-      v-if="imageUrl && !failed"
-      :key="imageUrl"
-      :src="imageUrl"
+      v-else-if="source && !failed"
+      :key="source"
+      :src="source"
       alt=""
       width="1200"
       height="630"
@@ -24,7 +27,7 @@ watch(
       referrerpolicy="no-referrer"
       @error="failed = true"
     />
-    <ImageOff v-else :size="28" />
+    <ImageOff v-else :size="28" aria-hidden="true" />
   </span>
 </template>
 
@@ -46,5 +49,15 @@ img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.8s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
