@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { articleGeneration, generateArticle } from "./articleGeneration";
-import { ERROR_CODES, getErrorMessage } from "./errors";
+import { ERROR_CODES } from "./errors";
 
 const { runPrompt } = vi.hoisted(() => ({ runPrompt: vi.fn() }));
 vi.mock("./ai", () => ({ ai: { runPrompt } }));
@@ -23,9 +23,7 @@ test("失敗理由を残し、自動では再試行せず、再試行時は新�
 
   await generateArticle("retry-test", generation, "記事", "dev", models);
   expect(generation.status).toBe("failed");
-  expect(generation.error).toBe(
-    getErrorMessage(ERROR_CODES.RESPONSE_TIMEOUT, ERROR_CODES.REQUEST_FAILED),
-  );
+  expect(generation.error).toBe("モデルの応答がタイムアウトしました。");
   expect(generation.blocks).toHaveLength(1);
   expect(runPrompt).toHaveBeenCalledTimes(1);
 

@@ -39,7 +39,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.INVALID_TIP_RECIPIENT]: "0x で始まる有効な送金先アドレスを入力してください。",
   [ERROR_CODES.INVALID_ARTICLE_RESULT]:
     "モデルから届いた記事データが不完全か、表示できない形式でした。",
-  [ERROR_CODES.RESPONSE_TIMEOUT]: "モデルの応答が時間内に届きませんでした。",
+  [ERROR_CODES.RESPONSE_TIMEOUT]: "モデルの応答がタイムアウトしました。",
   [ERROR_CODES.RESPONSE_OFFLINE]:
     "モデルに接続できませんでした。インターネット接続を確認してください。",
   [ERROR_CODES.RESPONSE_SESSION_EXPIRED]: isWeb
