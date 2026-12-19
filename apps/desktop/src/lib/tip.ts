@@ -52,6 +52,17 @@ export const tipSettings = v.object({
 
 export const walletConnectProjectId = v.pipe(v.string(), v.minLength(1));
 
+// 前回のセッションが保存されていると、モーダルを出さずにその口座へ接続してしまうため、
+// 接続ボタンでは必ず切断してから選び直してもらう。
+export async function connectWalletSession(provider: {
+  session?: unknown;
+  disconnect(): Promise<void>;
+  connect(): Promise<void>;
+}) {
+  if (provider.session) await provider.disconnect();
+  await provider.connect();
+}
+
 export const bangPrices = [
   { name: "青", color: "#2563eb", amount: "10" },
   { name: "黄色", color: "#eab308", amount: "30" },

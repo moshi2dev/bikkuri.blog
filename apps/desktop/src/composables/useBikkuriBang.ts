@@ -18,6 +18,7 @@ import {
   tipChain,
   tipDeploymentBlock,
   bangPrices,
+  connectWalletSession,
   formatTipTotal,
   hasTipTransfer,
   tipAddress,
@@ -243,7 +244,7 @@ function createBikkuriBang() {
         showQrModal: true,
       });
       if (start !== revision) return;
-      if (!provider.session) await provider.connect();
+      await connectWalletSession(provider);
       if (start !== revision) return;
       if (!provider.session) {
         walletMessage.value = "ウォレットに接続できませんでした。";
