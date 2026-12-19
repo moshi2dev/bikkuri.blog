@@ -6,13 +6,32 @@ import { renderArticleOgp } from "../lib/renderArticleOgp";
 
 const props = defineProps<{ imageUrl?: string; ogp?: OgpCard; generating?: boolean }>();
 const failed = ref(false);
-const source = computed(() => (props.ogp && renderArticleOgp(props.ogp)) ?? props.imageUrl);
+const rendered = ref<string>();
+const rendering = ref(false);
+const source = computed(() => rendered.value ?? props.imageUrl);
+watch(
+  () => props.ogp,
+  async (card, _, cleanup) => {
+    rendered.value = undefined;
+    rendering.value = !!card;
+    if (!card) return;
+    let active = true;
+    cleanup(() => (active = false));
+    try {
+      const image = await renderArticleOgp(card).catch(() => undefined);
+      if (active) rendered.value = image;
+    } finally {
+      if (active) rendering.value = false;
+    }
+  },
+  { immediate: true },
+);
 watch(source, () => (failed.value = false));
 </script>
 
 <template>
   <span class="cover">
-    <span v-if="generating" role="status" aria-label="OGP 画像を生成中">
+    <span v-if="generating || rendering" role="status" aria-label="OGP 画像を生成中">
       <LoaderCircle class="spinner" :size="28" aria-hidden="true" />
     </span>
     <img
