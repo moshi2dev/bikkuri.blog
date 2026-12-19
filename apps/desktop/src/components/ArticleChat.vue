@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { ArrowUp, LoaderCircle, Trash2 } from "@lucide/vue";
+import { ArrowUp, LoaderCircle, RefreshCw, Trash2 } from "@lucide/vue";
 import { webSearch } from "../lib/articleChatWebSearch";
 import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
 import { computed, onScopeDispose, ref } from "vue";
-import { ai, type Model } from "../lib/ai";
+import { ai, type Model, type Reply } from "../lib/ai";
 import {
   articleChatContext,
+  articleRegenerationContext,
   parseArticleChatReply,
-  type ArticleEdit,
+  type ArticleChanges,
 } from "../lib/articleChatEdit";
-import type { ArticleBlock } from "../lib/articleDocument";
+import type { GeneratedArticle } from "../lib/articleDocument";
 import {
   clearArticleConversation,
   readArticleConversation,
@@ -29,8 +30,9 @@ import ModelPicker from "./ModelPicker.vue";
 
 const props = defineProps<{
   articleId: string;
-  blocks: ArticleBlock[];
-  applyEdits: (edits: ArticleEdit[]) => void;
+  article: GeneratedArticle;
+  applyChanges: (changes: ArticleChanges) => void;
+  regenerate: (reply: Reply) => void;
   models: Model[];
   model: string;
 }>();
@@ -41,6 +43,7 @@ const messages = ref<Message[]>(readArticleConversation(props.articleId));
 const error = ref("");
 const loading = ref(false);
 const running = ref(false);
+const regenerateMode = ref(false);
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 let disposed = false;
@@ -70,13 +73,16 @@ async function send() {
   running.value = true;
   error.value = "";
   const question = { role: "user", content } as const;
-  const blocks = props.blocks;
-  const context = articleChatContext(blocks);
+  const article = props.article;
+  const blocks = article.blocks;
+  const css = article.css;
+  const regenerating = regenerateMode.value;
+  const context = regenerating ? articleRegenerationContext(article) : articleChatContext(article);
   try {
     const reply = await ai.runPrompt(
       {
         model: selectedModel.value,
-        article: false,
+        article: regenerating,
         webSearch: webSearch.value,
         messages: recentConversation(messages.value, question, { role: "user", content: context }),
       },
@@ -84,10 +90,14 @@ async function send() {
     );
     if (disposed) return;
     if (!reply.text.trim()) throw new Error(ERROR_CODES.RESPONSE_FAILED);
-    const { answer, edits } = parseArticleChatReply(reply.text, blocks.length);
-    if (edits.length) {
-      if (props.blocks !== blocks) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
-      props.applyEdits(edits);
+    const { answer, changes } = regenerating
+      ? { answer: "記事を再生成しました。", changes: undefined }
+      : parseArticleChatReply(reply.text, blocks.length);
+    if (regenerating || changes?.edits.length || changes?.css) {
+      if (props.article !== article || article.blocks !== blocks || article.css !== css)
+        throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+      if (changes) props.applyChanges(changes);
+      else props.regenerate(reply);
     }
     const updated: Message[] = [
       ...messages.value,
@@ -97,6 +107,7 @@ async function send() {
     saveArticleConversation(props.articleId, updated);
     messages.value = updated;
     messageInput.value = "";
+    regenerateMode.value = false;
   } catch (cause) {
     error.value = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
   } finally {
@@ -113,6 +124,15 @@ function sendShortcut(event: KeyboardEvent) {
 
 <template>
   <ChatDock>
+    <template #actions>
+      <IconButton
+        :icon="RefreshCw"
+        label="記事全体を再生成するモード"
+        :aria-pressed="regenerateMode"
+        :disabled="disabled"
+        @click="regenerateMode = !regenerateMode"
+      />
+    </template>
     <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
       <li v-for="(message, index) in messages" :key="index" :class="message.role">
         <span class="speaker">{{ message.role === "user" ? "質問：" : "返答：" }}</span>
@@ -129,8 +149,8 @@ function sendShortcut(event: KeyboardEvent) {
         fluid
         auto-resize
         rows="2"
-        aria-label="記事への質問"
-        placeholder="記事について質問する"
+        :aria-label="regenerateMode ? '記事を再生成する指示' : '記事への質問'"
+        :placeholder="regenerateMode ? '記事を再生成する指示' : '記事について質問する'"
         maxlength="12000"
         required
         :disabled="disabled"
@@ -157,7 +177,7 @@ function sendShortcut(event: KeyboardEvent) {
           :icon="running ? LoaderCircle : ArrowUp"
           type="submit"
           primary
-          :label="running ? '返答を待っています' : '送信'"
+          :label="running ? '返答を待っています' : regenerateMode ? '記事を再生成' : '送信'"
           aria-keyshortcuts="Control+Enter Meta+Enter"
           :aria-busy="running"
           :class="{ 'chat-sending': running }"

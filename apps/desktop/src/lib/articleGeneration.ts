@@ -3,7 +3,8 @@ import { articleStream, type GeneratedArticle } from "./articleDocument";
 import { sanitizeArticleBlock } from "./articlePreview";
 import { ai, type Model } from "./ai";
 import { ERROR_CODES, getErrorMessage } from "./errors";
-import type { ArticleEdit } from "./articleChatEdit";
+import type { ArticleChanges } from "./articleChatEdit";
+import type { Reply } from "./ai";
 
 type Generation = GeneratedArticle & {
   status: "idle" | "building" | "ready" | "failed";
@@ -16,17 +17,49 @@ type Generation = GeneratedArticle & {
 const generations = new Map<string, Generation>();
 const cacheKey = (id: string) => `bikkuri.article-generation:${id}`;
 
-export function editArticle(id: string, generation: Generation, edits: ArticleEdit[]) {
+function updateArticle(id: string, generation: Generation, article: GeneratedArticle) {
   if (generation.status !== "ready" || generations.get(id) !== generation)
     throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
-  const blocks = [...generation.blocks];
+  localStorage.setItem(cacheKey(id), JSON.stringify({ ...generation, ...article }));
+  Object.assign(generation, article);
+}
+
+export function editArticle(id: string, generation: Generation, { edits, css }: ArticleChanges) {
+  const blocks = edits.length ? [...generation.blocks] : generation.blocks;
   for (const { index, html } of edits) {
     const block = sanitizeArticleBlock(html);
     if (!block || !blocks[index]) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
     blocks[index] = block;
   }
-  localStorage.setItem(cacheKey(id), JSON.stringify({ ...generation, blocks }));
-  generation.blocks = blocks;
+  updateArticle(id, generation, {
+    blocks,
+    css: css ? `${generation.css}\n${css}` : generation.css,
+    citations: generation.citations,
+  });
+}
+
+export function regenerateArticle(id: string, generation: Generation, reply: Reply) {
+  const article: GeneratedArticle = {
+    css: "",
+    blocks: [],
+    citations: reply.citations ?? generation.citations,
+  };
+  try {
+    const stream = articleStream((piece) => {
+      if ("css" in piece) article.css = piece.css;
+      else {
+        const block = sanitizeArticleBlock(piece.html);
+        if (!block) throw new Error();
+        article.blocks.push(block);
+      }
+    });
+    stream.push(reply.text);
+    stream.finish();
+    if (!article.blocks.length) throw new Error();
+  } catch {
+    throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+  }
+  updateArticle(id, generation, article);
 }
 
 export function clearArticleGeneration(id: string) {

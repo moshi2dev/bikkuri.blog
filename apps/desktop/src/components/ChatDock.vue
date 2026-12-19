@@ -45,6 +45,7 @@ async function close() {
       <ActionBar class="chat-panel-header">
         <strong>この記事について質問</strong>
         <template #end>
+          <slot name="actions" />
           <IconButton :icon="X" label="質問パネルを閉じる" @click="close" />
         </template>
       </ActionBar>

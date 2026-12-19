@@ -2,10 +2,15 @@
 import Button from "primevue/button";
 import { useToast } from "primevue/usetoast";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { articleGeneration, editArticle, generateArticle } from "../lib/articleGeneration";
-import type { ArticleEdit } from "../lib/articleChatEdit";
+import {
+  articleGeneration,
+  editArticle,
+  generateArticle,
+  regenerateArticle,
+} from "../lib/articleGeneration";
+import type { ArticleChanges } from "../lib/articleChatEdit";
 import { articleModel, listArticleModels } from "../lib/articleModel";
-import type { Model } from "../lib/ai";
+import type { Model, Reply } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";
@@ -16,8 +21,11 @@ const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>
 const initial = articleGeneration(props.id);
 const generation = shallowRef(initial.status === "idle" ? undefined : initial);
 const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
-function applyEdits(edits: ArticleEdit[]) {
-  if (generation.value) editArticle(props.id, generation.value, edits);
+function applyChanges(changes: ArticleChanges) {
+  if (generation.value) editArticle(props.id, generation.value, changes);
+}
+function regenerate(reply: Reply) {
+  if (generation.value) regenerateArticle(props.id, generation.value, reply);
 }
 const choices = ref<Model[]>([]);
 const loading = ref(false);
@@ -97,8 +105,9 @@ watch(
     <ArticleChat
       v-if="generation?.status === 'ready'"
       :article-id="id"
-      :blocks="generation.blocks"
-      :apply-edits="applyEdits"
+      :article="generation"
+      :apply-changes="applyChanges"
+      :regenerate="regenerate"
       :models="generation.models"
       :model="generation.model"
     />
