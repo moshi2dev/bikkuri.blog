@@ -13,26 +13,33 @@ export OPENCODE_DISABLE_MODELS_FETCH=1
 
 prompt="$RUNNER_TEMP/prompt"
 cat .github/issue-agent/prompt.md > "$prompt"
-jq '.issue | {number, title, body}' "$GITHUB_EVENT_PATH" >> "$prompt"
+jq -r '.issue | "#\(.number) \(.title)\n\(.body // "")"' "$GITHUB_EVENT_PATH" >> "$prompt"
 
 # 生成されたコードはネットワークとシークレットのないコンテナ内でのみ実行する。
 run_vp() {
   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
-    -v "$work:/work" -w /work node:24-bookworm node_modules/.bin/vp "$@"
+    -v "$work:/work" -w /work node:24-bookworm node_modules/.bin/vp "$@" > "$RUNNER_TEMP/check.log" 2>&1
 }
 
+# イメージ取得に失敗した場合はモデルを呼び出さない。
+docker pull node:24-bookworm
 for attempt in 1 2; do
   opencode run --pure --dir "$source_dir" --format json --title "Issue #$ISSUE_NUMBER" < "$prompt" |
     jq -esr '
-      last(.[] | select(.type == "step_finish")).part as $finish |
+      [.[] | select(.type == "step_finish").part] as $steps |
+      ([$steps[].tokens.input] | add) as $input |
+      ([$steps[].tokens.output] | add) as $output |
+      ("OpenCode steps=\($steps | length) input=\($input) output=\($output)\n" | stderr) as $_ |
+      $steps[-1] as $finish |
       if any(.[]; .type == "error") or $finish.reason != "stop" then error("OpenCode did not finish")
-      else last(.[] | select(.type == "text" and .part.messageID == $finish.messageID)).part.text end
-    ' > "$solution/message"
-  title=$(head -n 1 "$solution/message")
-  if ! grep -Eq '^[a-z]+(\([a-z0-9_-]+\))?!?: .+' <<< "$title"; then
-    echo "対応保留、または PR タイトルが不正です。" >&2
-    exit 1
-  fi
+      else
+        [.[] | select(.type == "text" and .part.messageID == $finish.messageID) | .part.text]
+        | join("\n") | gsub("\r\n"; "\n") | sub("^\\s+"; "")
+        | split("\n")
+        | .[0] |= ((. // "") | sub("^#+\\s+"; "") | gsub("^[*`]+|[*`\\s]+$"; ""))
+        | join("\n")
+      end
+    ' > "$RUNNER_TEMP/answer"
 
   # キャッシュを含む検証時の書き込みは次の OpenCode 実行に持ち込まない。
   work="$RUNNER_TEMP/check-$attempt"
@@ -43,19 +50,46 @@ for attempt in 1 2; do
     fi
   done
   # 整形後の差分を保存し、テストが生成したファイルは含めない。
-  if run_vp check --fix > "$RUNNER_TEMP/check.log" 2>&1 &&
-    git --work-tree="$work" add -A -- . ':!**/node_modules/**' &&
-    run_vp test >> "$RUNNER_TEMP/check.log" 2>&1; then
+  status=0
+  run_vp check --fix || status=$?
+  if [[ $status == 0 ]]; then
+    git --work-tree="$work" add -A -- . ':!**/node_modules/**'
+    run_vp test || status=$?
+  fi
+  if [[ $status == 0 ]]; then
     git diff --cached --check
     git diff --cached --binary > "$solution/changes.patch"
     if [[ ! -s $solution/changes.patch ]]; then
-      echo "変更がありません。" >&2
+      echo "変更がありません。OpenCode の最終回答（冒頭）" >&2
+      jq -Rrs '"回答 " + (.[:500] | gsub("[[:cntrl:]]|##"; " "))' "$RUNNER_TEMP/answer" >&2
       exit 1
+    fi
+    # 回答の書式だけを理由に、検証済みの差分を捨てたり再生成したりしない。
+    title=$(head -n 1 "$RUNNER_TEMP/answer")
+    if grep -Eq '^[a-z]+(\([a-z0-9_-]+\))?!?: .+' <<< "$title"; then
+      cp "$RUNNER_TEMP/answer" "$solution/message"
+    else
+      echo "Issue から PR タイトルを補います。"
+      scope=$(git diff --cached --name-only | sed -nE 's#^(apps|packages)/([a-z0-9_-]+)/.*#(\2)#p' | sort -u)
+      if [[ $scope == *$'\n'* ]]; then scope=""; fi
+      jq -r --arg scope "$scope" '
+        .issue.title | (if startswith("feat:") then "feat" else "fix" end)
+        + $scope + ": " + sub("^(bug|fix|feat): *"; "")
+      ' "$GITHUB_EVENT_PATH" > "$solution/message"
+      cat "$RUNNER_TEMP/answer" >> "$solution/message"
     fi
     exit 0
   fi
-  echo "検証に失敗しました。現在の修正を見直してください。検証ログ末尾" >> "$prompt"
-  tail -c 16000 "$RUNNER_TEMP/check.log" >> "$prompt"
+  # Docker の起動失敗やシグナルによる終了をモデルに再調査させない。
+  if (( status >= 125 || attempt == 2 )); then
+    tail -c 16000 "$RUNNER_TEMP/check.log" >&2
+    exit "$status"
+  fi
+  # 会話履歴や成功した工程のログは渡さず、変更済みのファイルから再開する。
+  {
+    echo "実装済みです。次の変更ファイルと検証エラーに絞って修正してください。"
+    git --work-tree="$source_dir" status --porcelain --untracked-files=all | sed -n '1,30p'
+    echo "検証ログ末尾"
+    tail -c 4000 "$RUNNER_TEMP/check.log"
+  } >> "$prompt"
 done
-tail -c 16000 "$RUNNER_TEMP/check.log" >&2
-exit 1
