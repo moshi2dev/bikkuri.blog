@@ -20,6 +20,8 @@ use super::{
     ERROR_REQUEST_FAILED, ERROR_RESPONSE_FAILED,
 };
 
+const ARTICLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
 const RESOURCE: &str = "https://api.openai.com/v1";
 const ARTICLE_INSTRUCTIONS: &str = include_str!("prompts/article.txt");
 const QUESTION_INSTRUCTIONS: &str = include_str!("prompts/question.txt");
@@ -71,7 +73,7 @@ pub async fn list_models() -> Result<Vec<Model>, String> {
         .await
         .map_err(|_| ERROR_MODEL_LIST_FAILED.to_owned())?
         .map_err(|_| ERROR_MODEL_LIST_FAILED.to_owned())?;
-    let client = client(credential.access_token, Duration::from_secs(15))?;
+    let client = client(credential.access_token, Some(Duration::from_secs(15)))?;
     let model_list: ChatGptModelList = client
         .models()
         .list_byot()
@@ -97,7 +99,12 @@ pub async fn run_prompt(
     on_delta: tauri::ipc::Channel<String>,
 ) -> Result<ChatResponse, String> {
     let request = create_response_request(model, messages, web_search, article);
-    run_response(request, |delta| {
+    let timeout = if article {
+        ARTICLE_TIMEOUT
+    } else {
+        PROMPT_TIMEOUT
+    };
+    run_response(request, timeout, |delta| {
         on_delta
             .send(delta.to_owned())
             .map_err(|_| ERROR_RESPONSE_FAILED.to_owned())
@@ -119,26 +126,41 @@ pub(crate) async fn run_playlist_prompt(
         false,
     );
     request.instructions = None;
-    run_response(request, |_| Ok(())).await
+    run_response(request, PROMPT_TIMEOUT, |_| Ok(())).await
 }
 
 async fn run_response(
     request: CreateResponse,
+    timeout: Duration,
     on_delta: impl FnMut(&str) -> Result<(), String>,
 ) -> Result<ChatResponse, String> {
     let credential = tauri::async_runtime::spawn_blocking(get_usable_credential)
         .await
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())??;
-    let client = client(credential.access_token, Duration::from_secs(120))?;
-    let events = client
-        .responses()
-        // ChatGPT can send event types newer than the SDK's generated enum.
-        // Keep the SDK's HTTP/SSE transport, but decode events as JSON values
-        // so an unfamiliar event does not discard the entire response.
-        .create_stream_byot(request)
+    let client = client(credential.access_token, None)?;
+    // The SDK turns transport errors into strings during streaming.
+    // Apply one deadline to both opening and reading the stream.
+    with_response_timeout(timeout, async {
+        let events = client
+            .responses()
+            // ChatGPT can send event types newer than the SDK's generated enum.
+            // Keep the SDK's HTTP/SSE transport, but decode events as JSON values
+            // so an unfamiliar event does not discard the entire response.
+            .create_stream_byot(request)
+            .await
+            .map_err(|error| response_error(&error, ERROR_REQUEST_FAILED))?;
+        read_response_stream(events, on_delta).await
+    })
+    .await
+}
+
+async fn with_response_timeout(
+    timeout: Duration,
+    response: impl std::future::Future<Output = Result<ChatResponse, String>>,
+) -> Result<ChatResponse, String> {
+    tokio::time::timeout(timeout, response)
         .await
-        .map_err(|error| response_error(&error, ERROR_REQUEST_FAILED))?;
-    read_response_stream(events, on_delta).await
+        .map_err(|_| "RESPONSE_TIMEOUT".to_owned())?
 }
 
 fn response_error(error: &OpenAIError, fallback: &str) -> String {
@@ -198,17 +220,20 @@ fn create_response_request(
     }
 }
 
-fn client(access_token: String, timeout: Duration) -> Result<Client<OpenAIConfig>, String> {
+fn client(access_token: String, timeout: Option<Duration>) -> Result<Client<OpenAIConfig>, String> {
     client_with_api_base(access_token, timeout, RESOURCE)
 }
 
 fn client_with_api_base(
     access_token: String,
-    timeout: Duration,
+    timeout: Option<Duration>,
     api_base: &str,
 ) -> Result<Client<OpenAIConfig>, String> {
-    let http_client = reqwest_13::Client::builder()
-        .timeout(timeout)
+    let mut builder = reqwest_13::Client::builder();
+    if let Some(timeout) = timeout {
+        builder = builder.timeout(timeout);
+    }
+    let http_client = builder
         .build()
         .map_err(|_| ERROR_REQUEST_FAILED.to_owned())?;
     let config = OpenAIConfig::new()
@@ -318,6 +343,27 @@ mod tests {
     use serde_json::json;
     use std::{net::TcpListener, sync::mpsc, thread, time::Duration};
     use tiny_http::{Header, Response, Server};
+
+    #[test]
+    fn reports_timeout_after_partial_output() {
+        use futures_util::{stream, StreamExt};
+
+        let events = stream::iter([Ok(json!({
+            "type": "response.output_text.delta", "delta": "途中"
+        }))])
+        .chain(stream::pending());
+        let mut text = String::new();
+        let response = read_response_stream(Box::pin(events), |delta| {
+            text.push_str(delta);
+            Ok(())
+        });
+        let result = tauri::async_runtime::block_on(super::with_response_timeout(
+            Duration::from_millis(10),
+            response,
+        ));
+        assert_eq!(text, "途中");
+        assert_eq!(result.unwrap_err(), "RESPONSE_TIMEOUT");
+    }
 
     #[test]
     fn accepts_http_url_citations() {
@@ -501,7 +547,7 @@ mod tests {
         );
         let client = client_with_api_base(
             "test-token".to_owned(),
-            Duration::from_secs(5),
+            Some(Duration::from_secs(5)),
             &format!("http://{address}/v1"),
         )
         .unwrap();
