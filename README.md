@@ -1,5 +1,9 @@
 # bikkuri.blog
 
+> [!NOTE]
+> コードフリーズ時点でのコミットハッシュ:
+> [50879e934e414d1c81f68d1bdb9972fb9aba3f13](https://github.com/moshi2dev/bikkuri.blog/commit/50879e934e414d1c81f68d1bdb9972fb9aba3f13)
+
 Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。
 デスクトップアプリは Tauri と Vue で構成しています。
 部内向けの [Web 版の開発と公開手順](apps/web/README.md) もあります。
@@ -39,6 +43,55 @@ Server = https://github.com/moshi2dev/bikkuri.blog/releases/latest/download
 ```bash
 sudo pacman -Sy bikkuri-blog
 ```
+
+---
+
+## 解説
+
+### 思想
+
+- Nostr を使った分散型のブログシステム
+- JPYC を使った投げ銭
+
+AI 生成記事が世の中にははびこっていますが、要するにそういう記事が好きな人が多いとのことかとお思います。我々は、そういう需要があると考え、プロンプトだけ入れたら記事本文とレイアウトを生成する仕組みを作りました。
+
+記事は Nostr リレーに投稿され、読者はアプリで記事を開くと、プロンプトを使って本文とレイアウトが生成されます。
+
+また、記事には投げ銭ボタンがあり、読者は JPYC を送金できます。JPYC は最近流行っている仮想通貨です。
+
+### 構成図
+
+著者は記事のタイトルと生成用のプロンプトを Nostr リレーに投稿します。
+読者が記事を開くと、アプリはそのプロンプトを使って本文とレイアウトを生成します。
+
+```mermaid
+flowchart LR
+    subgraph clients["共通の Vue 画面"]
+        desktop["デスクトップ版<br/>Tauri"]
+        web["Web 版<br/>ブラウザ"]
+    end
+
+    desktop -->|記事生成| openai["OpenAI API"]
+    clients --> wallet["ウォレット"] -->|JPYC 送金| contract["びっくりバン<br/>Polygon"]
+    desktop <-->|投稿・取得| relay["Nostr リレー<br/>Go"]
+    web <-->|投稿・取得| relay
+    relay ---|保存| db[("Badger")]
+    web --> api["Web 版 API<br/>Cloudflare Workers"]
+    api -->|ログイン| keycloak["411 部内認証<br/>Keycloak"]
+    api -->|記事生成| sakura["さくらの AI Engine"]
+    api --->|音楽連携| auth["osu! 認証 Worker"]
+    desktop -->|音楽連携| auth
+```
+
+### 記事生成
+
+プロンプトをもとに、AI は HTML と CSS を生成します。いわゆる「Generative UI」です。AIをバックエンドで呼び出して、HTMLを生成し、本物のブログサイトのような見た目を流動的に生成します。記事のプロンプトに応じて、その本人に合った見た目、内容の記事が動的に生成されます。
+
+### どこまで作ったか
+
+全部
+
+---
 
 ## 開発
 
