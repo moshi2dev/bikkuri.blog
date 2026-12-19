@@ -105,10 +105,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" installers/*.dmg installers/*.exe installers/*.deb \
-            installers/*.pkg.tar.zst installers/bikkuri.db \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
+          assets=(installers/*.dmg installers/*.exe installers/*.deb installers/*.pkg.tar.zst installers/bikkuri.db)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
+          fi
 
   publish:
     needs: release
