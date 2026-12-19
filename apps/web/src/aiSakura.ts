@@ -37,6 +37,7 @@ export async function chat(
   model: string,
   messages: Message[],
   options: ChatOptions,
+  signal = AbortSignal.timeout(300_000),
 ) {
   if (!isModel(model)) throw new Error("RESPONSE_MODEL_UNAVAILABLE");
   if (!env.SAKURA_TOKEN) throw new Error("RESPONSE_SERVICE_UNAVAILABLE");
@@ -50,7 +51,7 @@ export async function chat(
       max_tokens: options.stream ? 16_384 : 4096,
     }),
     redirect: "manual",
-    signal: AbortSignal.timeout(300_000),
+    signal,
   });
 }
 

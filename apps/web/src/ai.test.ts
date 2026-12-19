@@ -15,6 +15,7 @@ const upstream = vi.fn<typeof fetch>();
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetAllMocks();
+  vi.useRealTimers();
 });
 
 function post(body: unknown) {
@@ -87,6 +88,19 @@ function query(id = "call-1", term = "桜 名所", args = JSON.stringify({ query
 function request(index: number) {
   return JSON.parse(upstream.mock.calls[index][1]?.body as string);
 }
+
+test("記事は調査の完了前に接続を開き、調査が長引いたら本文の生成に進む", async () => {
+  vi.useFakeTimers();
+  upstream.mockImplementationOnce(() => new Promise<Response>(() => {}));
+  upstream.mockResolvedValueOnce(stream('{"css":"article{}"}\n{"html":"<section>本文</section>"}'));
+
+  const response = await post({ ...input, article: true });
+  expect(response.status).toBe(200);
+  const result = response.text();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(request(1)).toMatchObject({ stream: true });
+  expect(await result).toContain('"searchUnavailable":true');
+});
 
 test("記事は検索語だけを送信し、本文で引用した URL だけを出典に返す", async () => {
   const url = "https://example.org/park";

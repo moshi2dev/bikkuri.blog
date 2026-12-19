@@ -1,6 +1,6 @@
 import { createParser } from "eventsource-parser";
 import type { AiClient, Reply } from "./ai";
-import { ERROR_CODES } from "./errors";
+import { ERROR_CODES, isErrorCode } from "./errors";
 import { webRequest } from "./webRequest";
 
 export const webAi: AiClient = {
@@ -20,7 +20,10 @@ export const webAi: AiClient = {
         } else if (event === "done") {
           const { citations, searchUnavailable } = JSON.parse(data);
           reply = { text, citations, searchUnavailable };
-        } else throw new Error(ERROR_CODES.RESPONSE_FAILED);
+        } else
+          throw new Error(
+            event === "error" && isErrorCode(data) ? data : ERROR_CODES.RESPONSE_FAILED,
+          );
       },
     });
     const decoder = new TextDecoder();
