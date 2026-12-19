@@ -24,6 +24,14 @@ it("applies presentation changes separately from article HTML", () => {
   });
 });
 
+it("routes a full rewrite to article generation instead of displaying the routing response", () => {
+  expect(parseArticleChatReply("ARTICLE_REGENERATE\n", 1)).toEqual({
+    answer: "",
+    changes: { edits: [] },
+    regenerate: true,
+  });
+});
+
 it("keeps chat context within the user message limit", () => {
   const text = "記事".repeat(1000);
   const blocks = Array.from({ length: 20 }, () => ({ html: `<section>${text}</section>`, text }));

@@ -14,6 +14,8 @@ export function articleChatContext({ blocks, css }: GeneratedArticle) {
     "強調には <mark>、記事内の引用には <blockquote> を使ってください。",
     "配色、フォント、余白など見た目の変更を依頼されたら、本文は書き直さず、回答末尾に article-style コードブロックで新しい CSS を返してください。",
     "article-style の直後に改行して CSS を書き、``` で閉じてください。既存 CSS は維持され、新しい CSS が末尾に追加されます。",
+    "記事全体の書き直しや、構成とスタイルを一緒に変える依頼には、記事の下書きではなく ARTICLE_REGENERATE だけを返してください。",
+    "変更を頼まれたときは article-edits、article-style、ARTICLE_REGENERATE のいずれかを必ず返してください。質問や引用だけなら普通に回答してください。",
     `既存 CSS の先頭:\n${css.slice(0, 2_000)}\n記事のブロック:`,
   ].join("\n");
   const excerpts: string[] = [];
@@ -43,7 +45,9 @@ export function articleRegenerationContext({ blocks }: GeneratedArticle) {
 export function parseArticleChatReply(
   text: string,
   blockCount: number,
-): { answer: string; changes: ArticleChanges } {
+): { answer: string; changes: ArticleChanges; regenerate?: true } {
+  if (text.trim() === "ARTICLE_REGENERATE")
+    return { answer: "", changes: { edits: [] }, regenerate: true };
   const event = /(?:^|\n)```article-(edits|style)[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/u.exec(
     text.trim(),
   );
