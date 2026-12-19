@@ -126,6 +126,7 @@ watch(
     </div>
     <ArticleChat
       v-if="generation?.status === 'ready'"
+      :article-id="id"
       :context="context"
       :models="generation.models"
       :model="generation.model"

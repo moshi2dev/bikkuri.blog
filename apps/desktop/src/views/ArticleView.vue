@@ -10,6 +10,7 @@ import ArticleHeader from "../components/ArticleHeader.vue";
 import IconButton from "../components/IconButton.vue";
 import OpenInApp from "../components/OpenInApp.vue";
 import { articleQuery } from "../lib/articleQueries";
+import { clearArticleConversation } from "../lib/articleConversationCache";
 import { clearArticleGeneration } from "../lib/articleGeneration";
 import { relayUrl } from "../lib/relaySettings";
 import { useCopyArticleLink } from "../lib/useCopyArticleLink";
@@ -36,6 +37,7 @@ function deleteCache() {
   const id = deletingId.value;
   if (!id) return;
   clearArticleGeneration(id);
+  clearArticleConversation(id);
   deleted.value.set(id, (deleted.value.get(id) ?? 0) + 1);
   deletingId.value = undefined;
 }
@@ -81,7 +83,7 @@ function deleteCache() {
       :auto-generate="!deleted.has(article.id)"
     />
     <Dialog v-model:visible="confirmDelete" modal header="生成キャッシュを削除">
-      <p>この端末の生成結果を削除します。公開記事は削除されません。</p>
+      <p>この端末の生成結果と対話を削除します。公開記事は削除されません。</p>
       <template #footer>
         <Button
           type="button"
