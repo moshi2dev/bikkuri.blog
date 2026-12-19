@@ -13,8 +13,9 @@ import GeneratedArticleView from "./GeneratedArticleView.vue";
 import ModelPicker from "./ModelPicker.vue";
 import OsuPlayer from "./OsuPlayer.vue";
 
-const props = defineProps<{ id: string; prompt: string }>();
-const generation = shallowRef<ReturnType<typeof articleGeneration>>();
+const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>();
+const initial = articleGeneration(props.id);
+const generation = shallowRef(initial.status === "idle" ? undefined : initial);
 const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
 const choices = ref<Model[]>([]);
 const draft = ref("");
@@ -27,10 +28,10 @@ onScopeDispose(() => (disposed = true));
 
 function activate(model: string, retry = false) {
   if (disposed || !session.value.canRunPrompts) return;
-  const next = articleGeneration(JSON.stringify([props.id, model]));
+  const next = articleGeneration(props.id);
   generation.value = next;
   if (next.status === "idle" || retry)
-    void generateArticle(next, props.prompt, model, choices.value);
+    void generateArticle(props.id, next, props.prompt, model, choices.value);
 }
 
 async function prepare(refresh = false) {
@@ -77,7 +78,7 @@ watch(
 watch(
   () => session.value.canRunPrompts,
   (allowed) => {
-    if (allowed) void prepare();
+    if (allowed && props.autoGenerate) void prepare();
   },
   { immediate: true },
 );
@@ -96,7 +97,7 @@ watch(
         v-else-if="!dialog && !loading"
         type="button"
         label="モデルを選ぶ"
-        @click="dialog = true"
+        @click="prepare()"
       />
     </div>
     <div v-if="generation?.status === 'failed'" class="status">
