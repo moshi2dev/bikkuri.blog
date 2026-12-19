@@ -13,6 +13,12 @@ type Generation = GeneratedArticle & {
 };
 
 const generations = new Map<string, Generation>();
+const cacheKey = (id: string) => `bikkuri.article-generation:${id}`;
+
+export function clearArticleGeneration(id: string) {
+  localStorage.removeItem(cacheKey(id));
+  generations.delete(id);
+}
 
 export function articleGeneration(id: string) {
   const existing = generations.get(id);
@@ -24,21 +30,26 @@ export function articleGeneration(id: string) {
       break;
     }
   }
-  const generation = reactive<Generation>({
-    status: "idle",
-    css: "",
-    blocks: [],
-    citations: [],
-    models: [],
-    model: "",
-    error: "",
-    searchUnavailable: false,
-  });
+  const saved = localStorage.getItem(cacheKey(id));
+  const restored = saved ? (JSON.parse(saved) as Generation) : undefined;
+  const generation = reactive<Generation>(
+    restored ?? {
+      status: "idle",
+      css: "",
+      blocks: [],
+      citations: [],
+      models: [],
+      model: "",
+      error: "",
+      searchUnavailable: false,
+    },
+  );
   generations.set(id, generation);
   return generation;
 }
 
 export async function generateArticle(
+  id: string,
   generation: Generation,
   prompt: string,
   model: string,
@@ -94,6 +105,9 @@ export async function generateArticle(
     }
     generation.citations = reply.citations ?? [];
     generation.searchUnavailable = reply.searchUnavailable ?? false;
+    if (generations.get(id) === generation) {
+      localStorage.setItem(cacheKey(id), JSON.stringify({ ...generation, status: "ready" }));
+    }
     generation.status = "ready";
   } catch (cause) {
     generation.error = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
