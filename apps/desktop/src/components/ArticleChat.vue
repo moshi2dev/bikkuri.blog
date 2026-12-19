@@ -10,6 +10,7 @@ import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import { signingOut } from "../lib/signIn";
 import { composerField } from "../styles/primevue";
+import ChatAnswer from "./ChatAnswer.vue";
 import ChatDock from "./ChatDock.vue";
 import ComposerCard from "./ComposerCard.vue";
 import IconButton from "./IconButton.vue";
@@ -78,7 +79,8 @@ function sendShortcut(event: KeyboardEvent) {
     <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
       <li v-for="(message, index) in messages" :key="index" :class="message.role">
         <span class="speaker">{{ message.role === "user" ? "質問：" : "返答：" }}</span>
-        <span class="message-text">{{ message.content }}</span>
+        <ChatAnswer v-if="message.role === 'assistant'" :content="message.content" />
+        <span v-else class="message-text">{{ message.content }}</span>
       </li>
     </ol>
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
@@ -151,6 +153,7 @@ function sendShortcut(event: KeyboardEvent) {
 }
 .history {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin: 0;
   padding: 1rem;
@@ -160,6 +163,7 @@ function sendShortcut(event: KeyboardEvent) {
   --bubble-background: var(--p-surface-100);
   position: relative;
   justify-self: start;
+  min-width: 0;
   max-width: 90%;
   padding: 0.55rem 0.8rem;
   border-radius: var(--p-card-border-radius);
