@@ -1,6 +1,8 @@
 # bikkuri.blog
 
-Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。デスクトップアプリは Tauri と Vue で構成しています。
+Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。
+デスクトップアプリは Tauri と Vue で構成しています。
+部内向けの [Web 版の開発と公開手順](apps/web/README.md) もあります。
 
 ## 開発
 
