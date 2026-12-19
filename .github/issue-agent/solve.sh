@@ -10,6 +10,13 @@ git checkout-index --all --prefix="$source_dir/"
 export OPENCODE_CONFIG="$PWD/.github/issue-agent/opencode.json"
 export OPENCODE_DISABLE_PROJECT_CONFIG=1
 export OPENCODE_DISABLE_MODELS_FETCH=1
+# シェルが見つからないと OpenCode はホストのシェルに戻るため、先に確認する。
+shell_path="$PWD/.github/issue-agent/container-shell.sh"
+[[ -x $shell_path ]] || { echo "コンテナ用シェルがありません。" >&2; exit 1; }
+OPENCODE_CONFIG_CONTENT=$(jq -cn --arg shell "$shell_path" '{shell: $shell, permission: {bash: "allow"}}')
+export OPENCODE_CONFIG_CONTENT
+# 1.19.6 の opencode.json では webfetch に URL パターンを指定できない。
+export OPENCODE_PERMISSION='{"webfetch":{"*":"deny","https://*":"allow"}}'
 
 prompt="$RUNNER_TEMP/prompt"
 cat .github/issue-agent/prompt.md > "$prompt"

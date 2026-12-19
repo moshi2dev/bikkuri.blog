@@ -8,13 +8,16 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 git init -q
 mkdir -p .github/issue-agent
-cp "$agent_dir/prompt.md" .github/issue-agent/
+cp "$agent_dir"/{prompt.md,container-shell.sh} .github/issue-agent/
 git add .github
 git -c user.name=test -c user.email=test@example.org commit -qm base
 export SAKURA_TOKEN=test ISSUE_NUMBER=1 GITHUB_EVENT_PATH="$tmp/event.json"
 echo '{"issue":{"number":1,"title":"bug: 接続エラー"}}' > "$GITHUB_EVENT_PATH"
 
 opencode() {
+  jq -e --arg shell "$PWD/.github/issue-agent/container-shell.sh" \
+    '.shell == $shell and .permission.bash == "allow"' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || return 1
+  jq -e '.webfetch == {"*":"deny","https://*":"allow"}' <<< "$OPENCODE_PERMISSION" >/dev/null || return 1
   echo call >> "$RUNNER_TEMP/calls"
   cat > "$RUNNER_TEMP/request"
   if [[ $scenario != empty ]]; then
