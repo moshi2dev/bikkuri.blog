@@ -10,11 +10,13 @@ async function setup() {
   const sent: unknown[][] = [];
   const respond = vi.fn<(id: string) => unknown[][]>(() => []);
   const connect = vi.fn();
+  let emit = (_message: unknown[]) => {};
   class Socket {
     onopen!: () => void;
     onmessage!: (message: { data: string }) => void;
 
     constructor(url: string) {
+      emit = (message) => this.onmessage({ data: JSON.stringify(message) });
       connect(url);
       queueMicrotask(() => this.onopen());
     }
@@ -28,14 +30,49 @@ async function setup() {
   }
   vi.resetModules();
   useWebSocketImplementation(Socket);
-  const { connectRelay, fetchEvents } = await import("./nostr");
+  const { connectRelay, fetchEvents, subscribeEvents } = await import("./nostr");
   vi.useFakeTimers();
-  return { connectRelay, fetchEvents, respond, sent, connect };
+  return {
+    connectRelay,
+    fetchEvents,
+    subscribeEvents,
+    respond,
+    sent,
+    connect,
+    emit: (message: unknown[]) => emit(message),
+  };
 }
 
 afterEach(() => {
   vi.useRealTimers();
   useWebSocketImplementation(WebSocket);
+});
+
+test("初回取得の完了後も新着を受け取り、購読を解除できる", async () => {
+  const { subscribeEvents, respond, emit, sent } = await setup();
+  const controller = new AbortController();
+  const onevent = vi.fn();
+  const oneose = vi.fn();
+  const event = finalizeEvent(
+    { kind: 1, created_at: 1, tags: [], content: "新着" },
+    generateSecretKey(),
+  );
+  respond.mockImplementation((id) => [["EOSE", id]]);
+
+  await subscribeEvents(relayUrl, filter, controller.signal, { onevent, oneose, onclose: vi.fn() });
+  await vi.advanceTimersByTimeAsync(1);
+  expect(oneose).toHaveBeenCalledTimes(1);
+  const [, id] = sent[0];
+  emit(["EVENT", id, event]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(onevent).toHaveBeenCalledWith(expect.objectContaining({ id: event.id }));
+
+  controller.abort();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(sent).toEqual([
+    ["REQ", id, filter],
+    ["CLOSE", id],
+  ]);
 });
 
 test("フィルターに一致し、署名が正しいイベントだけを返す", async () => {
