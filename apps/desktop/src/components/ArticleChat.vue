@@ -3,8 +3,13 @@ import { ArrowUp, LoaderCircle, Trash2 } from "@lucide/vue";
 import { webSearch } from "../lib/articleChatWebSearch";
 import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
-import { computed, ref } from "vue";
+import { computed, onScopeDispose, ref } from "vue";
 import { ai, type Model } from "../lib/ai";
+import {
+  clearArticleConversation,
+  readArticleConversation,
+  saveArticleConversation,
+} from "../lib/articleConversationCache";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
@@ -16,16 +21,23 @@ import ComposerCard from "./ComposerCard.vue";
 import IconButton from "./IconButton.vue";
 import ModelPicker from "./ModelPicker.vue";
 
-const props = defineProps<{ context: string; models: Model[]; model: string }>();
+const props = defineProps<{ articleId: string; context: string; models: Model[]; model: string }>();
 const models = ref(props.models);
 const selectedModel = ref(props.model);
 const messageInput = ref("");
-const messages = ref<Message[]>([]);
+const messages = ref<Message[]>(readArticleConversation(props.articleId));
 const error = ref("");
 const loading = ref(false);
 const running = ref(false);
 const busy = computed(() => running.value || signingOut.value);
 const disabled = computed(() => busy.value || !session.value.canRunPrompts);
+let disposed = false;
+onScopeDispose(() => (disposed = true));
+
+function clearConversation() {
+  clearArticleConversation(props.articleId);
+  messages.value = [];
+}
 
 async function refreshModels() {
   loading.value = true;
@@ -57,8 +69,15 @@ async function send() {
       },
       () => {},
     );
+    if (disposed) return;
     if (!reply.text.trim()) throw new Error(ERROR_CODES.RESPONSE_FAILED);
-    messages.value.push(question, { role: "assistant", content: reply.text });
+    const updated: Message[] = [
+      ...messages.value,
+      question,
+      { role: "assistant", content: reply.text },
+    ];
+    saveArticleConversation(props.articleId, updated);
+    messages.value = updated;
     messageInput.value = "";
   } catch (cause) {
     error.value = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
@@ -106,7 +125,7 @@ function sendShortcut(event: KeyboardEvent) {
           :icon="Trash2"
           label="会話をクリア"
           :disabled="busy"
-          @click="messages = []"
+          @click="clearConversation"
         />
         <WebSearchButton :disabled="busy" />
         <ModelPicker
