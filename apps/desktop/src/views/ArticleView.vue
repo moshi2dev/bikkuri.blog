@@ -2,7 +2,7 @@
 import { RefreshCw, Share2 } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
-import { computed, useTemplateRef } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
@@ -22,13 +22,23 @@ const {
   isError,
   refetch,
 } = useQuery(() => articleQuery(sourceRelay.value, props.address));
+const sourceVisible = ref(false);
 const canvas = useTemplateRef<InstanceType<typeof ArticleCanvas>>("canvas");
+
+function regenerate() {
+  sourceVisible.value = false;
+  void canvas.value?.regenerateFromPrompt();
+}
 </script>
 
 <template>
   <AppLayout>
     <template #system>
-      <ArticleHeader :article="article ?? undefined">
+      <ArticleHeader
+        :article="article ?? undefined"
+        :source-visible="sourceVisible"
+        @toggle-source="sourceVisible = !sourceVisible"
+      >
         <OpenInApp class="compact" :address="address" :relay="sourceRelay" />
         <IconButton
           v-if="article"
@@ -43,7 +53,7 @@ const canvas = useTemplateRef<InstanceType<typeof ArticleCanvas>>("canvas");
           :class="{ 'reloading-article': canvas?.generating }"
           :aria-busy="canvas?.generating"
           :disabled="!canvas || canvas.generating || !session.canRunPrompts"
-          @click="canvas?.regenerateFromPrompt()"
+          @click="regenerate"
         />
       </ArticleHeader>
     </template>
@@ -55,13 +65,29 @@ const canvas = useTemplateRef<InstanceType<typeof ArticleCanvas>>("canvas");
       </template>
       <p v-else role="status">記事が見つかりませんでした。</p>
     </div>
-    <ArticleCanvas
-      v-else
-      ref="canvas"
-      :key="article.id"
-      :id="article.id"
-      :prompt="article.content"
-    />
+    <div v-else class="article-faces">
+      <Transition name="article-flip">
+        <ArticleCanvas
+          v-show="!sourceVisible"
+          ref="canvas"
+          :key="article.id"
+          :id="article.id"
+          :prompt="article.content"
+          :inert="sourceVisible"
+        />
+      </Transition>
+      <Transition name="article-flip">
+        <section
+          v-show="sourceVisible"
+          class="article-source"
+          aria-label="元のプロンプト"
+          :inert="!sourceVisible"
+          tabindex="0"
+        >
+          <pre>{{ article.content }}</pre>
+        </section>
+      </Transition>
+    </div>
   </AppLayout>
 </template>
 
@@ -71,6 +97,47 @@ const canvas = useTemplateRef<InstanceType<typeof ArticleCanvas>>("canvas");
   align-content: center;
   justify-items: center;
   height: 100%;
+}
+.article-faces {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+}
+.article-faces > * {
+  grid-area: 1 / 1;
+  min-height: 0;
+}
+.article-source {
+  overflow: auto;
+  background: var(--p-surface-0);
+}
+.article-source pre {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 5vw, 3rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .article-flip-enter-active {
+    animation: article-flip-in 200ms ease-out 180ms both;
+  }
+  .article-flip-leave-active {
+    animation: article-flip-out 180ms ease-in both;
+  }
+  @keyframes article-flip-in {
+    from {
+      opacity: 0;
+      transform: perspective(1200px) rotateY(-90deg);
+    }
+  }
+  @keyframes article-flip-out {
+    to {
+      opacity: 0;
+      transform: perspective(1200px) rotateY(90deg);
+    }
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .reloading-article :deep(svg) {
