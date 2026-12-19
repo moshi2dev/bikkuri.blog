@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import { useToast } from "primevue/usetoast";
-import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
   articleGeneration,
   editArticle,
@@ -20,7 +20,6 @@ import OsuPlayer from "./OsuPlayer.vue";
 const props = defineProps<{ id: string; prompt: string }>();
 const initial = articleGeneration(props.id);
 const generation = shallowRef(initial.status === "idle" ? undefined : initial);
-const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
 function applyChanges(changes: ArticleChanges) {
   if (generation.value) editArticle(props.id, generation.value, changes);
 }
@@ -118,7 +117,7 @@ watch(
       :models="generation.models"
       :model="generation.model"
     />
-    <OsuPlayer v-if="generation?.status === 'ready'" :article="context" :model="generation.model" />
+    <OsuPlayer v-if="generation?.model" :prompt="prompt" :model="generation.model" />
     <p v-if="modelError" role="alert" class="status">{{ modelError }}</p>
   </div>
 </template>
