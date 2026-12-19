@@ -1,0 +1,15 @@
+pkgname=bikkuri-blog
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Generative UI blog client for Nostr'
+arch=('x86_64')
+url='https://github.com/moshi2dev/bikkuri.blog'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'openssl')
+options=('!strip' '!debug')
+source=("@FILE@")
+sha256sums=('@SHA256@')
+
+package() {
+  bsdtar -xf data.tar.* -C "$pkgdir"
+}
