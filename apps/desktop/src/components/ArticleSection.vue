@@ -1,16 +1,31 @@
 <script setup lang="ts">
-import { ChevronRight } from "@lucide/vue";
+import { ChevronRight, Settings2 } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
-import { onMounted } from "vue";
+import Dialog from "primevue/dialog";
+import { onMounted, ref, watch } from "vue";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
+import ArticleModelSettings from "./ArticleModelSettings.vue";
+import IconButton from "./IconButton.vue";
 import OpenInApp from "./OpenInApp.vue";
 import { articleListQuery } from "../lib/articleQueries";
+import { articleModel } from "../lib/articleModel";
 import { relayUrl } from "../lib/relaySettings";
+import { session } from "../lib/session";
+import { useArticleOgp } from "../lib/useArticleOgp";
 
 const { state: list, refetch } = useQuery(() => articleListQuery(relayUrl.value));
+const { cardFor, pending } = useArticleOgp(() => list.value.data);
+const modelDialog = ref(false);
+watch(
+  () => session.value.canRunPrompts,
+  (allowed) => {
+    if (allowed && !articleModel.value) modelDialog.value = true;
+  },
+  { immediate: true },
+);
 
 onMounted(refetch);
 </script>
@@ -19,14 +34,28 @@ onMounted(refetch);
   <section aria-label="記事">
     <div class="list-heading">
       <h1 id="article-list-title">記事一覧</h1>
-      <Button
-        type="button"
-        severity="secondary"
-        label="一覧を更新"
-        :disabled="list.isFetching"
-        @click="refetch()"
-      />
+      <div class="list-actions">
+        <IconButton
+          :icon="Settings2"
+          label="記事生成モデルを変更"
+          :disabled="!session.canRunPrompts"
+          @click="modelDialog = true"
+        />
+        <Button
+          type="button"
+          severity="secondary"
+          label="一覧を更新"
+          :disabled="list.isFetching"
+          @click="refetch()"
+        />
+      </div>
     </div>
+    <Dialog v-model:visible="modelDialog" modal header="記事生成モデルを選ぶ">
+      <ArticleModelSettings />
+      <template #footer>
+        <Button type="button" label="閉じる" @click="modelDialog = false" />
+      </template>
+    </Dialog>
     <p v-if="list.isFetching" role="status">記事を取得中…</p>
     <p v-else-if="list.isPending" role="status">「一覧を更新」で記事を取得できます。</p>
     <p v-else-if="list.isError" role="alert">記事を取得できませんでした。</p>
@@ -40,7 +69,11 @@ onMounted(refetch);
           severity="secondary"
           text
         >
-          <ArticleCover :image-url="article.imageUrl" />
+          <ArticleCover
+            :image-url="article.imageUrl"
+            :ogp="cardFor(article.id)"
+            :generating="pending.has(article.id)"
+          />
           <span class="article-caption">
             <strong>{{ article.title }}</strong>
             <ChevronRight :size="18" aria-hidden="true" />
@@ -71,6 +104,11 @@ section {
 h1 {
   margin: 0;
   font-size: 1.25rem;
+}
+.list-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 ol {
   display: grid;
