@@ -43,8 +43,8 @@ function confirmSignOut() {
         <template #title>記事生成と質問</template>
         <template #content>
           <ActionBar>
-            <ArticleModelSettings />
             <WebSearchButton />
+            <ArticleModelSettings />
           </ActionBar>
           <small>Web 検索の設定は記事への質問にのみ適用されます。</small>
         </template>
