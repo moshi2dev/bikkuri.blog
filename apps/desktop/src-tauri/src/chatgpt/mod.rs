@@ -8,7 +8,10 @@ pub(crate) use responses::run_playlist_prompt;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use credentials::{delete_credential, read_credential, revoke_credential};
+use credentials::{
+    delete_credential, read_credential, read_session_cache, revoke_credential, write_session_cache,
+    SessionCache,
+};
 pub(crate) use oauth::OAuthState;
 use validation::{validate_messages, ChatMessage};
 
@@ -36,19 +39,16 @@ pub(crate) struct SignOutResult {
 }
 
 #[tauri::command]
-pub(crate) fn get_session() -> Result<Session, String> {
-    let credential = read_credential()?;
-    Ok(match credential {
-        Some(credential) => Session {
-            connected: true,
-            can_run_prompts: credentials::has_prompt_access(&credential),
-            email: credential.email,
-        },
-        None => Session {
-            connected: false,
-            email: None,
-            can_run_prompts: false,
-        },
+pub(crate) fn get_session(app: AppHandle) -> Result<Session, String> {
+    let cache = read_session_cache(&app)?.unwrap_or(SessionCache {
+        connected: false,
+        email: None,
+        can_run_prompts: false,
+    });
+    Ok(Session {
+        connected: cache.connected,
+        can_run_prompts: cache.can_run_prompts,
+        email: cache.email,
     })
 }
 
@@ -64,14 +64,22 @@ pub(crate) async fn begin_sign_in(
 }
 
 #[tauri::command]
-pub(crate) async fn sign_out() -> Result<SignOutResult, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub(crate) async fn sign_out(app: AppHandle) -> Result<SignOutResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
         let credential = read_credential()?;
         let remote_revocation_confirmed = match credential.as_ref() {
             Some(credential) => revoke_credential(credential),
             None => true,
         };
         delete_credential()?;
+        write_session_cache(
+            &app,
+            &SessionCache {
+                connected: false,
+                email: None,
+                can_run_prompts: false,
+            },
+        )?;
         Ok(SignOutResult {
             remote_revocation_confirmed,
         })

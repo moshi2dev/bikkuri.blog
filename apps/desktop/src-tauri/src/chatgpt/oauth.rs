@@ -23,7 +23,8 @@ use tiny_http::{Method, Server};
 use url::Url;
 
 use super::credentials::{
-    get_host_id, read_registration, write_credential, write_registration, Credential, Registration,
+    cache_from_credential, get_host_id, read_registration, write_credential, write_registration,
+    write_session_cache, Credential, Registration,
 };
 use crate::oauth_result::{self, Outcome};
 
@@ -328,7 +329,7 @@ fn exchange_authorization_code(
         subject: subject.to_owned(),
     };
     write_registration(app, &registration)?;
-    write_credential(&Credential {
+    let credential = Credential {
         client_id: registration.client_id,
         subject: registration.subject,
         email: claims.email().map(|email| email.as_str().to_owned()),
@@ -336,7 +337,9 @@ fn exchange_authorization_code(
         refresh_token: refresh_token.to_owned(),
         expires_at,
         scopes: scopes.clone(),
-    })?;
+    };
+    write_credential(&credential)?;
+    write_session_cache(app, &cache_from_credential(&credential))?;
 
     Ok(scopes
         .iter()
