@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ArrowUp, Globe, Trash2 } from "@lucide/vue";
+import { ArrowUp, LoaderCircle, Trash2 } from "@lucide/vue";
+import { webSearch } from "../lib/articleChatWebSearch";
+import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
 import { chatgpt, type Model } from "../lib/chatgpt";
@@ -18,7 +20,6 @@ const models = ref(props.models);
 const selectedModel = ref(props.model);
 const messageInput = ref("");
 const messages = ref<Message[]>([]);
-const webSearch = ref(false);
 const error = ref("");
 const loading = ref(false);
 const running = ref(false);
@@ -66,17 +67,24 @@ async function send() {
     finish();
   }
 }
+
+function sendShortcut(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  event.preventDefault();
+  if (!event.repeat) void send();
+}
 </script>
 
 <template>
   <ChatDock>
     <ol v-if="messages.length" class="history" aria-label="記事についての会話" aria-live="polite">
       <li v-for="(message, index) in messages" :key="index" :class="message.role">
-        {{ message.content }}
+        <span class="speaker">{{ message.role === "user" ? "質問：" : "返答：" }}</span>
+        <span class="message-text">{{ message.content }}</span>
       </li>
     </ol>
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
-    <ComposerCard actions-label="メッセージ操作" @submit="send">
+    <ComposerCard class="chat-composer" actions-label="メッセージ操作" @submit="send">
       <Textarea
         class="message"
         v-model="messageInput"
@@ -89,6 +97,7 @@ async function send() {
         maxlength="12000"
         required
         :disabled="disabled"
+        @keydown.ctrl.enter.exact="sendShortcut"
       />
       <template #actions>
         <IconButton
@@ -98,13 +107,7 @@ async function send() {
           :disabled="busy"
           @click="messages = []"
         />
-        <IconButton
-          :icon="Globe"
-          label="Web検索を使う"
-          :aria-pressed="webSearch"
-          :disabled="busy"
-          @click="webSearch = !webSearch"
-        />
+        <WebSearchButton :disabled="busy" />
         <ModelPicker
           v-model="selectedModel"
           :models="models"
@@ -112,12 +115,14 @@ async function send() {
           :disabled="disabled"
           @refresh="refreshModels"
         />
-        <span v-if="running" role="status">返答を待っています…</span>
         <IconButton
-          :icon="ArrowUp"
+          :icon="running ? LoaderCircle : ArrowUp"
           type="submit"
           primary
-          label="送信"
+          :label="running ? '返答を待っています' : '送信'"
+          aria-keyshortcuts="Control+Enter"
+          :aria-busy="running"
+          :class="{ 'chat-sending': running }"
           :disabled="disabled || !selectedModel || !messageInput.trim()"
         />
       </template>
@@ -126,6 +131,20 @@ async function send() {
 </template>
 
 <style scoped>
+.chat-composer {
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-sending :deep(svg) {
+    animation: chat-spin 0.8s linear infinite;
+  }
+}
+@keyframes chat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .message {
   display: block;
   min-height: 4.35rem;
@@ -139,15 +158,42 @@ async function send() {
   list-style: none;
 }
 .history li {
+  --bubble-background: var(--p-surface-100);
+  position: relative;
+  justify-self: start;
+  max-width: 90%;
   padding: 0.55rem 0.8rem;
   border-radius: var(--p-card-border-radius);
-  background: var(--p-surface-100);
+  background: var(--bubble-background);
+}
+.message-text {
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.history li::before {
+  content: "";
+  position: absolute;
+  bottom: 0.55rem;
+  inset-inline-start: -0.4rem;
+  width: 0.5rem;
+  height: 0.65rem;
+  background: var(--bubble-background);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
 .history .user {
+  --bubble-background: var(--p-surface-200);
   justify-self: end;
-  max-width: 90%;
-  background: var(--p-surface-200);
+}
+.history .user::before {
+  inset-inline: auto -0.4rem;
+  transform: scaleX(-1);
+}
+.speaker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .chat-error {
   margin-inline: 1rem;

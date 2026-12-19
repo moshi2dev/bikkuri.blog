@@ -15,6 +15,7 @@ import AppLink from "../components/AppLink.vue";
 import { session } from "../lib/session";
 import { signIn, signingIn, signOut, signingOut } from "../lib/signIn";
 import SignOutButton from "../components/SignOutButton.vue";
+import WebSearchButton from "../components/WebSearchButton.vue";
 import WalletConnection from "../components/WalletConnection.vue";
 
 const id = useId();
@@ -39,8 +40,14 @@ function confirmSignOut() {
     </template>
     <div class="stack">
       <Card>
-        <template #title>記事生成モデル</template>
-        <template #content><ArticleModelSettings /></template>
+        <template #title>記事生成と質問</template>
+        <template #content>
+          <ActionBar>
+            <WebSearchButton />
+            <ArticleModelSettings />
+          </ActionBar>
+          <small>Web 検索の設定は記事への質問にのみ適用されます。</small>
+        </template>
       </Card>
       <Card>
         <template #title>Nostr</template>
