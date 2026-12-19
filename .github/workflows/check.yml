@@ -2,15 +2,16 @@ name: Check
 
 on:
   pull_request:
-    branches: [main]
     paths: &paths
       - ".github/workflows/check.yml"
       - "apps/auth/**"
+      - "apps/web/**"
       - "apps/desktop/**"
       - "!apps/desktop/src-tauri/**"
       - "apps/desktop/src-tauri/**/*.json"
       - "apps/desktop/src-tauri/**/*.html"
       - "apps/desktop/src-tauri/**/*.toml"
+      - "apps/desktop/src-tauri/src/chatgpt/prompts/**"
       - "packages/utils/**"
       - "**/*.md"
       - "package.json"
@@ -43,4 +44,5 @@ jobs:
       - run: vp test
       - run: vp run auth#build
       - run: vp -C apps/desktop build
+      - run: vp run web#build
       - run: vp -C packages/utils pack
