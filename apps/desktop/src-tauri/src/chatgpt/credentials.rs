@@ -37,6 +37,14 @@ pub struct Registration {
     pub subject: String,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionCache {
+    pub connected: bool,
+    pub email: Option<String>,
+    pub can_run_prompts: bool,
+}
+
 fn registration_path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_config_dir()
@@ -167,6 +175,58 @@ pub fn write_registration(app: &AppHandle, registration: &Registration) -> Resul
     fs::rename(temporary_path, path).map_err(|_| "REQUEST_FAILED".to_owned())
 }
 
+fn session_cache_path(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|directory| directory.join("session.json"))
+        .map_err(|_| "REQUEST_FAILED".to_owned())
+}
+
+fn read_session_cache_at(path: &Path) -> Result<Option<SessionCache>, String> {
+    match fs::read_to_string(path) {
+        Ok(value) => serde_json::from_str(&value)
+            .map(Some)
+            .map_err(|_| "REQUEST_FAILED".to_owned()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err("REQUEST_FAILED".to_owned()),
+    }
+}
+
+pub fn read_session_cache(app: &AppHandle) -> Result<Option<SessionCache>, String> {
+    read_session_cache_at(&session_cache_path(app)?)
+}
+
+fn write_session_cache_at(path: &Path, cache: &SessionCache) -> Result<(), String> {
+    let directory = path.parent().ok_or_else(|| "REQUEST_FAILED".to_owned())?;
+    fs::create_dir_all(directory).map_err(|_| "REQUEST_FAILED".to_owned())?;
+    set_private_directory_permissions(directory)?;
+
+    let temporary_path = directory.join(format!("session-{}.tmp", Uuid::new_v4()));
+    let value = serde_json::to_vec(cache).map_err(|_| "REQUEST_FAILED".to_owned())?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    set_private_file_permissions(&mut options);
+    let mut file = options
+        .open(&temporary_path)
+        .map_err(|_| "REQUEST_FAILED".to_owned())?;
+    file.write_all(&value)
+        .map_err(|_| "REQUEST_FAILED".to_owned())?;
+    file.sync_all().map_err(|_| "REQUEST_FAILED".to_owned())?;
+    fs::rename(temporary_path, path).map_err(|_| "REQUEST_FAILED".to_owned())
+}
+
+pub fn write_session_cache(app: &AppHandle, cache: &SessionCache) -> Result<(), String> {
+    write_session_cache_at(&session_cache_path(app)?, cache)
+}
+
+pub fn cache_from_credential(credential: &Credential) -> SessionCache {
+    SessionCache {
+        connected: true,
+        email: credential.email.clone(),
+        can_run_prompts: has_prompt_access(credential),
+    }
+}
+
 pub fn get_host_id(app: &AppHandle) -> Result<String, String> {
     let path = host_id_path(app)?;
     match fs::read_to_string(&path) {
@@ -278,6 +338,52 @@ pub fn revoke_credential(credential: &Credential) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+#[test]
+fn session_cache_reflects_prompt_access_and_email() {
+    let credential = Credential {
+        client_id: "client".into(),
+        subject: "subject".into(),
+        email: Some("user@example.com".into()),
+        access_token: "access".into(),
+        refresh_token: "refresh".into(),
+        expires_at: 123456,
+        scopes: vec!["chatgpt.tokens.use.direct".into()],
+    };
+    let cache = cache_from_credential(&credential);
+    assert!(cache.connected);
+    assert!(cache.can_run_prompts);
+    assert_eq!(cache.email, credential.email);
+
+    let without_prompt_access = Credential {
+        scopes: vec!["openid".into()],
+        ..credential.clone()
+    };
+    let cache = cache_from_credential(&without_prompt_access);
+    assert!(cache.connected);
+    assert!(!cache.can_run_prompts);
+}
+
+#[cfg(test)]
+#[test]
+fn session_cache_round_trips_without_touching_keyring() {
+    let directory = std::env::temp_dir().join(format!("bikkuri-session-test-{}", Uuid::new_v4()));
+    fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("session.json");
+
+    assert_eq!(read_session_cache_at(&path).unwrap(), None);
+
+    let cache = SessionCache {
+        connected: true,
+        email: Some("user@example.com".into()),
+        can_run_prompts: true,
+    };
+    write_session_cache_at(&path, &cache).unwrap();
+    assert_eq!(read_session_cache_at(&path).unwrap(), Some(cache));
+
+    fs::remove_dir_all(&directory).unwrap();
 }
 
 #[cfg(all(test, windows))]
