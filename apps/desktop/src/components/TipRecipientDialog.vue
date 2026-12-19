@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Wallet } from "@lucide/vue";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import * as v from "valibot";
@@ -9,21 +9,13 @@ import IconButton from "./IconButton.vue";
 import TipRecipientField from "./TipRecipientField.vue";
 import { changeTipRecipientMutation } from "../lib/articleQueries";
 import type { Article } from "../lib/articles";
-import { nostrPubkey } from "../lib/author";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { rememberRecipient } from "../lib/recipientHistory";
 import { tipAddress } from "../lib/tip";
+import { useOwnArticle } from "../lib/useOwnArticle";
 
 const props = defineProps<{ article: Article; relayUrl: string }>();
-const { data: pubkey } = useQuery({
-  queryKey: ["nostr-pubkey"],
-  queryFn: nostrPubkey,
-  staleTime: Infinity,
-});
-// d タグのない記事は同じアドレスで置き換えられないため、変更の対象にしない。
-const editable = computed(
-  () => props.article.d !== undefined && props.article.pubkey === pubkey.value,
-);
+const editable = useOwnArticle(() => props.article);
 const visible = ref(false);
 const recipient = ref("");
 const tipRecipient = computed(() => recipient.value.trim() || undefined);
