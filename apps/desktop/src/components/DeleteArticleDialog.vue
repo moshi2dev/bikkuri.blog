@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileX } from "@lucide/vue";
+import { Trash2 } from "@lucide/vue";
 import { useMutation } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
@@ -36,7 +36,7 @@ function open() {
       title="記事を削除"
       @click="open"
     >
-      <FileX aria-hidden="true" />
+      <Trash2 aria-hidden="true" />
     </Button>
     <Dialog
       v-model:visible="visible"
