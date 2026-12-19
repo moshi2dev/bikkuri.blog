@@ -17,17 +17,5 @@ defineProps<{ address: string; relay: string }>();
     text
   >
     <MonitorUp :size="16" aria-hidden="true" />
-    <span>アプリで開く</span>
   </AppLink>
 </template>
-
-<style scoped>
-span {
-  white-space: nowrap;
-}
-@media (max-width: 42rem) {
-  .compact span {
-    display: none;
-  }
-}
-</style>

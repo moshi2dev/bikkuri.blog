@@ -1,38 +1,64 @@
 <script setup lang="ts">
-import { ChevronRight } from "@lucide/vue";
-import { useQuery } from "@tanstack/vue-query";
+import { ChevronRight, Settings2 } from "@lucide/vue";
 import Button from "primevue/button";
-import { onMounted } from "vue";
+import Dialog from "primevue/dialog";
+import { ref, watch } from "vue";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
+import ArticleModelSettings from "./ArticleModelSettings.vue";
+import IconButton from "./IconButton.vue";
 import OpenInApp from "./OpenInApp.vue";
-import { articleListQuery } from "../lib/articleQueries";
+import { articleModel } from "../lib/articleModel";
 import { relayUrl } from "../lib/relaySettings";
+import { session } from "../lib/session";
+import { useArticleOgp } from "../lib/useArticleOgp";
+import { useLiveArticles } from "../lib/useLiveArticles";
 
-const { state: list, refetch } = useQuery(() => articleListQuery(relayUrl.value));
-
-onMounted(refetch);
+const { articles, status, refresh } = useLiveArticles(() => relayUrl.value);
+const { cardFor, pending } = useArticleOgp(() => articles.value);
+const modelDialog = ref(false);
+watch(
+  () => session.value.canRunPrompts,
+  (allowed) => {
+    if (allowed && !articleModel.value) modelDialog.value = true;
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <section aria-label="記事">
     <div class="list-heading">
       <h1 id="article-list-title">記事一覧</h1>
-      <Button
-        type="button"
-        severity="secondary"
-        label="一覧を更新"
-        :disabled="list.isFetching"
-        @click="refetch()"
-      />
+      <div class="list-actions">
+        <IconButton
+          :icon="Settings2"
+          label="記事生成モデルを変更"
+          :disabled="!session.canRunPrompts"
+          @click="modelDialog = true"
+        />
+        <Button
+          type="button"
+          severity="secondary"
+          label="一覧を更新"
+          :disabled="status === 'connecting'"
+          @click="refresh"
+        />
+      </div>
     </div>
-    <p v-if="list.isFetching" role="status">記事を取得中…</p>
-    <p v-else-if="list.isPending" role="status">「一覧を更新」で記事を取得できます。</p>
-    <p v-else-if="list.isError" role="alert">記事を取得できませんでした。</p>
-    <p v-else-if="!list.data?.length" role="status">記事はまだありません。</p>
-    <ol v-if="list.data?.length">
-      <li v-for="article in list.data" :key="article.id">
+    <Dialog v-model:visible="modelDialog" modal header="記事生成モデルを選ぶ">
+      <ArticleModelSettings />
+      <template #footer>
+        <Button type="button" label="閉じる" @click="modelDialog = false" />
+      </template>
+    </Dialog>
+    <p v-if="status === 'reconnecting'" role="status">リレーに再接続します…</p>
+    <p v-else-if="!articles.length" role="status">
+      {{ status === "connecting" ? "記事を取得中…" : "記事はまだありません。" }}
+    </p>
+    <ol v-if="articles.length">
+      <li v-for="article in articles" :key="article.address">
         <AppLink
           :to="{ name: 'article', params: { address: article.address } }"
           :aria-label="article.title"
@@ -40,7 +66,11 @@ onMounted(refetch);
           severity="secondary"
           text
         >
-          <ArticleCover :image-url="article.imageUrl" />
+          <ArticleCover
+            :image-url="article.imageUrl"
+            :ogp="cardFor(article.id)"
+            :generating="pending.has(article.id)"
+          />
           <span class="article-caption">
             <strong>{{ article.title }}</strong>
             <ChevronRight :size="18" aria-hidden="true" />
@@ -72,6 +102,11 @@ h1 {
   margin: 0;
   font-size: 1.25rem;
 }
+.list-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 ol {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
@@ -92,7 +127,7 @@ ol {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
+  gap: 0.25rem;
   margin-inline: var(--p-button-padding-x);
 }
 .article-caption {
@@ -101,6 +136,16 @@ ol {
   gap: 0.5rem;
   width: 100%;
   justify-content: space-between;
+  line-height: 1.4;
+  min-block-size: 2lh;
+}
+.article-caption strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .article-caption svg {
   flex: none;

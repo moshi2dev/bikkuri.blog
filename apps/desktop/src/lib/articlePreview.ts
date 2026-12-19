@@ -55,7 +55,7 @@ export function sanitizeArticleBlock(html: string): ArticleBlock | undefined {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS:
-      "article section header footer aside div span figure figcaption p br h1 h2 h3 h4 h5 h6 ol ul li dl dt dd strong em blockquote pre code hr table caption thead tbody tfoot tr th td time a img svg g path circle ellipse rect line polyline polygon text title desc".split(
+      "article section header footer aside div span figure figcaption p br h1 h2 h3 h4 h5 h6 ol ul li dl dt dd strong em mark blockquote pre code hr table caption thead tbody tfoot tr th td time a img svg g path circle ellipse rect line polyline polygon text title desc".split(
         " ",
       ),
     ALLOWED_ATTR:
@@ -75,7 +75,7 @@ export const articleFrame = `<!doctype html><html lang="ja"><head><meta charset=
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}</style>
+<style>body{margin:0;overflow-wrap:anywhere;font-family:system-ui,sans-serif}img,svg{max-width:100%;height:auto}pre{box-sizing:border-box;max-width:100%;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}</style>
 <style id="article-style"></style>
 <style>
 ${scrollbarStyles}

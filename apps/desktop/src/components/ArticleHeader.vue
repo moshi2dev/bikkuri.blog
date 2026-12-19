@@ -1,25 +1,30 @@
 <script setup lang="ts">
-import { ArrowLeft } from "@lucide/vue";
+import { ArrowLeft, FileText } from "@lucide/vue";
 import type { Article } from "../lib/articles";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import ArticleTipPopover from "./ArticleTipPopover.vue";
+import IconButton from "./IconButton.vue";
 
-defineProps<{ article?: Article }>();
+defineProps<{ article?: Article; sourceVisible: boolean }>();
+defineEmits<{ toggleSource: [] }>();
 </script>
 
 <template>
   <div class="article-header">
-    <AppLink
-      to="/#article-list-title"
-      severity="secondary"
-      text
-      aria-label="記事一覧に戻る"
-      class="back"
-    >
-      <ArrowLeft :size="19" aria-hidden="true" />
-    </AppLink>
+    <div class="navigation">
+      <AppLink to="/#article-list-title" severity="secondary" text aria-label="記事一覧に戻る">
+        <ArrowLeft :size="19" aria-hidden="true" />
+      </AppLink>
+      <IconButton
+        v-if="article?.content"
+        :icon="FileText"
+        label="元のプロンプトを表示"
+        :aria-pressed="sourceVisible"
+        @click="$emit('toggleSource')"
+      />
+    </div>
     <div v-if="article" class="identity">
       <ArticleCover v-if="article.imageUrl" class="cover" :image-url="article.imageUrl" />
       <div class="heading">
@@ -37,11 +42,12 @@ defineProps<{ article?: Article }>();
 <style scoped>
 .article-header {
   display: grid;
-  grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr) minmax(5rem, 1fr);
+  grid-template-columns: minmax(min(15rem, 30%), 1fr) minmax(0, 3fr) minmax(min(15rem, 30%), 1fr);
   align-items: center;
   gap: 0.5rem;
 }
-.back {
+.navigation {
+  display: flex;
   justify-self: start;
 }
 .identity {
@@ -72,13 +78,18 @@ defineProps<{ article?: Article }>();
   grid-column: 3;
   justify-self: end;
 }
-.article-header:has(.compact) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+@media (max-width: 42rem) {
+  .article-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .identity {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .actions {
+    grid-row: 1;
+  }
 }
 @media (max-width: 30rem) {
-  .article-header:has(.compact) {
-    gap: 0;
-  }
   .article-header:has(.compact) .cover {
     display: none;
   }

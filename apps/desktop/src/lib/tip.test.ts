@@ -13,6 +13,7 @@ import { tipBreakdown } from "./tipHistory";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
 import * as v from "valibot";
 import {
+  connectWalletSession,
   formatTipTotal,
   hasTipTransfer,
   tipAmount,
@@ -269,4 +270,24 @@ test("異なる記事・送金先・コントラクト・失敗・移転額不�
     ...receipt,
     logs: [transfer, tipped, { ...recorded, logIndex: 1 }, tipped, recorded],
   });
+});
+
+test("保存済みのセッションがあれば切断してから接続し、モーダルを表示させる", async () => {
+  const calls: string[] = [];
+  const provider = {
+    session: {},
+    disconnect: vi.fn(async () => {
+      calls.push("disconnect");
+      provider.session = undefined;
+    }),
+    connect: vi.fn(async () => {
+      calls.push("connect");
+    }),
+  } as { session?: object; disconnect(): Promise<void>; connect(): Promise<void> };
+  await connectWalletSession(provider);
+  expect(calls).toEqual(["disconnect", "connect"]);
+
+  calls.length = 0;
+  await connectWalletSession(provider);
+  expect(calls).toEqual(["connect"]);
 });

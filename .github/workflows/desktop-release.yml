@@ -2,6 +2,12 @@ name: Release desktop
 
 on:
   push:
+    # タグの push には paths フィルターが適用されない。
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-release.yml"
+      - "apps/desktop/src-tauri/Cargo.toml"
+      - "apps/desktop/src-tauri/Cargo.lock"
     tags:
       - "desktop-v[0-9]+.[0-9]+.[0-9]+"
 
@@ -38,10 +44,17 @@ jobs:
           node-version: "24"
           cache: true
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - id: rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri
+          # 別のタグからも復元できるように、既定ブランチで保存する。
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Warm Rust release cache
+        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        run: vp -C apps/desktop exec tauri build --ci --no-bundle
       - name: Build installer
+        if: github.ref_type == 'tag'
         shell: bash
         env:
           OSU_AUTH_URL: https://osu-auth.bikkuri.moshi2.dev
@@ -51,12 +64,14 @@ jobs:
           printf '{"version":"%s"}\n' "$version" > apps/desktop/src-tauri/release.json
           vp -C apps/desktop exec tauri build --ci --bundles ${{ matrix.bundle }} --config src-tauri/release.json
       - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
         with:
           name: desktop-${{ matrix.bundle }}
           path: apps/desktop/src-tauri/target/release/bundle/${{ matrix.file }}
           if-no-files-found: error
 
   pacman:
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     container: archlinux:base-devel
@@ -105,10 +120,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" installers/*.dmg installers/*.exe installers/*.deb \
-            installers/*.pkg.tar.zst installers/bikkuri.db \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
+          assets=(installers/*.dmg installers/*.exe installers/*.deb installers/*.pkg.tar.zst installers/bikkuri.db)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              --title "bikkuri.blog ${GITHUB_REF_NAME#desktop-}"
+          fi
 
   publish:
     needs: release
