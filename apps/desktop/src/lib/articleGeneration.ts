@@ -9,6 +9,7 @@ type Generation = GeneratedArticle & {
   models: Model[];
   model: string;
   error: string;
+  searchUnavailable: boolean;
 };
 
 const generations = new Map<string, Generation>();
@@ -31,6 +32,7 @@ export function articleGeneration(id: string) {
     models: [],
     model: "",
     error: "",
+    searchUnavailable: false,
   });
   generations.set(id, generation);
   return generation;
@@ -48,6 +50,7 @@ export async function generateArticle(
   generation.css = "";
   generation.citations = [];
   generation.error = "";
+  generation.searchUnavailable = false;
   let offset = 0;
   let invalid = false;
   let finished = false;
@@ -90,6 +93,7 @@ export async function generateArticle(
       throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
     }
     generation.citations = reply.citations ?? [];
+    generation.searchUnavailable = reply.searchUnavailable ?? false;
     generation.status = "ready";
   } catch (cause) {
     generation.error = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);

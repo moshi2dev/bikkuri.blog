@@ -17,6 +17,7 @@ test("失敗理由を残し、自動では再試行せず、再試行時は新�
   });
   runPrompt.mockResolvedValueOnce({
     text: '{"css":"article{}"}\n{"html":"<section>完成</section>"}\n',
+    searchUnavailable: true,
   });
 
   await generateArticle(generation, "記事", "dev", models);
@@ -29,6 +30,7 @@ test("失敗理由を残し、自動では再試行せず、再試行時は新�
 
   await generateArticle(generation, "記事", "dev", models);
   expect(generation.status).toBe("ready");
+  expect(generation.searchUnavailable).toBe(true);
   expect(generation.blocks.map(({ html }) => html)).toEqual(["<section>完成</section>"]);
   expect(runPrompt).toHaveBeenCalledTimes(2);
 });
