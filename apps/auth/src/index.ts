@@ -1,9 +1,16 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
 type Bindings = { OSU_CLIENT_ID: string; OSU_CLIENT_SECRET: string };
 const app = new Hono<{ Bindings: Bindings }>();
-const redirect_uri = "http://localhost:5180/auth/osu/callback";
+
+function redirectUri(c: Context) {
+  // Service Binding 経由の URL は Web Worker が APP_ORIGIN から組み立てる。
+  // 公開 API ではクエリやヘッダーにかかわらず Desktop に戻す。
+  return c.executionCtx.props?.client === "web"
+    ? new URL("/auth/osu/callback", c.req.url).href
+    : "http://localhost:5180/auth/osu/callback";
+}
 
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
@@ -23,7 +30,7 @@ app.get("/osu/authorize", (c) => {
     return c.json({ error: "invalid_request" }, 400);
   const params = new URLSearchParams({
     client_id: c.env.OSU_CLIENT_ID,
-    redirect_uri,
+    redirect_uri: redirectUri(c),
     response_type: "code",
     scope: "identify public",
     state,
@@ -50,7 +57,12 @@ app.post("/osu/:action{token|refresh}", bodyLimit({ maxSize: 16384 }), async (c)
       !/^[\w.~-]{43,128}$/.test(code_verifier)
     )
       return c.json({ error: "invalid_request" }, 400);
-    Object.assign(params, { grant_type: "authorization_code", code, code_verifier, redirect_uri });
+    Object.assign(params, {
+      grant_type: "authorization_code",
+      code,
+      code_verifier,
+      redirect_uri: redirectUri(c),
+    });
   } else {
     const refresh_token = body?.refresh_token;
     if (typeof refresh_token !== "string" || !refresh_token)

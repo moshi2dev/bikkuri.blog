@@ -1,8 +1,8 @@
 # osu! 認証用 Worker
 
-Hono で認可開始、認可コードの交換、トークン更新を扱います。
-譜面検索とプロフィール取得はデスクトップアプリが osu! API に直接リクエストします。
-Worker にはユーザーのトークンを保存しません。
+Desktop 版と Web 版で同じ OAuth アプリを使い、認可開始と認可コードの交換をこの Worker で行います。
+Desktop 版のトークン更新も扱います。
+この Worker にはユーザーのトークンを保存しません。
 
 ## エンドポイント
 
@@ -15,7 +15,9 @@ Worker にはユーザーのトークンを保存しません。
 | POST     | `/osu/refresh`   | トークンを更新する             | JSON に `refresh_token`            | 200 で新しいトークンを返す   |
 
 認可には PKCE の `S256` とスコープ `identify public` を使います。
-許可後の `http://localhost:5180/auth/osu/callback` はデスクトップアプリが受け付けます。
+公開 API では常にデスクトップアプリに戻ります。
+Web 版の Worker は [Service Binding](https://developers.cloudflare.com/workers/runtime-apis/context/#props) の `props.client` に `web` を指定し、設定済みの `APP_ORIGIN` で内部リクエストを組み立てます。
+認可開始とコード交換のどちらにも同じコールバック URL を使います。
 
 両方の POST で `Content-Type: application/json` を指定します。
 レスポンスには `access_token`、`refresh_token`、有効期間を秒で表す `expires_in` が含まれます。
@@ -32,11 +34,21 @@ Worker にはユーザーのトークンを保存しません。
 | 502             | osu! への通信失敗、トークン交換の拒否、応答形式の不一致                                 |
 | 503             | Worker の `OSU_CLIENT_ID` が未設定または数字以外、あるいは `OSU_CLIENT_SECRET` が未設定 |
 
+## osu! のコールバック URL
+
+[osu! のアカウント設定](https://osu.ppy.sh/home/account/edit#oauth) で既存の OAuth アプリの Application Callback URLs に次の 2 行を登録します。
+Desktop 版の URL はそのまま残します。
+Client Secret の再生成は不要です。
+
+```text
+http://localhost:5180/auth/osu/callback
+https://bikkuri-blog.moshi2.dev/auth/osu/callback
+```
+
 ## ローカルで確認する
 
-[osu! のアカウント設定](https://osu.ppy.sh/home/account/edit#oauth) で OAuth アプリを登録します。
-コールバック URL は `http://localhost:5180/auth/osu/callback` に設定します。
-ブラウザからデスクトップアプリに直接戻るため、本番も同じ URL です。
+以下は Desktop 版の手順です。
+Web 版は [Web 版の開発手順](../web/README.md#開発) を参照してください。
 
 リポジトリのルートで次のコマンドを実行します。
 既存の設定ファイルは上書きしません。
