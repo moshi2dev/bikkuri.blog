@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { ai } from "./ai";
 import { auth } from "./auth";
 import type { WebEnv } from "./env";
+import { osu } from "./osu";
 
 const app = new Hono<WebEnv>();
 
@@ -20,6 +21,7 @@ app.use("*", async (c, next) => {
 
 app.route("/", auth);
 app.route("/", ai);
+app.route("/", osu);
 
 app.all("/api/*", (c) => c.notFound());
 app.all("/auth/*", (c) => c.notFound());

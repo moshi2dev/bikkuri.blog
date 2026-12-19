@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   ListMusic,
   LoaderCircle,
@@ -18,13 +17,14 @@ import Slider from "primevue/slider";
 import Toolbar from "primevue/toolbar";
 import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { osu, osuProfile } from "../lib/osu";
-import { loadTrackAudio, selectPlaylist, type Track } from "../lib/osuSoundtrack";
+import { loadTrackAudio, useSelectPlaylist, type Track } from "../lib/osuSoundtrack";
 import { useMediaSession } from "../lib/osuMediaSession";
 import AppLink from "./AppLink.vue";
 import IconButton from "./IconButton.vue";
 import PlayerPlaylist from "./soundtrack/PlayerPlaylist.vue";
 
 const props = defineProps<{ article: string; model: string }>();
+const selectPlaylist = useSelectPlaylist();
 const audio = useTemplateRef("audio");
 const details = useTemplateRef<InstanceType<typeof Popover>>("details");
 const volumePanel = useTemplateRef<InstanceType<typeof Popover>>("volumePanel");
@@ -177,7 +177,7 @@ async function choose(next: number) {
     const result = await loadTrackAudio(requestId, target.id);
     if (current !== operation || !audio.value) return;
     audioPath.value = result;
-    audio.value.src = convertFileSrc(result);
+    audio.value.src = result;
     await play();
   } catch (cause) {
     if (current === operation) error.value = describeError(cause);
