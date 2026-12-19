@@ -8,9 +8,14 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
       <img :src="logo" alt="" width="30" height="30" />
       <span>bikkuri.blog</span>
     </header>
-    <main class="auth-main" :class="{ 'auth-main--split': $slots.intro }">
+    <main
+      class="auth-main"
+      :class="{ 'auth-main--split': $slots.intro, 'auth-main--landing': $slots.install }"
+    >
       <div v-if="$slots.intro" class="auth-intro"><slot name="intro" /></div>
-      <slot />
+      <div v-if="$slots.install" class="auth-login"><slot /></div>
+      <slot v-else />
+      <div v-if="$slots.install" class="auth-install"><slot name="install" /></div>
     </main>
   </div>
 </template>
@@ -96,6 +101,26 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
   max-width: 100%;
 }
 
+.auth-main--landing {
+  grid-template-areas:
+    "intro"
+    "login"
+    "install";
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 6vw, 3rem);
+}
+.auth-login {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  width: min(100%, 26rem);
+}
+.auth-install {
+  min-width: 0;
+  width: min(100%, 36rem);
+  justify-self: center;
+}
+
 @media (min-width: 48rem) {
   .auth-main--split {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -104,6 +129,35 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
   .auth-main--split .auth-intro {
     justify-self: start;
     font-size: clamp(2rem, 5vw, 3.75rem);
+  }
+
+  .auth-main--landing {
+    grid-template-areas:
+      "intro login"
+      "intro install";
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    justify-items: stretch;
+  }
+  .auth-main--landing .auth-intro {
+    grid-area: intro;
+    align-self: center;
+  }
+  .auth-main--landing .auth-login {
+    grid-area: login;
+    justify-content: flex-end;
+    align-items: flex-start;
+    justify-self: end;
+    width: 100%;
+  }
+  .auth-main--landing .auth-login :deep(.auth-card) {
+    margin-inline: 0;
+  }
+  .auth-main--landing .auth-install {
+    grid-area: install;
+    align-self: end;
+    width: 100%;
   }
 }
 </style>

@@ -48,7 +48,7 @@ defineEmits<{ toggleSource: [] }>();
 }
 .navigation {
   display: flex;
-  justify-self: center;
+  justify-self: start;
 }
 .identity {
   grid-column: 2;
@@ -76,21 +76,17 @@ defineEmits<{ toggleSource: [] }>();
 .actions {
   display: flex;
   grid-column: 3;
-  justify-self: center;
+  justify-self: end;
 }
 @media (max-width: 42rem) {
   .article-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .navigation {
-    justify-self: start;
   }
   .identity {
     grid-area: 2 / 1 / 3 / -1;
   }
   .actions {
     grid-row: 1;
-    justify-self: end;
   }
 }
 @media (max-width: 30rem) {

@@ -16,8 +16,8 @@ import { session } from "../lib/session";
   <AuthLayout>
     <template #intro>
       <h1 class="auth-hero-title">ブログであなたを、<br />びっくりさせる</h1>
-      <DesktopDownloads v-if="isWeb" />
     </template>
+    <template v-if="isWeb" #install><DesktopDownloads /></template>
     <AuthCard>
       <template v-if="isWeb">
         <p v-if="$route.query.error" role="alert">認証に失敗しました。もう一度お試しください。</p>
