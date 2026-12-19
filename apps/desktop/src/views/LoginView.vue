@@ -12,6 +12,11 @@ import { canSignIn, signIn, signingIn } from "../lib/signIn";
 
 <template>
   <AuthLayout>
+    <template v-if="isWeb" #actions>
+      <AppLink :to="{ name: 'download' }" severity="secondary">
+        <Download :size="16" aria-hidden="true" />インストール
+      </AppLink>
+    </template>
     <template #intro>
       <h1 class="auth-hero-title">ブログであなたを、<br />びっくりさせる</h1>
     </template>
@@ -21,9 +26,6 @@ import { canSignIn, signIn, signingIn } from "../lib/signIn";
         <Button size="large" fluid :loading="signingIn" @click="signIn">
           <KeyRound :size="20" />部内アカウントでログイン<ArrowRight :size="18" />
         </Button>
-        <AppLink :to="{ name: 'download' }" severity="secondary" fluid class="download-link">
-          <Download :size="16" aria-hidden="true" />アプリをインストール
-        </AppLink>
       </template>
       <ProviderButton
         v-else
@@ -44,8 +46,5 @@ import { canSignIn, signIn, signingIn } from "../lib/signIn";
 p {
   margin: 0 0 1rem;
   color: var(--p-red-700);
-}
-.download-link {
-  margin-block-start: 0.75rem;
 }
 </style>

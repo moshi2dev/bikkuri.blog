@@ -22,8 +22,7 @@ const {
     <template #actions>
       <AppLink :to="{ name: 'articles' }" text>Web 版を開く</AppLink>
     </template>
-    <section aria-labelledby="download-heading">
-      <h2 id="download-heading">最新版のダウンロード</h2>
+    <section aria-label="最新版のダウンロード">
       <p v-if="isPending" role="status">インストーラーを取得中…</p>
       <p v-else-if="isError || !downloads?.length" role="status">
         インストーラーを取得できませんでした。
@@ -37,8 +36,8 @@ const {
       </ul>
       <AppLink :href="latestRelease" text>GitHub のリリースを見る</AppLink>
     </section>
-    <section aria-labelledby="packages-heading">
-      <h2 id="packages-heading">パッケージマネージャーでインストール</h2>
+    <details>
+      <summary>Homebrew・Scoop・pacman</summary>
       <h3>macOS（Apple Silicon）</h3>
       <pre><code>brew install moshi2dev/tap/bikkuri-blog</code></pre>
       <p>アプリは署名されていません。</p>
@@ -46,18 +45,21 @@ const {
       <pre><code>scoop bucket add bikkuri https://github.com/moshi2dev/scoop-bucket
 scoop install bikkuri/bikkuri-blog</code></pre>
       <h3>Arch Linux</h3>
-      <p>パッケージは署名されていません。<code>/etc/pacman.conf</code> に次を追加します。</p>
+      <p>未署名です。次を <code>/etc/pacman.conf</code> に追加します。</p>
       <pre><code>[bikkuri]
 SigLevel = Optional TrustAll
 Server = {{ latestRelease }}/download</code></pre>
       <pre><code>sudo pacman -Sy bikkuri-blog</code></pre>
-    </section>
+    </details>
   </AppLayout>
 </template>
 
 <style scoped>
-section + section {
-  margin-block-start: 2rem;
+details {
+  margin-block-start: 1.25rem;
+}
+summary {
+  cursor: pointer;
 }
 .downloads {
   display: flex;

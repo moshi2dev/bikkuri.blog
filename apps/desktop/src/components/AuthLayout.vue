@@ -4,9 +4,12 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
 
 <template>
   <div class="auth-page">
-    <header class="auth-brand">
-      <img :src="logo" alt="" width="30" height="30" />
-      <span>bikkuri.blog</span>
+    <header class="auth-header">
+      <div class="auth-brand">
+        <img :src="logo" alt="" width="30" height="30" />
+        <span>bikkuri.blog</span>
+      </div>
+      <slot name="actions" />
     </header>
     <main class="auth-main" :class="{ 'auth-main--split': $slots.intro }">
       <slot name="intro" />
@@ -63,6 +66,7 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
     0 0 0 8rem #ffffff26;
 }
 
+.auth-header,
 .auth-brand {
   display: flex;
   align-items: center;
@@ -70,6 +74,10 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
   font-size: 1.1rem;
   font-weight: 740;
   letter-spacing: -0.04em;
+}
+.auth-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
 
 .auth-main {
