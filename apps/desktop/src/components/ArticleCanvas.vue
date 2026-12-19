@@ -9,12 +9,13 @@ import {
   regenerateArticle,
 } from "../lib/articleGeneration";
 import type { ArticleChanges } from "../lib/articleChatEdit";
-import { articleModel, listArticleModels } from "../lib/articleModel";
+import { listArticleModels, selectArticleModel, selectedArticleModel } from "../lib/articleModel";
 import type { Model, Reply } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
+import ModelPicker from "./ModelPicker.vue";
 import OsuPlayer from "./OsuPlayer.vue";
 
 const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>();
@@ -28,28 +29,31 @@ function regenerate(reply: Reply) {
   if (generation.value) regenerateArticle(props.id, generation.value, reply);
 }
 const choices = ref<Model[]>([]);
+const choosing = ref(false);
+const selected = computed(() => selectedArticleModel(choices.value));
 const loading = ref(false);
 const modelError = ref("");
 const toast = useToast();
 let disposed = false;
 onScopeDispose(() => (disposed = true));
 
-function activate(model: string) {
+function activate() {
   if (disposed || !session.value.canRunPrompts) return;
+  const model = selected.value;
+  choosing.value = !model;
+  if (!model) return;
   const next = articleGeneration(props.id);
   generation.value = next;
   void generateArticle(props.id, next, props.prompt, model, choices.value);
 }
 
-async function prepare() {
+async function prepare(refresh = false) {
   if (loading.value || !session.value.canRunPrompts) return;
   loading.value = true;
   modelError.value = "";
   try {
-    choices.value = await listArticleModels();
-    const model = choices.value.find(({ slug }) => slug === articleModel.value) ?? choices.value[0];
-    if (!model) throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
-    activate(model.slug);
+    choices.value = await listArticleModels(refresh);
+    if (!refresh) activate();
   } catch (error) {
     modelError.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
   } finally {
@@ -72,7 +76,7 @@ watch(
 watch(
   () => session.value.canRunPrompts,
   (allowed) => {
-    if (allowed && props.autoGenerate && !generation.value) void prepare();
+    if (allowed && props.autoGenerate && !generation.value && !choosing.value) void prepare();
   },
   { immediate: true },
 );
@@ -85,11 +89,28 @@ watch(
       :article="generation"
       :building="generation.status === 'building'"
     />
+    <div v-if="choosing && session.canRunPrompts" class="status model-selection">
+      <p>記事生成モデルを選んでください。</p>
+      <ModelPicker
+        :model-value="selected ?? ''"
+        :models="choices"
+        :loading="loading"
+        :disabled="!session.canRunPrompts || loading"
+        @update:model-value="selectArticleModel"
+        @refresh="prepare(true)"
+      />
+      <Button
+        type="button"
+        label="記事を生成"
+        :disabled="!session.canRunPrompts || loading || !selected"
+        @click="activate()"
+      />
+    </div>
     <div v-else-if="!generation" class="status">
       <p v-if="!session.canRunPrompts" role="status">プラン利用を許可して再接続してください。</p>
       <Button v-else type="button" label="記事を生成" :loading="loading" @click="prepare()" />
     </div>
-    <div v-if="generation?.status === 'failed'" class="status">
+    <div v-else-if="generation.status === 'failed'" class="status">
       <div role="alert">
         <strong>記事を生成できませんでした</strong>
         <p>{{ generation.error }}</p>
@@ -132,6 +153,10 @@ watch(
   .canvas:has(.osu-player) {
     --osu-bar-space: calc(6rem + env(safe-area-inset-bottom));
   }
+}
+.model-selection {
+  display: grid;
+  gap: 0.75rem;
 }
 .status {
   justify-self: center;
