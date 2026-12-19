@@ -3,7 +3,8 @@ import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import { useToast } from "primevue/usetoast";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { articleGeneration, generateArticle } from "../lib/articleGeneration";
+import { articleGeneration, editArticle, generateArticle } from "../lib/articleGeneration";
+import type { ArticleEdit } from "../lib/articleChatEdit";
 import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
 import type { Model } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
@@ -17,6 +18,9 @@ const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>
 const initial = articleGeneration(props.id);
 const generation = shallowRef(initial.status === "idle" ? undefined : initial);
 const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
+function applyEdits(edits: ArticleEdit[]) {
+  if (generation.value) editArticle(props.id, generation.value, edits);
+}
 const choices = ref<Model[]>([]);
 const draft = ref("");
 const dialog = ref(false);
@@ -127,7 +131,8 @@ watch(
     <ArticleChat
       v-if="generation?.status === 'ready'"
       :article-id="id"
-      :context="context"
+      :blocks="generation.blocks"
+      :apply-edits="applyEdits"
       :models="generation.models"
       :model="generation.model"
     />

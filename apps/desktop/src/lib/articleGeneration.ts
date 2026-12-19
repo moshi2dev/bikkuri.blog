@@ -3,6 +3,7 @@ import { articleStream, type GeneratedArticle } from "./articleDocument";
 import { sanitizeArticleBlock } from "./articlePreview";
 import { ai, type Model } from "./ai";
 import { ERROR_CODES, getErrorMessage } from "./errors";
+import type { ArticleEdit } from "./articleChatEdit";
 
 type Generation = GeneratedArticle & {
   status: "idle" | "building" | "ready" | "failed";
@@ -14,6 +15,19 @@ type Generation = GeneratedArticle & {
 
 const generations = new Map<string, Generation>();
 const cacheKey = (id: string) => `bikkuri.article-generation:${id}`;
+
+export function editArticle(id: string, generation: Generation, edits: ArticleEdit[]) {
+  if (generation.status !== "ready" || generations.get(id) !== generation)
+    throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+  const blocks = [...generation.blocks];
+  for (const { index, html } of edits) {
+    const block = sanitizeArticleBlock(html);
+    if (!block || !blocks[index]) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+    blocks[index] = block;
+  }
+  localStorage.setItem(cacheKey(id), JSON.stringify({ ...generation, blocks }));
+  generation.blocks = blocks;
+}
 
 export function clearArticleGeneration(id: string) {
   localStorage.removeItem(cacheKey(id));

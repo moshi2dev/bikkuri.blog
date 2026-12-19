@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shallowRef, useTemplateRef, watch, watchEffect } from "vue";
 import AppLink from "./AppLink.vue";
-import type { GeneratedArticle } from "../lib/articleDocument";
+import type { ArticleBlock, GeneratedArticle } from "../lib/articleDocument";
 import { articleFrame } from "../lib/articlePreview";
 import { listenForExternalLinks } from "../lib/externalLinks";
 
@@ -9,6 +9,7 @@ const props = defineProps<{ article: GeneratedArticle; building: boolean }>();
 const frame = useTemplateRef("frame");
 const content = shallowRef<Document>();
 let appended = 0;
+let renderedBlocks: ArticleBlock[] | undefined;
 
 function load() {
   appended = 0;
@@ -26,9 +27,10 @@ watchEffect(() => {
   const progress = doc?.querySelector<HTMLElement>("body > #article-progress");
   if (!root || !style || !progress) return;
   if (style.textContent !== props.article.css) style.textContent = props.article.css;
-  if (appended > props.article.blocks.length) {
+  if (renderedBlocks !== props.article.blocks || appended > props.article.blocks.length) {
     root.replaceChildren();
     appended = 0;
+    renderedBlocks = props.article.blocks;
   }
   for (const block of props.article.blocks.slice(appended)) {
     root.insertAdjacentHTML("beforeend", block.html);
