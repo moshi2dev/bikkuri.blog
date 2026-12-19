@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { fetchEvents } from "./nostr";
 import { tipAddress } from "./tip";
 
-export const articleListFilter = { kinds: [LongFormArticle], limit: 10 };
+export const articleListFilter = { kinds: [LongFormArticle] };
 const articleAddress = new RegExp(`^${LongFormArticle}:([0-9a-f]{64}):(.*)$`, "s");
 const eventId = /^[0-9a-f]{64}$/;
 
@@ -72,15 +72,9 @@ export function mergeArticle(articles: Article[], event: Event) {
   if (!article) return articles;
   const previous = articles.find(({ address }) => address === article.address);
   if (previous && compareArticles(previous, article) <= 0) return articles;
-  if (
-    !previous &&
-    articles.length >= articleListFilter.limit &&
-    compareArticles(articles[articles.length - 1], article) <= 0
-  )
-    return articles;
-  return [...articles.filter(({ address }) => address !== article.address), article]
-    .sort(compareArticles)
-    .slice(0, articleListFilter.limit);
+  return [...articles.filter(({ address }) => address !== article.address), article].sort(
+    compareArticles,
+  );
 }
 
 export async function getArticle(relayUrl: string, address: string) {

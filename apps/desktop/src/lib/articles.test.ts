@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { getArticle, mergeArticle, type Article } from "./articles";
+import { articleListFilter, getArticle, mergeArticle, type Article } from "./articles";
 import type { Event } from "nostr-tools/pure";
 import { fetchEvents } from "./nostr";
 
@@ -66,11 +66,25 @@ function post(i: number) {
   };
 }
 
-test("長文記事を更新日時の降順で最大 10 件保持する", () => {
+test("長文記事を更新日時の降順ですべて保持する", () => {
   const posts = Array.from({ length: 12 }, (_, i) => post(i));
   posts[11].tags.push(["title", " 新着 "]);
   const articles = articleList(posts);
-  expect(articles.map((a) => a.id)).toEqual(["11", "10", "9", "8", "7", "6", "5", "4", "3", "2"]);
+  expect(articleListFilter).toEqual({ kinds: [30023] });
+  expect(articles.map((a) => a.id)).toEqual([
+    "11",
+    "10",
+    "9",
+    "8",
+    "7",
+    "6",
+    "5",
+    "4",
+    "3",
+    "2",
+    "1",
+    "0",
+  ]);
   expect(articles[0]).toMatchObject({
     title: "新着",
     pubkey,
