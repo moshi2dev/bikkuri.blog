@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { fetchEvents } from "./nostr";
 import { tipAddress } from "./tip";
 
-const limit = 10;
+export const articleListFilter = { kinds: [LongFormArticle], limit: 10 };
 const articleAddress = new RegExp(`^${LongFormArticle}:([0-9a-f]{64}):(.*)$`, "s");
 const eventId = /^[0-9a-f]{64}$/;
 
@@ -60,12 +60,24 @@ function toArticle({ id, pubkey, tags, created_at, content }: Event) {
   };
 }
 
-export async function listArticles(relayUrl: string) {
-  const events = await fetchEvents(relayUrl, { kinds: [LongFormArticle], limit });
-  return sortEvents(events)
-    .map(toArticle)
-    .filter((article) => article !== undefined)
-    .slice(0, limit);
+function compareArticles(a: Article, b: Article) {
+  return b.updatedAt.getTime() - a.updatedAt.getTime() || a.id.localeCompare(b.id);
+}
+
+export function mergeArticle(articles: Article[], event: Event) {
+  const article = toArticle(event);
+  if (!article) return articles;
+  const previous = articles.find(({ address }) => address === article.address);
+  if (previous && compareArticles(previous, article) <= 0) return articles;
+  if (
+    !previous &&
+    articles.length >= articleListFilter.limit &&
+    compareArticles(articles[articles.length - 1], article) <= 0
+  )
+    return articles;
+  return [...articles.filter(({ address }) => address !== article.address), article]
+    .sort(compareArticles)
+    .slice(0, articleListFilter.limit);
 }
 
 export async function getArticle(relayUrl: string, address: string) {

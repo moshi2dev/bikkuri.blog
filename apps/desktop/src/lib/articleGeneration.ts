@@ -62,11 +62,6 @@ export function regenerateArticle(id: string, generation: Generation, reply: Rep
   updateArticle(id, generation, article);
 }
 
-export function clearArticleGeneration(id: string) {
-  localStorage.removeItem(cacheKey(id));
-  generations.delete(id);
-}
-
 export function articleGeneration(id: string) {
   const existing = generations.get(id);
   if (existing) return existing;
@@ -101,8 +96,10 @@ export async function generateArticle(
   prompt: string,
   model: string,
   models: Model[],
+  replace = false,
 ) {
-  if (generation.status === "building" || generation.status === "ready") return;
+  if (generation.status === "building" || (generation.status === "ready" && !replace)) return;
+  const previous = generation.status === "ready" ? { ...generation } : undefined;
   generation.status = "building";
   generation.blocks = [];
   generation.css = "";
@@ -157,7 +154,12 @@ export async function generateArticle(
     }
     generation.status = "ready";
   } catch (cause) {
-    generation.error = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
+    const error = getErrorMessage(cause, ERROR_CODES.REQUEST_FAILED);
+    if (previous) {
+      Object.assign(generation, previous);
+      return error;
+    }
+    generation.error = error;
     generation.status = "failed";
   } finally {
     finished = true;
