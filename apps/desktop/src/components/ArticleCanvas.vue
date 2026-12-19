@@ -4,7 +4,7 @@ import Dialog from "primevue/dialog";
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { articleGeneration, generateArticle } from "../lib/articleGeneration";
 import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
-import type { Model } from "../lib/chatgpt";
+import type { Model } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";

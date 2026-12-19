@@ -1,5 +1,6 @@
 import { watch } from "vue";
 import type { Router, RouteMeta } from "vue-router";
+import { isWeb } from "../lib/platform";
 
 function checkAccess({ access }: RouteMeta, connected: boolean) {
   switch (access) {
@@ -15,8 +16,10 @@ function checkAccess({ access }: RouteMeta, connected: boolean) {
 }
 
 export function installAccessGuard(router: Router, ready: Promise<void>, connected: () => boolean) {
-  const removeGuard = router.beforeEach(async ({ meta }) => {
+  const removeGuard = router.beforeEach(async ({ meta, fullPath }) => {
     if (meta.access !== "public") await ready;
+    if (isWeb && meta.access === "authenticated" && !connected())
+      return { name: "login", query: { returnTo: fullPath }, replace: true };
     return checkAccess(meta, connected());
   });
 

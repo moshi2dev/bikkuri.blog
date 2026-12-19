@@ -3,7 +3,7 @@ import { articleGeneration, generateArticle } from "./articleGeneration";
 import { ERROR_CODES, getErrorMessage } from "./errors";
 
 const { runPrompt } = vi.hoisted(() => ({ runPrompt: vi.fn() }));
-vi.mock("./chatgpt", () => ({ chatgpt: { runPrompt } }));
+vi.mock("./ai", () => ({ ai: { runPrompt } }));
 vi.mock("./articlePreview", () => ({
   sanitizeArticleBlock: (html: string) => ({ html, text: "本文" }),
 }));

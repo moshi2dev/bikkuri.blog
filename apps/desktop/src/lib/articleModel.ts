@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { chatgpt, type Model } from "./chatgpt";
+import { ai, type Model } from "./ai";
 
 const key = "bikkuri.article-generation-model";
 export const articleModel = ref(
@@ -14,7 +14,7 @@ export function selectArticleModel(model: string) {
 
 export function listArticleModels(refresh = false) {
   if (refresh || !catalog) {
-    catalog = chatgpt.listModels().catch((cause: unknown) => {
+    catalog = ai.listModels().catch((cause: unknown) => {
       catalog = undefined;
       throw cause;
     });

@@ -2,7 +2,7 @@
 import Button from "primevue/button";
 import Select from "primevue/select";
 import { borderless, controlRadius } from "../styles/primevue";
-import type { Model } from "../lib/chatgpt";
+import type { Model } from "../lib/ai";
 
 const pickerTheme = {
   root: { ...borderless, background: "{surface.100}", borderRadius: controlRadius },
