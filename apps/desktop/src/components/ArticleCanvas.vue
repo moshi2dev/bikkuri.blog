@@ -17,7 +17,7 @@ import ArticleChat from "./ArticleChat.vue";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
 import OsuPlayer from "./OsuPlayer.vue";
 
-const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>();
+const props = defineProps<{ id: string; prompt: string }>();
 const initial = articleGeneration(props.id);
 const generation = shallowRef(initial.status === "idle" ? undefined : initial);
 const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
@@ -29,33 +29,40 @@ function regenerate(reply: Reply) {
 }
 const choices = ref<Model[]>([]);
 const loading = ref(false);
+const generating = computed(() => loading.value || generation.value?.status === "building");
 const modelError = ref("");
 const toast = useToast();
 let disposed = false;
 onScopeDispose(() => (disposed = true));
 
-function activate(model: string) {
-  if (disposed || !session.value.canRunPrompts) return;
-  const next = articleGeneration(props.id);
-  generation.value = next;
-  void generateArticle(props.id, next, props.prompt, model, choices.value);
-}
-
-async function prepare() {
-  if (loading.value || !session.value.canRunPrompts) return;
+async function prepare(replace = false) {
+  if (generating.value || !session.value.canRunPrompts) return;
   loading.value = true;
   modelError.value = "";
   try {
     choices.value = await listArticleModels();
     const model = choices.value.find(({ slug }) => slug === articleModel.value) ?? choices.value[0];
     if (!model) throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
-    activate(model.slug);
+    if (disposed || !session.value.canRunPrompts) return;
+    const next = articleGeneration(props.id);
+    generation.value = next;
+    const error = await generateArticle(
+      props.id,
+      next,
+      props.prompt,
+      model.slug,
+      choices.value,
+      replace,
+    );
+    if (error && !disposed) toast.add({ severity: "error", summary: error, life: 6000 });
   } catch (error) {
     modelError.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
   } finally {
     loading.value = false;
   }
 }
+
+defineExpose({ generating, regenerateFromPrompt: () => prepare(true) });
 
 watch(
   () => generation.value?.searchUnavailable,
@@ -72,7 +79,7 @@ watch(
 watch(
   () => session.value.canRunPrompts,
   (allowed) => {
-    if (allowed && props.autoGenerate && !generation.value) void prepare();
+    if (allowed && !generation.value) void prepare();
   },
   { immediate: true },
 );
