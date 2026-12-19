@@ -65,6 +65,8 @@ async function close() {
   );
 }
 .chat-panel {
+  display: flex;
+  flex-direction: column;
   width: min(26rem, calc(100vw - 2 * clamp(1rem, 5vw, 5rem)));
   max-height: 68dvh;
   overflow: auto;
@@ -76,6 +78,7 @@ async function close() {
     0 20px 48px #29242d33;
 }
 .chat-panel-header {
+  flex: none;
   position: sticky;
   top: 0;
   z-index: 1;

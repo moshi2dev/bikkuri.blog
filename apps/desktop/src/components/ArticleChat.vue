@@ -154,6 +154,7 @@ function sendShortcut(event: KeyboardEvent) {
 .history {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
   gap: 0.75rem;
   margin: 0;
   padding: 1rem;

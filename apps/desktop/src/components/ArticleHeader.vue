@@ -75,4 +75,18 @@ defineProps<{ article?: Article }>();
 .article-header:has(.compact) {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
+@media (max-width: 30rem) {
+  .article-header:has(.compact) {
+    gap: 0;
+  }
+  .article-header:has(.compact) .cover {
+    display: none;
+  }
+  .heading h1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
 </style>
