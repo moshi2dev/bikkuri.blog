@@ -126,6 +126,7 @@ test("d タグがない記事はイベント ID で取得する", async () => {
   const article = await getArticle(relayUrl, id);
   expect(fetchEvents).toHaveBeenCalledWith(relayUrl, { kinds: [30023], ids: [id], limit: 1 });
   expect(article?.content).toBe("本文1");
+  expect(article?.tipKey).toBeUndefined();
 });
 
 test("2 番目の d タグだけが一致する別の記事は表示しない", async () => {
@@ -160,4 +161,23 @@ test("記事のアドレスでもイベント ID でもない場合はリレー�
   await expect(getArticle(relayUrl, "invalid")).resolves.toBeUndefined();
   await expect(getArticle(relayUrl, `1:${pubkey}:other`)).resolves.toBeUndefined();
   expect(fetchEvents).not.toHaveBeenCalled();
+});
+
+test("びっくりバンのキーは記事アドレスの UTF-8 バイト列から作り、編集しても変わらない", async () => {
+  const tags = [["d", " post:記事/1 "]];
+  vi.mocked(fetchEvents).mockResolvedValueOnce([
+    { ...post(1), tags },
+    { ...post(2), tags },
+    { ...post(3), tags, pubkey: "b".repeat(64) },
+    post(4),
+    { ...post(5), tags: [["d", ""]] },
+  ]);
+  const [empty, otherPost, otherAuthor, edited, original] = await listArticles(relayUrl);
+  expect(original.tipKey).toBe(
+    "0xe8a60af27cf98a56be43ec68aeda099ee3864ef46f5f839f2d0bb2078921671c",
+  );
+  expect(edited.tipKey).toBe(original.tipKey);
+  expect(otherPost.tipKey).not.toBe(original.tipKey);
+  expect(otherAuthor.tipKey).not.toBe(original.tipKey);
+  expect(empty.tipKey).toBeDefined();
 });

@@ -6,8 +6,6 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
-  decodeFunctionResult,
-  encodeFunctionData,
   isAddressEqual,
   erc20Abi,
   formatUnits,
@@ -18,13 +16,13 @@ import { connectAnvil, testBang, mockJpyc } from "../lib/anvil";
 import {
   tipCalls,
   tipChain,
+  tipDeploymentBlock,
   bangPrices,
   formatTipTotal,
   hasTipTransfer,
   tipAddress,
-  tipArticleEventId,
   tipAmount,
-  tipMetadata,
+  tipSenderPubkey,
   tipRequestError,
   tipSettings,
   walletConnectProjectId,
@@ -32,10 +30,10 @@ import {
 } from "../lib/tip";
 import type { Article } from "../lib/articles";
 import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
-import { groupTipColors, readTipHistory } from "../lib/tipHistory";
+import { tipBreakdown, readTipHistory, waitForTipBlock } from "../lib/tipHistory";
 import { session } from "../lib/session";
 import * as v from "valibot";
-import type { WalletClient, Transport, Chain } from "viem";
+import type { Address, Hex, WalletClient, Transport, Chain } from "viem";
 import type { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 function createBikkuriBang() {
@@ -44,6 +42,11 @@ function createBikkuriBang() {
   const client = chain && createPublicClient({ chain, transport: http() });
   const local = chain === anvil;
   const amoy = chain === polygonAmoy;
+  const historyUrl = import.meta.env.VITE_TIP_HISTORY_RPC_URL?.trim();
+  const historyClient =
+    chain && !local && historyUrl
+      ? createPublicClient({ chain, transport: http(historyUrl) })
+      : client;
   const token = local
     ? mockJpyc
     : amoy
@@ -68,82 +71,111 @@ function createBikkuriBang() {
 
   let revision = 0;
   let tipRevision = 0;
-  let queuedArticle: Pick<Article, "id" | "tipRecipient"> | undefined;
+  let lastTip: { articleKey: Hex; blockNumber: bigint } | undefined;
+  let queuedArticle: { tipKey: Hex; tipRecipient: Address } | undefined;
 
-  async function readArticleTipCount(articleId: string, blockNumber?: bigint) {
-    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
-    return client.readContract({
+  async function readArticleTipCount(articleKey: Hex, blockNumber?: bigint) {
+    const rpc = blockNumber === undefined ? client : historyClient;
+    if (!rpc) throw new Error("投げ銭のネットワークを確認してください。");
+    return rpc.readContract({
       address: v.parse(tipAddress, bang),
       abi: bikkuriBangAbi,
       functionName: "tipCount",
-      args: [v.parse(tipArticleEventId, articleId)],
+      args: [articleKey],
       blockNumber,
     });
   }
 
-  async function readArticleTipBreakdown(articleId: string) {
-    if (!client) throw new Error("投げ銭のネットワークを確認してください。");
+  async function readArticleTipBreakdown(
+    articleKey: Hex,
+    recipient: Address,
+    signal: AbortSignal,
+    onDelayed: () => void,
+  ) {
+    if (!historyClient || !chain) throw new Error("投げ銭のネットワークを確認してください。");
     const address = v.parse(tipAddress, bang);
-    const args = [v.parse(tipArticleEventId, articleId)] as const;
-    const head = await client.getBlockNumber({ cacheTime: 0 });
-    const total = await readArticleTipCount(articleId, head);
-    if (total === 0n) return { total, colors: [], other: 0n, historyFailed: false };
+    if (historyClient !== client && (await historyClient.getChainId()) !== chain.id)
+      throw new Error("履歴取得用 RPC のネットワークを確認してください。");
+    const deployment = local
+      ? 0n
+      : v.parse(
+          tipDeploymentBlock,
+          amoy
+            ? import.meta.env.VITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK
+            : import.meta.env.VITE_BIKKURI_BANG_DEPLOY_BLOCK,
+        );
+    const tokenAddress = v.parse(tipAddress, token);
+    const blockTag = local ? "latest" : "finalized";
+    const lastTipBlock = lastTip?.articleKey === articleKey ? lastTip.blockNumber : 0n;
+    const head = await waitForTipBlock(
+      async () => (await historyClient.getBlock({ blockTag })).number,
+      lastTipBlock,
+      signal,
+      onDelayed,
+    );
+    const total = await readArticleTipCount(articleKey, head);
+    if (total === 0n) return { total, colors: [] };
 
-    try {
-      const data = encodeFunctionData({ abi: bikkuriBangAbi, functionName: "tipCount", args });
-      const [counts, tokenAddress] = await Promise.all([
-        readTipHistory(
-          head,
-          total,
-          async (blockNumber) => {
-            const { data: result } = await client.call({ to: address, data, blockNumber });
-            // デプロイ前のブロックにはコントラクトが存在しない。
-            if (!result || result === "0x") return 0n;
-            return decodeFunctionResult({
-              abi: bikkuriBangAbi,
-              functionName: "tipCount",
-              data: result,
-            });
-          },
-          async (fromBlock, toBlock) => {
-            const logs = await client.getContractEvents({
-              address,
-              abi: bikkuriBangAbi,
-              eventName: "TipBatchRecorded",
-              args: { articleEventId: args[0] },
-              fromBlock,
-              toBlock,
-              strict: true,
-            });
-            return logs.map((log) => log.args);
-          },
-        ),
-        client.readContract({
-          address,
-          abi: bikkuriBangAbi,
-          functionName: "token",
-          blockNumber: head,
-        }),
-      ]);
-      const decimals = await client.readContract({
-        address: tokenAddress,
-        abi: erc20Abi,
-        functionName: "decimals",
+    const [transactions, configured] = await Promise.all([
+      readTipHistory(
+        deployment,
+        head,
+        total,
+        (blockNumber) => {
+          signal.throwIfAborted();
+          return readArticleTipCount(articleKey, blockNumber);
+        },
+        async (fromBlock, toBlock) => {
+          signal.throwIfAborted();
+          const logs = await historyClient.getContractEvents({
+            address,
+            abi: bikkuriBangAbi,
+            eventName: "TipBatchRecorded",
+            args: { articleEventId: articleKey },
+            fromBlock,
+            toBlock,
+            strict: true,
+          });
+          return logs.filter((log) => !log.removed);
+        },
+      ),
+      historyClient.readContract({
+        address,
+        abi: bikkuriBangAbi,
+        functionName: "token",
         blockNumber: head,
-      });
-      return { total, ...groupTipColors(counts, decimals), historyFailed: false };
-    } catch {
-      return { total, colors: [], other: 0n, historyFailed: true };
-    }
+      }),
+    ]);
+    if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
+    const decimals = await historyClient.readContract({
+      address: tokenAddress,
+      abi: erc20Abi,
+      functionName: "decimals",
+      blockNumber: head,
+    });
+    return tipBreakdown(
+      transactions,
+      (hash) => {
+        signal.throwIfAborted();
+        return historyClient.getTransactionReceipt({ hash });
+      },
+      {
+        articleKey,
+        recipient,
+        token: tokenAddress,
+        bang: address,
+        decimals,
+      },
+    );
   }
 
-  function add({ id, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
-    if (!tipRecipient) return;
-    if (queuedArticle?.id !== id || queuedArticle.tipRecipient !== tipRecipient) {
+  function add({ tipKey, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
+    if (!tipKey || !tipRecipient) return;
+    if (queuedArticle?.tipKey !== tipKey || queuedArticle.tipRecipient !== tipRecipient) {
       tipRevision++;
       cancel();
     }
-    queuedArticle = { id, tipRecipient };
+    queuedArticle = { tipKey, tipRecipient };
     enqueue(amount);
   }
 
@@ -232,7 +264,7 @@ function createBikkuriBang() {
 
   async function sendTip(amount: string, times: number) {
     if (!queuedArticle || !chain || !client || pending.value || !connected.value) return;
-    const { id: articleEventId, tipRecipient: recipient } = queuedArticle;
+    const { tipKey: articleKey, tipRecipient: recipient } = queuedArticle;
     const wallet: WalletClient<Transport, Chain> | undefined = local
       ? testWallet
       : provider?.session
@@ -284,7 +316,7 @@ function createBikkuriBang() {
         functionName: "token",
       });
       if (!isAddressEqual(configured, tokenAddress)) throw new Error("JPYC の設定が一致しません。");
-      await readArticleTipCount(articleEventId).catch(() => {
+      await readArticleTipCount(articleKey).catch(() => {
         throw new Error("送金コントラクトの回数記録機能を確認できませんでした。");
       });
       const decimals = await client.readContract({
@@ -302,8 +334,12 @@ function createBikkuriBang() {
           "送金者の nostr 公開鍵を取得できませんでした。OS の資格情報ストアを確認してください。",
         );
       });
-      const metadata = v.parse(tipMetadata, { senderPubkey, articleEventId });
-      const batch = { ...metadata, unitAmount, count: BigInt(times) };
+      const batch = {
+        articleKey,
+        senderPubkey: v.parse(tipSenderPubkey, senderPubkey),
+        unitAmount,
+        count: BigInt(times),
+      };
       const allowance = () =>
         client.readContract({
           address: tokenAddress,
@@ -384,6 +420,7 @@ function createBikkuriBang() {
       outcomeUnknown = !transferred;
       if (transferred) {
         approvalPending = false;
+        lastTip = { articleKey, blockNumber: receipt.blockNumber };
         confirmedTipVersion.value++;
         tipMessage.value = "";
         toast.add({

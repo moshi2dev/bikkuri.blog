@@ -107,16 +107,32 @@ export async function verifyDeployment(
   });
   if (!isAddressEqual(configured, token))
     throw new Error("token() が指定した JPYC と一致しません。");
-  return address;
+  return { address, blockNumber: receipt.blockNumber };
 }
 
 export function bangKey(chain: DeploymentChain) {
   return chain.id === polygon.id ? "VITE_BIKKURI_BANG_ADDRESS" : "VITE_AMOY_BIKKURI_BANG_ADDRESS";
 }
 
-export function updateBangAddress(env: string, chain: DeploymentChain, bang: Address) {
-  const key = bangKey(chain);
-  const pattern = new RegExp(`^${key}=[^\\r\\n]*`, "gm");
-  if (env.match(pattern)?.length !== 1) throw new Error(`.env の ${key} を確認してください。`);
-  return env.replace(pattern, `${key}=${bang}`);
+export function bangBlockKey(chain: DeploymentChain) {
+  return chain.id === polygon.id
+    ? "VITE_BIKKURI_BANG_DEPLOY_BLOCK"
+    : "VITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK";
+}
+
+export function updateBangDeployment(
+  env: string,
+  chain: DeploymentChain,
+  address: Address,
+  blockNumber: bigint,
+) {
+  for (const [key, value] of [
+    [bangKey(chain), address],
+    [bangBlockKey(chain), blockNumber],
+  ] as const) {
+    const pattern = new RegExp(`^${key}=[^\\r\\n]*`, "gm");
+    if (env.match(pattern)?.length !== 1) throw new Error(`.env の ${key} を確認してください。`);
+    env = env.replace(pattern, `${key}=${value}`);
+  }
+  return env;
 }

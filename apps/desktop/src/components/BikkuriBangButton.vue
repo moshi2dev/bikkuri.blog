@@ -28,37 +28,46 @@ const {
   leaveArticle,
 } = useBikkuriBang();
 const canAdd = computed(
-  () => !!chain && !pending.value && connected.value && !!props.article.tipRecipient,
+  () =>
+    !!chain &&
+    !pending.value &&
+    connected.value &&
+    !!props.article.tipKey &&
+    !!props.article.tipRecipient,
 );
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
-const uncoloredCount = computed(() => {
-  const result = confirmed.value;
-  return result?.historyFailed ? result.total : (result?.other ?? 0n);
-});
 const tipCountFailed = ref(false);
+const awaitingFinality = ref(false);
 
 function addSelectedTip() {
   if (canAdd.value) add(props.article, selectedAmount.value);
 }
 
 watch(
-  [() => props.article.id, confirmedTipVersion],
-  async ([articleId], [previousArticleId], onCleanup) => {
-    if (!chain) return;
-    if (previousArticleId !== articleId) confirmed.value = undefined;
+  [() => props.article.tipKey, () => props.article.tipRecipient, confirmedTipVersion],
+  async ([key, recipient], [previousKey, previousRecipient], onCleanup) => {
+    if (key !== previousKey || recipient !== previousRecipient) {
+      confirmed.value = undefined;
+      if (previousKey) leaveArticle();
+    }
     tipCountFailed.value = false;
-    let current = true;
-    onCleanup(() => {
-      current = false;
-    });
+    awaitingFinality.value = false;
+    if (!chain || !key || !recipient) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    onCleanup(() => controller.abort());
     try {
-      const result = await readArticleTipBreakdown(articleId);
-      if (current) confirmed.value = result;
+      const result = await readArticleTipBreakdown(key, recipient, signal, () => {
+        awaitingFinality.value = true;
+      });
+      if (!signal.aborted) confirmed.value = result;
     } catch {
-      if (!current) return;
+      if (signal.aborted) return;
       confirmed.value = undefined;
       tipCountFailed.value = true;
+    } finally {
+      if (!signal.aborted) awaitingFinality.value = false;
     }
   },
   { immediate: true },
@@ -93,7 +102,8 @@ onUnmounted(leaveArticle);
         </div>
       </fieldset>
     </form>
-    <small v-if="article.tipRecipient">送金先 <code>{{ article.tipRecipient }}</code></small>
+    <p v-if="!article.tipKey" role="status">記事の識別子がないため、びっくりバンを送れません。</p>
+    <small v-else-if="article.tipRecipient">送金先 <code>{{ article.tipRecipient }}</code></small>
     <p v-else role="status">この記事には有効な送金先が設定されていません。</p>
     <p v-if="!chain" role="alert">
       VITE_TIP_NETWORK に polygon、amoy、anvil のいずれかを指定してください。
@@ -120,18 +130,9 @@ onUnmounted(leaveArticle);
         />
         <span v-if="showTipCounts">{{ times }}</span>
       </span>
-      <span
-        v-if="uncoloredCount > 0n"
-        class="bang-count"
-        role="img"
-        :aria-label="`びっくりバン ${uncoloredCount} 個`"
-      >
-        <BikkuriBangIcon v-for="icon in showTipCounts ? 1 : Number(uncoloredCount)" :key="icon" />
-        <span v-if="showTipCounts">{{ uncoloredCount }}</span>
-      </span>
-      <span v-if="confirmed.historyFailed">色ごとの個数を取得できませんでした。</span>
     </div>
     <p v-else-if="tipCountFailed" role="status">びっくりバンの個数を取得できませんでした。</p>
+    <p v-if="awaitingFinality" role="status">送金を確認しました。個数への反映を待っています。</p>
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} JPYC）
     </p>

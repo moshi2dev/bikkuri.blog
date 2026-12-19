@@ -6,11 +6,12 @@ import { createPublicClient, http, isAddress, isHash } from "viem";
 import {
   bangDeployment,
   bangKey,
+  bangBlockKey,
   compileBang,
   desktop,
   deploymentChain,
   deploymentToken,
-  updateBangAddress,
+  updateBangDeployment,
   verifyDeployment,
 } from "./deployment.ts";
 
@@ -29,7 +30,7 @@ const page = readFileSync(new URL("deploy.html", import.meta.url), "utf8").repla
     network: chain.name,
     jpyc,
     data,
-    key: bangKey(chain),
+    key: [bangKey(chain), bangBlockKey(chain)].join(" と "),
   }),
 );
 const path = "/" + randomUUID();
@@ -60,9 +61,17 @@ const server = createServer(async (req, res) => {
     if (abort) throw new Error("処理を中止しました。");
     if (!isAddress(account) || !isHash(hash)) throw new Error("口座または取引を確認してください。");
     console.log(`取引: ${chain.blockExplorers.default.url}/tx/${hash}`);
-    const address = await verifyDeployment(client, chain, hash, account, data, jpyc);
+    const { address, blockNumber } = await verifyDeployment(
+      client,
+      chain,
+      hash,
+      account,
+      data,
+      jpyc,
+    );
     console.log(`${bangKey(chain)}=${address}`);
-    const next = updateBangAddress(original, chain, address);
+    console.log(`${bangBlockKey(chain)}=${blockNumber}`);
+    const next = updateBangDeployment(original, chain, address, blockNumber);
     if (readFileSync(env, "utf8") !== original) throw new Error("実行中に .env が変更されました。");
     const temp = new URL(".env." + randomUUID(), desktop);
     writeFileSync(temp, next, { flag: "wx" });

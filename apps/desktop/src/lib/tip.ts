@@ -9,6 +9,7 @@ import {
   parseUnits,
   zeroAddress,
   type Address,
+  type Hex,
   type TransactionReceipt,
 } from "viem";
 import { bikkuriBangAbi } from "./bikkuriBangAbi";
@@ -32,6 +33,12 @@ export function tipChain(network: string | undefined, dev: boolean) {
 
 export const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
+);
+
+export const tipDeploymentBlock = v.pipe(
+  v.string(),
+  v.regex(/^[1-9]\d*$/),
+  v.transform((value) => BigInt(value)),
 );
 
 const decimalAmount = v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/));
@@ -79,29 +86,22 @@ export function tipAmount(decimals: number) {
   );
 }
 
-const nostrHex = (message: string) =>
-  v.pipe(
-    v.string(message),
-    v.regex(/^[0-9a-f]{64}$/, message),
-    v.transform((value) => `0x${value}` as const),
-    v.notValue(zeroHash, message),
-  );
+const message = "送金者の nostr 公開鍵を確認できませんでした。";
+export const tipSenderPubkey = v.pipe(
+  v.string(message),
+  v.regex(/^[0-9a-f]{64}$/, message),
+  v.transform((value) => `0x${value}` as const),
+  v.notValue(zeroHash, message),
+);
 
-export const tipArticleEventId = nostrHex("記事のイベント ID を確認できませんでした。");
-
-export const tipMetadata = v.object({
-  senderPubkey: nostrHex("送金者の nostr 公開鍵を確認できませんでした。"),
-  articleEventId: tipArticleEventId,
-});
-
-type TipBatch = v.InferOutput<typeof tipMetadata> & { unitAmount: bigint; count: bigint };
+type TipBatch = { senderPubkey: Hex; articleKey: Hex; unitAmount: bigint; count: bigint };
 
 export function tipCalls(
   token: Address,
   bang: Address,
   recipient: Address,
   allowance: bigint,
-  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
+  { senderPubkey, articleKey, unitAmount, count }: TipBatch,
 ) {
   const amount = unitAmount * count;
   const approvals = allowance >= amount ? [] : allowance === 0n ? [amount] : [0n, amount];
@@ -115,10 +115,52 @@ export function tipCalls(
       data: encodeFunctionData({
         abi: bikkuriBangAbi,
         functionName: "tipWithCount",
-        args: [recipient, unitAmount, count, senderPubkey, articleEventId],
+        args: [recipient, unitAmount, count, senderPubkey, articleKey],
       }),
     },
   ];
+}
+
+export function tipTransfers(receipt: TransactionReceipt, token: Address, bang: Address) {
+  if (receipt.status !== "success") return [];
+  const logs = parseEventLogs({
+    abi: [...erc20Abi, ...bikkuriBangAbi],
+    eventName: ["Transfer", "Tipped", "TipBatchRecorded"],
+    logs: receipt.logs.filter(
+      (log) =>
+        !log.removed &&
+        log.transactionHash === receipt.transactionHash &&
+        log.blockHash === receipt.blockHash,
+    ),
+  });
+  // tipWithCount は Transfer → Tipped → TipBatchRecorded の順。別の送金のログを流用しない。
+  return logs.flatMap((batch, i) => {
+    const tipped = logs[i - 1];
+    const transfer = logs[i - 2];
+    if (
+      batch.eventName !== "TipBatchRecorded" ||
+      tipped?.eventName !== "Tipped" ||
+      transfer?.eventName !== "Transfer"
+    )
+      return [];
+    const { sender, recipient, articleEventId, unitAmount, count } = batch.args;
+    const value = unitAmount * count;
+    if (
+      !isAddressEqual(batch.address, bang) ||
+      !isAddressEqual(tipped.address, bang) ||
+      !isAddressEqual(transfer.address, token) ||
+      !isAddressEqual(tipped.args.sender, sender) ||
+      !isAddressEqual(transfer.args.from, sender) ||
+      !isAddressEqual(tipped.args.recipient, recipient) ||
+      !isAddressEqual(transfer.args.to, recipient) ||
+      tipped.args.articleEventId !== articleEventId ||
+      tipped.args.amount !== value ||
+      transfer.args.value !== value ||
+      count === 0n
+    )
+      return [];
+    return [{ ...batch.args, logIndex: batch.logIndex, senderPubkey: tipped.args.senderPubkey }];
+  });
 }
 
 export function hasTipTransfer(
@@ -127,41 +169,16 @@ export function hasTipTransfer(
   bang: Address,
   from: Address,
   to: Address,
-  { senderPubkey, articleEventId, unitAmount, count }: TipBatch,
+  { senderPubkey, articleKey, unitAmount, count }: TipBatch,
 ): boolean {
-  if (receipt.status !== "success") return false;
-  const value = unitAmount * count;
-  const tipped = parseEventLogs({
-    abi: bikkuriBangAbi,
-    eventName: "Tipped",
-    logs: receipt.logs,
-  }).some(
-    ({ address, args }) =>
-      isAddressEqual(address, bang) &&
-      isAddressEqual(args.sender, from) &&
-      isAddressEqual(args.recipient, to) &&
-      args.amount === value &&
-      args.senderPubkey === senderPubkey &&
-      args.articleEventId === articleEventId,
-  );
-  return (
-    tipped &&
-    parseEventLogs({ abi: bikkuriBangAbi, eventName: "TipBatchRecorded", logs: receipt.logs }).some(
-      ({ address, args }) =>
-        isAddressEqual(address, bang) &&
-        isAddressEqual(args.sender, from) &&
-        isAddressEqual(args.recipient, to) &&
-        args.articleEventId === articleEventId &&
-        args.unitAmount === unitAmount &&
-        args.count === count,
-    ) &&
-    parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs }).some(
-      (log) =>
-        log.address.toLowerCase() === token.toLowerCase() &&
-        log.args.from.toLowerCase() === from.toLowerCase() &&
-        log.args.to.toLowerCase() === to.toLowerCase() &&
-        log.args.value === value,
-    )
+  return tipTransfers(receipt, token, bang).some(
+    (tip) =>
+      isAddressEqual(tip.sender, from) &&
+      isAddressEqual(tip.recipient, to) &&
+      tip.senderPubkey === senderPubkey &&
+      tip.articleEventId === articleKey &&
+      tip.unitAmount === unitAmount &&
+      tip.count === count,
   );
 }
 
