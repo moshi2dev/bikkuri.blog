@@ -4,15 +4,12 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
 
 <template>
   <div class="auth-page">
-    <header class="auth-header">
-      <div class="auth-brand">
-        <img :src="logo" alt="" width="30" height="30" />
-        <span>bikkuri.blog</span>
-      </div>
-      <slot name="actions" />
+    <header class="auth-brand">
+      <img :src="logo" alt="" width="30" height="30" />
+      <span>bikkuri.blog</span>
     </header>
     <main class="auth-main" :class="{ 'auth-main--split': $slots.intro }">
-      <slot name="intro" />
+      <div v-if="$slots.intro" class="auth-intro"><slot name="intro" /></div>
       <slot />
     </main>
   </div>
@@ -66,7 +63,6 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
     0 0 0 8rem #ffffff26;
 }
 
-.auth-header,
 .auth-brand {
   display: flex;
   align-items: center;
@@ -74,10 +70,6 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
   font-size: 1.1rem;
   font-weight: 740;
   letter-spacing: -0.04em;
-}
-.auth-header {
-  justify-content: space-between;
-  flex-wrap: wrap;
 }
 
 .auth-main {
@@ -99,12 +91,17 @@ import logo from "../../src-tauri/icons/128x128.png?inline";
   letter-spacing: -0.08em;
 }
 
+.auth-intro {
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (min-width: 48rem) {
   .auth-main--split {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 
-  .auth-main--split :slotted(.auth-hero-title) {
+  .auth-main--split .auth-intro {
     justify-self: start;
     font-size: clamp(2rem, 5vw, 3.75rem);
   }

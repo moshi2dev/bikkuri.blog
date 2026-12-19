@@ -1,4 +1,5 @@
 import type { RouteMeta, RouteRecordRaw } from "vue-router";
+import { isWeb } from "../lib/platform";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -13,19 +14,13 @@ export const routes: AppRoute[] = [
     path: "/login",
     name: "login",
     component: () => import("../views/LoginView.vue"),
-    meta: { access: "guest" },
+    meta: { access: isWeb ? "public" : "guest" },
   },
   {
     path: "/",
     name: "articles",
     component: () => import("../views/ArticlesView.vue"),
     meta: { access: "authenticated" },
-  },
-  {
-    path: "/download",
-    name: "download",
-    component: () => import("../views/DownloadView.vue"),
-    meta: { access: "public" },
   },
   {
     path: "/write",

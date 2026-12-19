@@ -10,7 +10,7 @@ import ArticleSection from "../components/ArticleSection.vue";
 <template>
   <AppLayout>
     <template #actions>
-      <AppLink v-if="isWeb" :to="{ name: 'download' }" severity="secondary">
+      <AppLink v-if="isWeb" :to="{ name: 'login' }" severity="secondary">
         <Download :size="16" aria-hidden="true" />インストール
       </AppLink>
       <AppLink :to="{ name: 'write-article' }"><Pencil :size="16" />記事を書く</AppLink>

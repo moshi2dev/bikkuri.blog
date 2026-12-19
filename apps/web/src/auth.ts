@@ -117,12 +117,7 @@ auth.post("/auth/logout", (c) => {
 
 auth.use("*", async (c, next) => {
   const path = c.req.path;
-  if (
-    path === "/login" ||
-    (path === "/download" && c.req.method === "GET") ||
-    path.startsWith("/assets/")
-  )
-    return next();
+  if (path === "/login" || path.startsWith("/assets/")) return next();
   const user = await read(c, "__Host-session");
   if (!user) {
     if (path.startsWith("/api/") || c.req.method !== "GET")
