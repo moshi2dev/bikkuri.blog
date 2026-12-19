@@ -3,7 +3,20 @@ import type { SSEStreamingApi } from "hono/streaming";
 import type { WebEnv } from "./env";
 
 type Bindings = Pick<WebEnv["Bindings"], "SAKURA_TOKEN">;
-type Message = { role: "user" | "assistant" | "system"; content: string };
+export type Message =
+  | { role: "user" | "assistant" | "system"; content: string }
+  | { role: "assistant"; content: null; tool_calls: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+type ChatOptions = {
+  stream: boolean;
+  tools?: {
+    type: "function";
+    function: { name: string; description: string; parameters: object };
+  }[];
+  tool_choice?: "required" | "auto";
+};
 
 // 長文の生成と会話に対応するモデルだけを公開する。
 export const models = [
@@ -19,20 +32,30 @@ export function isModel(model: string) {
   return models.some(({ slug }) => slug === model);
 }
 
-export async function chat(env: Bindings, model: string, messages: Message[], stream: boolean) {
+export async function chat(
+  env: Bindings,
+  model: string,
+  messages: Message[],
+  options: ChatOptions,
+) {
   if (!isModel(model)) throw new Error("RESPONSE_MODEL_UNAVAILABLE");
   if (!env.SAKURA_TOKEN) throw new Error("RESPONSE_SERVICE_UNAVAILABLE");
   return fetch("https://api.ai.sakura.ad.jp/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.SAKURA_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, stream, max_tokens: stream ? 16_384 : 4096 }),
+    body: JSON.stringify({
+      model,
+      messages,
+      ...options,
+      max_tokens: options.stream ? 16_384 : 4096,
+    }),
     redirect: "manual",
     signal: AbortSignal.timeout(300_000),
   });
 }
 
 export async function complete(env: Bindings, model: string, prompt: string) {
-  const response = await chat(env, model, [{ role: "user", content: prompt }], false);
+  const response = await chat(env, model, [{ role: "user", content: prompt }], { stream: false });
   if (!response.ok) throw new Error("RESPONSE_FAILED");
   const { choices } = (await response.json()) as {
     choices?: { finish_reason: string; message: { content?: string } }[];

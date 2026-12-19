@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { Share2, Trash2 } from "@lucide/vue";
+import { RefreshCw, Share2 } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
-import Dialog from "primevue/dialog";
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
 import IconButton from "../components/IconButton.vue";
 import OpenInApp from "../components/OpenInApp.vue";
 import { articleQuery } from "../lib/articleQueries";
-import { clearArticleConversation } from "../lib/articleConversationCache";
-import { clearArticleGeneration } from "../lib/articleGeneration";
 import { relayUrl } from "../lib/relaySettings";
+import { session } from "../lib/session";
 import { useCopyArticleLink } from "../lib/useCopyArticleLink";
 
 const props = defineProps<{ address: string; relay?: string }>();
@@ -24,23 +22,12 @@ const {
   isError,
   refetch,
 } = useQuery(() => articleQuery(sourceRelay.value, props.address));
-const deletingId = ref<string>();
 const sourceVisible = ref(false);
-const deleted = ref(new Map<string, number>());
-const confirmDelete = computed({
-  get: () => deletingId.value !== undefined,
-  set: (visible) => {
-    if (!visible) deletingId.value = undefined;
-  },
-});
+const canvas = useTemplateRef<InstanceType<typeof ArticleCanvas>>("canvas");
 
-function deleteCache() {
-  const id = deletingId.value;
-  if (!id) return;
-  clearArticleGeneration(id);
-  clearArticleConversation(id);
-  deleted.value.set(id, (deleted.value.get(id) ?? 0) + 1);
-  deletingId.value = undefined;
+function regenerate() {
+  sourceVisible.value = false;
+  void canvas.value?.regenerateFromPrompt();
 }
 </script>
 
@@ -59,17 +46,15 @@ function deleteCache() {
           label="共有リンクをコピー"
           @click="copy(article.address, sourceRelay)"
         />
-        <Button
+        <IconButton
           v-if="article"
-          type="button"
-          text
-          rounded
-          severity="danger"
-          aria-label="生成キャッシュを削除"
-          @click="deletingId = article.id"
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
+          :icon="RefreshCw"
+          :label="canvas?.generating ? '記事を再生成中' : '記事を再生成'"
+          :class="{ 'reloading-article': canvas?.generating }"
+          :aria-busy="canvas?.generating"
+          :disabled="!canvas || canvas.generating || !session.canRunPrompts"
+          @click="regenerate"
+        />
       </ArticleHeader>
     </template>
     <div v-if="isFetching || isError || !article" class="article-status">
@@ -84,10 +69,10 @@ function deleteCache() {
       <Transition name="article-flip">
         <ArticleCanvas
           v-show="!sourceVisible"
-          :key="JSON.stringify([article.id, deleted.get(article.id)])"
+          ref="canvas"
+          :key="article.id"
           :id="article.id"
           :prompt="article.content"
-          :auto-generate="!deleted.has(article.id)"
           :inert="sourceVisible"
         />
       </Transition>
@@ -103,18 +88,6 @@ function deleteCache() {
         </section>
       </Transition>
     </div>
-    <Dialog v-model:visible="confirmDelete" modal header="生成キャッシュを削除">
-      <p>この端末の生成結果と対話を削除します。公開記事は削除されません。</p>
-      <template #footer>
-        <Button
-          type="button"
-          label="キャンセル"
-          severity="secondary"
-          @click="confirmDelete = false"
-        />
-        <Button type="button" label="削除" severity="danger" @click="deleteCache" />
-      </template>
-    </Dialog>
   </AppLayout>
 </template>
 
@@ -164,6 +137,16 @@ function deleteCache() {
       opacity: 0;
       transform: perspective(1200px) rotateY(90deg);
     }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reloading-article :deep(svg) {
+    animation: article-reload 0.8s linear infinite;
+  }
+}
+@keyframes article-reload {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

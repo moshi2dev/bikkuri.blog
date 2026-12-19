@@ -78,16 +78,23 @@ test("生成の打ち切り、途中切断、空の応答を成功扱いにし�
   }
 });
 
-function query() {
-  return Response.json({ choices: [{ finish_reason: "stop", message: { content: "桜 名所" } }] });
+function query(id = "call-1", term = "桜 名所", args = JSON.stringify({ query: term })) {
+  const call = { id, type: "function", function: { name: "web_search", arguments: args } };
+  const message = { role: "assistant", content: null, tool_calls: [call] };
+  return Response.json({ choices: [{ finish_reason: "tool_calls", message }] });
+}
+
+function request(index: number) {
+  return JSON.parse(upstream.mock.calls[index][1]?.body as string);
 }
 
 test("記事は検索語だけを送信し、本文で引用した URL だけを出典に返す", async () => {
   const url = "https://example.org/park";
+  const description = "あ".repeat(2995) + "公園の解説";
   websearch.mockResolvedValueOnce(
     Response.json({
       items: [
-        { url, title: "桜", description: "公園の解説" },
+        { url, title: "桜", description: description + "範囲外" },
         { url: "https://example.org/other" },
         { url: "javascript:alert(1)" },
       ],
@@ -96,22 +103,109 @@ test("記事は検索語だけを送信し、本文で引用した URL だけを
   upstream
     .mockResolvedValueOnce(query())
     .mockResolvedValueOnce(
+      Response.json({ choices: [{ finish_reason: "stop", message: { content: "調査完了" } }] }),
+    )
+    .mockResolvedValueOnce(
       stream(JSON.stringify({ html: `<section><a href="${url}">公園</a></section>` })),
     );
   const result = await (await post({ ...input, article: true })).text();
+  expect(request(0)).toMatchObject({
+    model,
+    stream: false,
+    tool_choice: "required",
+    tools: [{ type: "function", function: { name: "web_search" } }],
+  });
+  expect(websearch).toHaveBeenCalledTimes(1);
   expect(websearch).toHaveBeenCalledWith({
     gatewayId: "test",
-    provider: "ceramic",
+    provider: "exa",
     query: "桜 名所",
     limit: 5,
   });
-  const { messages } = JSON.parse(upstream.mock.calls[1][1]?.body as string);
+  const next = request(1);
+  expect(next).toMatchObject({ stream: false, tool_choice: "auto" });
+  expect(next.messages.slice(-2)).toMatchObject([
+    { role: "assistant", tool_calls: [{ id: "call-1" }] },
+    { role: "tool", tool_call_id: "call-1", content: expect.stringContaining(description) },
+  ]);
+  const { messages, stream: streaming, tools } = request(2);
+  expect(streaming).toBe(true);
+  expect(tools).toBeUndefined();
   expect(articleInstructions).toContain("NDJSON");
   expect(messages[0].content).toContain(articleInstructions);
-  expect(messages[1].content).toContain("公園の解説");
+  expect(messages[1].content).toContain(description);
+  expect(messages[1].content).not.toContain("範囲外");
   expect(messages[1].content).not.toContain("javascript:");
   expect(result).toContain(`"citations":[{"url":"${url}","title":"桜"`);
+  expect(result).toContain('"searches":[{"query":"桜 名所","resultCount":2}]');
+  expect(result).toContain('"searchIncomplete":false');
   expect(result).not.toContain("other");
+  expect(result).not.toContain("調査完了");
+});
+
+test("検索結果が空なら次の検索を判断でき、資料がないことも本文生成に伝える", async () => {
+  websearch.mockResolvedValueOnce(Response.json({ items: [] }));
+  upstream
+    .mockResolvedValueOnce(query())
+    .mockResolvedValueOnce(
+      Response.json({ choices: [{ finish_reason: "stop", message: { content: "完了" } }] }),
+    )
+    .mockResolvedValueOnce(stream("記事"));
+  const result = await (await post({ ...input, article: true })).text();
+  expect(request(1).messages.at(-1)).toMatchObject({ role: "tool", content: "[]" });
+  expect(request(2).messages[0].content).toContain("利用できる検索結果がありません");
+  expect(result).toContain('"resultCount":0');
+  expect(result).toContain('"searchUnavailable":false');
+});
+
+test("検索は 3 回で打ち切り、最初と最後の出典を本文生成に使う", async () => {
+  const urls = ["https://example.org/a", "https://example.org/b", "https://example.org/c"];
+  for (const [i, url] of urls.entries()) {
+    upstream.mockResolvedValueOnce(query(`call-${i}`, `検索語${i}`));
+    websearch.mockResolvedValueOnce(Response.json({ items: [{ url, title: `結果${i}` }] }));
+  }
+  upstream.mockResolvedValueOnce(stream(`${urls[0]} ${urls[2]}`));
+  const result = await (await post({ ...input, article: true })).text();
+  expect(websearch).toHaveBeenCalledTimes(3);
+  expect(upstream).toHaveBeenCalledTimes(4);
+  const final = request(3);
+  expect(final.tools).toBeUndefined();
+  for (const url of urls) expect(final.messages[1].content).toContain(url);
+  expect(result).toContain('"title":"結果0"');
+  expect(result).toContain('"title":"結果2"');
+  expect(result).not.toContain('"title":"結果1"');
+});
+
+test.each([
+  { reason: "検索語の重複", term: "桜 名所", calls: 1, incomplete: false },
+  { reason: "追加検索の失敗", term: "開花時期", calls: 2, incomplete: true },
+])("$reason があっても取得済みの資料を使う", async ({ term, calls, incomplete }) => {
+  const url = "https://example.org/park";
+  websearch
+    .mockResolvedValueOnce(Response.json({ items: [{ url, title: "公園" }] }))
+    .mockRejectedValueOnce(new Error("private"));
+  upstream
+    .mockResolvedValueOnce(query())
+    .mockResolvedValueOnce(query("call-2", term))
+    .mockResolvedValueOnce(stream(url));
+  const result = await (await post({ ...input, webSearch: true })).text();
+  expect(websearch).toHaveBeenCalledTimes(calls);
+  expect(request(2).messages[1].content).toContain(url);
+  expect(result).toContain('"title":"公園"');
+  expect(result).toContain(`"searchIncomplete":${incomplete}`);
+  expect(result).not.toContain("private");
+});
+
+test.each([
+  "{",
+  '{"query":""}',
+  '{"query":"会話\\n原文"}',
+  JSON.stringify({ query: "a".repeat(161) }),
+])("不正な検索引数を Exa に送信しない (%#)", async (args) => {
+  upstream.mockResolvedValueOnce(query("call-1", "", args));
+  const response = await post({ ...input, webSearch: true });
+  expect(response.status).toBe(502);
+  expect(websearch).not.toHaveBeenCalled();
 });
 
 test("検索障害時、記事は通知付きで生成し、検索を指定した質問は失敗を伝える", async () => {
