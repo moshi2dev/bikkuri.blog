@@ -23,7 +23,7 @@ import AppLink from "./AppLink.vue";
 import IconButton from "./IconButton.vue";
 import PlayerPlaylist from "./soundtrack/PlayerPlaylist.vue";
 
-const props = defineProps<{ prompt: string; model: string }>();
+const props = defineProps<{ article: string; model: string }>();
 const selectPlaylist = useSelectPlaylist();
 const audio = useTemplateRef("audio");
 const details = useTemplateRef<InstanceType<typeof Popover>>("details");
@@ -129,7 +129,7 @@ async function prepare() {
   const current = operation;
   requestId = crypto.randomUUID();
   try {
-    const tracks = await selectPlaylist(requestId, props.model, props.prompt);
+    const tracks = await selectPlaylist(requestId, props.model, props.article);
     if (current !== operation) return;
     playlist.value = tracks;
     void choose(0);

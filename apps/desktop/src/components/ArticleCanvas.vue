@@ -147,7 +147,11 @@ watch(
       :models="generation.models"
       :model="generation.model"
     />
-    <OsuPlayer v-if="generation?.model" :prompt="prompt" :model="generation.model" />
+    <OsuPlayer
+      v-if="generation?.status === 'ready'"
+      :article="generation.blocks.map(({ text }) => text).join('\n\n')"
+      :model="generation.model"
+    />
     <p v-if="modelError" role="alert" class="status">{{ modelError }}</p>
   </div>
 </template>
