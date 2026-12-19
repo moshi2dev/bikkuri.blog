@@ -22,26 +22,33 @@ async function nextSearch(
   model: string,
   messages: Message[],
   first: boolean,
+  signal?: AbortSignal,
 ) {
-  const response = await chat(env, model, messages, {
-    stream: false,
-    tools: [
-      {
-        type: "function",
-        function: {
-          name: "web_search",
-          description: "公開情報を検索する。検索語は 1 行、80 文字以内。",
-          parameters: {
-            type: "object",
-            properties: { query: { type: "string" } },
-            required: ["query"],
-            additionalProperties: false,
+  const response = await chat(
+    env,
+    model,
+    messages,
+    {
+      stream: false,
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "web_search",
+            description: "公開情報を検索する。検索語は 1 行、80 文字以内。",
+            parameters: {
+              type: "object",
+              properties: { query: { type: "string" } },
+              required: ["query"],
+              additionalProperties: false,
+            },
           },
         },
-      },
-    ],
-    tool_choice: first ? "required" : "auto",
-  });
+      ],
+      tool_choice: first ? "required" : "auto",
+    },
+    signal,
+  );
   if (!response.ok) throw new Error("WEB_SEARCH_FAILED");
   const { choices } = (await response.json()) as {
     choices?: { finish_reason: string; message: { tool_calls?: unknown[] } }[];
@@ -86,7 +93,12 @@ async function searchWeb(env: WebEnv["Bindings"], query: string) {
   });
 }
 
-export async function search(env: WebEnv["Bindings"], model: string, prompt: string) {
+export async function search(
+  env: WebEnv["Bindings"],
+  model: string,
+  prompt: string,
+  signal?: AbortSignal,
+) {
   const messages: Message[] = [
     { role: "system", content: researchInstructions },
     { role: "user", content: prompt },
@@ -95,7 +107,9 @@ export async function search(env: WebEnv["Bindings"], model: string, prompt: str
   const sources: Source[] = [];
   try {
     while (searches.length < maxSearches) {
-      const call = await nextSearch(env, model, messages, searches.length === 0);
+      signal?.throwIfAborted();
+      const call = await nextSearch(env, model, messages, searches.length === 0, signal);
+      signal?.throwIfAborted();
       if (!call) break;
       const { query } = v.parse(searchArguments, JSON.parse(call.function.arguments));
       if (searches.some((s) => s.query.toLowerCase() === query.toLowerCase())) break;
