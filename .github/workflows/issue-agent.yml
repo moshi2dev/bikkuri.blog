@@ -2,7 +2,7 @@ name: Issue Agent
 
 on:
   issues:
-    types: [labeled]
+    types: [opened, labeled]
 
 permissions:
   contents: read
@@ -10,25 +10,44 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.issue.number }}-${{ github.event.label.name }}
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}-${{ github.event.label.name || 'opencode' }}
   cancel-in-progress: false
 
 env:
   ISSUE_NUMBER: ${{ github.event.issue.number }}
 
 jobs:
+  check:
+    # 作成時に opencode が付いている場合は labeled イベントだけで処理する。
+    if: >-
+      github.event.issue.state == 'open' && github.event.sender.type == 'User' &&
+      ((github.event.action == 'opened' && github.event.issue.user.login == github.actor &&
+        !contains(github.event.issue.labels.*.name, 'opencode')) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'opencode'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/issue-agent/check-issue.sh
+
   solve:
-    if: github.event.label.name == 'opencode' && github.event.issue.state == 'open' && github.event.sender.type == 'User'
+    needs: check
+    if: needs.check.outputs.eligible == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check permission and issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/issue-agent/check-issue.sh
       - run: npm install --global opencode-ai@1.19.6
       - uses: voidzero-dev/setup-vp@v1.22.1
         with:
@@ -59,10 +78,13 @@ jobs:
         with:
           name: solution
           path: ${{ runner.temp }}/solution
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/issue-agent/check-issue.sh
       - name: Create pull request
+        if: steps.check.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.repository.default_branch }}
-        run: |
-          bash .github/issue-agent/check-issue.sh
-          bash .github/issue-agent/publish.sh
+        run: bash .github/issue-agent/publish.sh
