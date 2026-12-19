@@ -136,7 +136,7 @@ ol {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
+  gap: 0.25rem;
   margin-inline: var(--p-button-padding-x);
 }
 .article-caption {
@@ -145,6 +145,16 @@ ol {
   gap: 0.5rem;
   width: 100%;
   justify-content: space-between;
+  line-height: 1.4;
+  min-block-size: 2lh;
+}
+.article-caption strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .article-caption svg {
   flex: none;
