@@ -37,7 +37,7 @@ defineProps<{ article?: Article }>();
 <style scoped>
 .article-header {
   display: grid;
-  grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr) minmax(5rem, 1fr);
+  grid-template-columns: minmax(min(15rem, 30%), 1fr) minmax(0, 3fr) minmax(min(15rem, 30%), 1fr);
   align-items: center;
   gap: 0.5rem;
 }
@@ -72,13 +72,18 @@ defineProps<{ article?: Article }>();
   grid-column: 3;
   justify-self: end;
 }
-.article-header:has(.compact) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+@media (max-width: 42rem) {
+  .article-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .identity {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .actions {
+    grid-row: 1;
+  }
 }
 @media (max-width: 30rem) {
-  .article-header:has(.compact) {
-    gap: 0;
-  }
   .article-header:has(.compact) .cover {
     display: none;
   }
