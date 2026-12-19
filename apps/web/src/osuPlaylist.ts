@@ -16,6 +16,16 @@ const search = v.variant("kind", [
   }),
 ]);
 const plan = v.pipe(v.array(search), v.minLength(1), v.maxLength(8));
+const selection = v.pipe(
+  v.array(
+    v.object({
+      id: v.pipe(v.number(), v.safeInteger()),
+      evidence: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(240)),
+      reason: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(300)),
+    }),
+  ),
+  v.maxLength(6),
+);
 const beatmap = v.object({
   id: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
   title: v.string(),
@@ -36,13 +46,6 @@ function track(set: v.InferOutput<typeof beatmap>) {
     artist: (set.artist_unicode?.trim() || set.artist).slice(0, 240),
     cover: cover?.startsWith("https://assets.ppy.sh/") ? cover : undefined,
   };
-}
-
-function normalize(text: string) {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 export async function selectPlaylist(
@@ -68,8 +71,7 @@ export async function selectPlaylist(
   // 検索結果の先頭だけで候補が埋まらないように、各検索から均等に拾う。
   const perQuery = Math.min(30, Math.floor(60 / searches.length));
   for (const item of searches) {
-    const term = item.kind === "term" ? normalize(item.query) : "";
-    if (item.kind === "term" && (!article.includes(item.evidence) || term.length < 2)) continue;
+    if (item.kind === "term" && !article.includes(item.evidence)) continue;
     const query =
       item.kind === "term"
         ? new URLSearchParams({ q: item.query })
@@ -83,14 +85,7 @@ export async function selectPlaylist(
       if (found >= perQuery) break;
       const set = v.safeParse(beatmap, raw);
       if (!set.success || (item.kind === "genre" && item.genre !== set.output.genre_id)) continue;
-      const { id, title, artist, title_unicode, artist_unicode, source, tags } = set.output;
-      if (
-        item.kind === "term" &&
-        ![title, artist, title_unicode, artist_unicode, source, tags].some(
-          (value) => value && normalize(value).includes(term),
-        )
-      )
-        continue;
+      const { id, source, tags } = set.output;
       if (candidates.has(id)) continue;
       candidates.set(id, {
         track: track(set.output),
@@ -102,7 +97,6 @@ export async function selectPlaylist(
     }
   }
   if (!candidates.size) throw new Error("NO_TRACKS_FOUND");
-  if (candidates.size === 1) return [...candidates.values()].map(({ track }) => track);
 
   // AI が選んだ順番だけを使い、再生先と表示内容は検索結果に限定する。
   const songs = [...candidates.values()].map(({ track: { id, title, artist }, ...metadata }) => ({
@@ -116,7 +110,11 @@ export async function selectPlaylist(
     model,
     `${rankingPrompt}記事: ${article}\n候補: ${JSON.stringify(songs)}`,
   );
-  const ids = v.parse(v.pipe(v.array(v.number()), v.minLength(1)), JSON.parse(ranking));
+  const choices = v.parse(selection, JSON.parse(ranking));
+  if (!choices.length) throw new Error("NO_TRACKS_FOUND");
+  const ids = choices.map(({ id }) => id);
+  if (choices.some(({ evidence }) => !article.includes(evidence)))
+    throw new Error("INVALID_PLAYLIST");
   if (ids.length !== new Set(ids).size) throw new Error("INVALID_PLAYLIST");
   return ids.map((id) => {
     const selected = candidates.get(id);

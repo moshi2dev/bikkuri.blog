@@ -33,26 +33,11 @@ struct Candidate {
     evidence: Option<String>,
 }
 
-fn normalized(value: &str) -> String {
-    value
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
-fn matches_reference(value: &serde_json::Value, term: &str) -> bool {
-    [
-        "title",
-        "title_unicode",
-        "artist",
-        "artist_unicode",
-        "source",
-        "tags",
-    ]
-    .iter()
-    .filter_map(|key| value.get(key).and_then(serde_json::Value::as_str))
-    .any(|text| normalized(text).contains(term))
+#[derive(Deserialize)]
+struct Selection {
+    id: u64,
+    evidence: String,
+    reason: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -154,10 +139,8 @@ pub(crate) async fn select_playlist(
                     evidence,
                     reason,
                 } => {
-                    let term = normalized(&query);
                     if query.trim().is_empty()
                         || query.chars().count() > 150
-                        || term.chars().count() < 2
                         || evidence.trim().is_empty()
                         || evidence.chars().count() > 240
                         || !article.contains(evidence.trim())
@@ -166,7 +149,7 @@ pub(crate) async fn select_playlist(
                         continue;
                     }
                     url.query_pairs_mut().append_pair("q", query.trim());
-                    Some((term, evidence))
+                    Some(evidence)
                 }
                 Search::Genre { genre, reason } => {
                     if ![2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14].contains(&genre)
@@ -207,12 +190,6 @@ pub(crate) async fn select_playlist(
                 }) {
                     continue;
                 }
-                if reference
-                    .as_ref()
-                    .is_some_and(|(term, _)| !matches_reference(value, term))
-                {
-                    continue;
-                }
                 if let Some(track) = safe_track(value) {
                     if let std::collections::hash_map::Entry::Vacant(entry) =
                         candidates.entry(track.id)
@@ -227,7 +204,7 @@ pub(crate) async fn select_playlist(
                             track,
                             source: metadata("source", 240),
                             tags: metadata("tags", 400),
-                            evidence: reference.as_ref().map(|(_, evidence)| evidence.clone()),
+                            evidence: reference.clone(),
                         });
                         found += 1;
                     }
@@ -236,12 +213,6 @@ pub(crate) async fn select_playlist(
         }
         if candidates.is_empty() {
             return Err("NO_TRACKS_FOUND".to_owned());
-        }
-        if candidates.len() == 1 {
-            return Ok(candidates
-                .into_values()
-                .map(|candidate| candidate.track)
-                .collect());
         }
         let verified: Vec<_> = candidates.values().collect();
         let candidates_json =
@@ -255,21 +226,32 @@ pub(crate) async fn select_playlist(
         )
         .await?
         .text;
-        let ids: Vec<u64> =
+        let choices: Vec<Selection> =
             serde_json::from_str(&ranking).map_err(|_| "INVALID_PLAYLIST".to_owned())?;
-        let valid: HashSet<u64> = verified
-            .iter()
-            .map(|candidate| candidate.track.id)
-            .collect();
-        if ids.is_empty()
-            || ids.iter().any(|id| !valid.contains(id))
-            || ids.iter().copied().collect::<HashSet<_>>().len() != ids.len()
+        if choices.is_empty() {
+            return Err("NO_TRACKS_FOUND".to_owned());
+        }
+        if choices.len() > 6
+            || choices.iter().any(|choice| {
+                choice.evidence.trim().is_empty()
+                    || choice.evidence.chars().count() > 240
+                    || !article.contains(choice.evidence.trim())
+                    || choice.reason.trim().is_empty()
+                    || choice.reason.chars().count() > 300
+                    || !candidates.contains_key(&choice.id)
+            })
+            || choices
+                .iter()
+                .map(|choice| choice.id)
+                .collect::<HashSet<_>>()
+                .len()
+                != choices.len()
         {
             return Err("INVALID_PLAYLIST".to_owned());
         }
-        let tracks: Vec<_> = ids
+        let tracks: Vec<_> = choices
             .into_iter()
-            .map(|id| candidates.remove(&id).unwrap().track)
+            .map(|choice| candidates.remove(&choice.id).unwrap().track)
             .collect();
         Ok(tracks)
     };

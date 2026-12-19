@@ -133,10 +133,16 @@ test("検索結果と照合した曲だけを AI の指定順で返す", async (
   expect((await request(path, cookie, { ...post, article: "a".repeat(132_000) })).status).toBe(413);
   expect(complete).not.toHaveBeenCalled();
   const song = { title: "Spring", artist: "artist", genre_id: 10 };
-  for (const ranking of ["[1,3]", "[2,2]", "[2,1]"]) {
+  for (const ids of [
+    [1, 3],
+    [2, 2],
+    [2, 1],
+  ]) {
     vi.mocked(complete)
       .mockResolvedValueOnce('[{"kind":"genre","genre":10}]')
-      .mockResolvedValueOnce(ranking);
+      .mockResolvedValueOnce(
+        JSON.stringify(ids.map((id) => ({ id, evidence: "test", reason: "reason" }))),
+      );
     upstream.mockReturnValueOnce(
       Response.json({
         beatmapsets: [
@@ -147,7 +153,7 @@ test("検索結果と照合した曲だけを AI の指定順で返す", async (
       }),
     );
     const response = await request(path, cookie, post);
-    if (ranking !== "[2,1]") expect(response.status).toBe(502);
+    if (ids[0] !== 2 || ids[1] !== 1) expect(response.status).toBe(502);
     else
       expect(await response.json()).toEqual([
         { id: 2, title: "Spring", artist: "artist" },
@@ -159,21 +165,24 @@ test("検索結果と照合した曲だけを AI の指定順で返す", async (
   expect(options.headers).toMatchObject({ Authorization: "Bearer " + token });
 });
 
-test("記事本文の音楽の記述と照合し、無関係な人気曲で候補を埋めない", async () => {
+test("AI が別表記の作品と記事本文のつながりを判断して選ぶ", async () => {
   const { finish, upstream } = await connect();
   const cookie = sessionCookie(await finish());
   const article = "本人は蓮ノ空女学院スクールアイドルクラブの楽曲を聴く。";
-  vi.mocked(complete).mockResolvedValueOnce(
-    JSON.stringify([
-      { kind: "genre", genre: 10 },
-      {
-        kind: "term",
-        query: "Hasunosora",
-        evidence: "蓮ノ空女学院スクールアイドルクラブの楽曲を聴く",
-      },
-      { kind: "term", query: "Highscore", evidence: "Highscore が好き" },
-    ]),
-  );
+  const evidence = "蓮ノ空女学院スクールアイドルクラブの楽曲を聴く";
+  vi.mocked(complete)
+    .mockResolvedValueOnce(
+      JSON.stringify([
+        { kind: "genre", genre: 10 },
+        {
+          kind: "term",
+          query: "Hasunosora",
+          evidence,
+        },
+        { kind: "term", query: "Highscore", evidence: "Highscore が好き" },
+      ]),
+    )
+    .mockResolvedValueOnce(JSON.stringify([{ id: 2, evidence, reason: "蓮ノ空の楽曲である" }]));
   upstream.mockReturnValueOnce(
     Response.json({
       beatmapsets: [
@@ -182,7 +191,7 @@ test("記事本文の音楽の記述と照合し、無関係な人気曲で候�
           id: 2,
           title: "Dream Believers",
           artist: "蓮ノ空女学院スクールアイドルクラブ",
-          tags: "love-live hasunosora",
+          source: "ラブライブ！蓮ノ空女学院スクールアイドルクラブ",
         },
       ],
     }),
@@ -194,4 +203,9 @@ test("記事本文の音楽の記述と照合し、無関係な人気曲で候�
   expect(upstream).toHaveBeenCalledTimes(3);
   const [url] = upstream.mock.calls[2];
   expect(new URL(url).searchParams.get("q")).toBe("Hasunosora");
+  expect(complete).toHaveBeenLastCalledWith(
+    expect.anything(),
+    "model",
+    expect.stringContaining("Highscore"),
+  );
 });
