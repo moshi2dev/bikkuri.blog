@@ -1,67 +1,67 @@
 <script setup lang="ts">
 import Button from "primevue/button";
-import Dialog from "primevue/dialog";
 import { useToast } from "primevue/usetoast";
-import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { articleGeneration, generateArticle } from "../lib/articleGeneration";
-import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
-import type { Model } from "../lib/ai";
+import { onScopeDispose, ref, shallowRef, watch } from "vue";
+import {
+  articleGeneration,
+  editArticle,
+  generateArticle,
+  regenerateArticle,
+} from "../lib/articleGeneration";
+import type { ArticleChanges } from "../lib/articleChatEdit";
+import { articleModel, listArticleModels } from "../lib/articleModel";
+import type { Model, Reply } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ArticleChat from "./ArticleChat.vue";
 import GeneratedArticleView from "./GeneratedArticleView.vue";
-import ModelPicker from "./ModelPicker.vue";
 import OsuPlayer from "./OsuPlayer.vue";
 
-const props = defineProps<{ id: string; prompt: string; autoGenerate: boolean }>();
+const props = defineProps<{ id: string; prompt: string }>();
 const initial = articleGeneration(props.id);
 const generation = shallowRef(initial.status === "idle" ? undefined : initial);
-const context = computed(() => generation.value?.blocks.map(({ text }) => text).join("\n\n") ?? "");
+function applyChanges(changes: ArticleChanges) {
+  if (generation.value) editArticle(props.id, generation.value, changes);
+}
+function regenerate(reply: Reply) {
+  if (generation.value) regenerateArticle(props.id, generation.value, reply);
+}
 const choices = ref<Model[]>([]);
-const draft = ref("");
-const dialog = ref(false);
 const loading = ref(false);
+const generating = computed(() => loading.value || generation.value?.status === "building");
 const modelError = ref("");
 const toast = useToast();
 let disposed = false;
 onScopeDispose(() => (disposed = true));
 
-function activate(model: string, retry = false) {
-  if (disposed || !session.value.canRunPrompts) return;
-  const next = articleGeneration(props.id);
-  generation.value = next;
-  if (next.status === "idle" || retry)
-    void generateArticle(props.id, next, props.prompt, model, choices.value);
-}
-
-async function prepare(refresh = false) {
-  if (loading.value || generation.value) return;
+async function prepare(replace = false) {
+  if (generating.value || !session.value.canRunPrompts) return;
   loading.value = true;
   modelError.value = "";
-  if (!articleModel.value) dialog.value = true;
   try {
-    choices.value = await listArticleModels(refresh);
-    if (choices.value.some(({ slug }) => slug === articleModel.value)) {
-      dialog.value = false;
-      activate(articleModel.value);
-    } else {
-      draft.value = choices.value[0]?.slug ?? "";
-      dialog.value = true;
-    }
+    choices.value = await listArticleModels();
+    const model = choices.value.find(({ slug }) => slug === articleModel.value) ?? choices.value[0];
+    if (!model) throw new Error(ERROR_CODES.MODEL_LIST_FAILED);
+    if (disposed || !session.value.canRunPrompts) return;
+    const next = articleGeneration(props.id);
+    generation.value = next;
+    const error = await generateArticle(
+      props.id,
+      next,
+      props.prompt,
+      model.slug,
+      choices.value,
+      replace,
+    );
+    if (error && !disposed) toast.add({ severity: "error", summary: error, life: 6000 });
   } catch (error) {
     modelError.value = getErrorMessage(error, ERROR_CODES.MODEL_LIST_FAILED);
-    dialog.value = true;
   } finally {
     loading.value = false;
   }
 }
 
-function commitModel() {
-  if (!choices.value.some(({ slug }) => slug === draft.value)) return;
-  selectArticleModel(draft.value);
-  dialog.value = false;
-  activate(draft.value, true);
-}
+defineExpose({ generating, regenerateFromPrompt: () => prepare(true) });
 
 watch(
   () => generation.value?.searchUnavailable,
@@ -78,7 +78,7 @@ watch(
 watch(
   () => session.value.canRunPrompts,
   (allowed) => {
-    if (allowed && props.autoGenerate) void prepare();
+    if (allowed && !generation.value) void prepare();
   },
   { immediate: true },
 );
@@ -93,63 +93,32 @@ watch(
     />
     <div v-else-if="!generation" class="status">
       <p v-if="!session.canRunPrompts" role="status">プラン利用を許可して再接続してください。</p>
-      <Button
-        v-else-if="!dialog && !loading"
-        type="button"
-        label="モデルを選ぶ"
-        @click="prepare()"
-      />
+      <Button v-else type="button" label="記事を生成" :loading="loading" @click="prepare()" />
     </div>
     <div v-if="generation?.status === 'failed'" class="status">
       <div role="alert">
         <strong>記事を生成できませんでした</strong>
         <p>{{ generation.error }}</p>
       </div>
-      <div class="recovery-actions">
-        <Button
-          type="button"
-          label="もう一度生成"
-          :disabled="!session.canRunPrompts"
-          @click="activate(generation.model, true)"
-        />
-        <Button
-          type="button"
-          label="モデルを変更"
-          severity="secondary"
-          :disabled="!session.canRunPrompts"
-          @click="
-            draft = generation.model;
-            dialog = true;
-          "
-        />
-      </div>
+      <Button
+        type="button"
+        label="もう一度生成"
+        :loading="loading"
+        :disabled="!session.canRunPrompts"
+        @click="prepare()"
+      />
     </div>
     <ArticleChat
       v-if="generation?.status === 'ready'"
       :article-id="id"
-      :context="context"
+      :article="generation"
+      :apply-changes="applyChanges"
+      :regenerate="regenerate"
       :models="generation.models"
       :model="generation.model"
     />
-    <OsuPlayer v-if="generation?.status === 'ready'" :article="context" :model="generation.model" />
-    <Dialog v-model:visible="dialog" modal header="記事生成モデルを選ぶ">
-      <ModelPicker
-        v-model="draft"
-        :models="choices"
-        :loading="loading"
-        :disabled="loading"
-        @refresh="prepare(true)"
-      />
-      <p v-if="modelError" role="alert">{{ modelError }}</p>
-      <template #footer>
-        <Button
-          type="button"
-          label="この記事を生成"
-          :disabled="!draft || loading"
-          @click="commitModel"
-        />
-      </template>
-    </Dialog>
+    <OsuPlayer v-if="generation?.model" :prompt="prompt" :model="generation.model" />
+    <p v-if="modelError" role="alert" class="status">{{ modelError }}</p>
   </div>
 </template>
 
@@ -175,11 +144,5 @@ watch(
   align-self: center;
   margin: 1rem;
   text-align: center;
-}
-.recovery-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
 }
 </style>

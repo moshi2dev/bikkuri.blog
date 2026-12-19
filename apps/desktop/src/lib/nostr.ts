@@ -17,6 +17,17 @@ export async function connectRelay(relayUrl: string) {
   return pool.ensureRelay(parseRelayUrl(relayUrl).href, { connectionTimeout: timeoutMs });
 }
 
+export async function subscribeEvents(
+  relayUrl: string,
+  filter: Filter,
+  signal: AbortSignal,
+  handlers: { onevent: (event: Event) => void; oneose: () => void; onclose: () => void },
+) {
+  const relay = await connectRelay(relayUrl);
+  if (signal.aborted) return;
+  relay.subscribe([filter], { ...handlers, abort: signal, eoseTimeout: timeoutMs });
+}
+
 export async function fetchEvents(relayUrl: string, filter: Filter): Promise<Event[]> {
   const relay = await connectRelay(relayUrl);
   return new Promise((resolve, reject) => {
