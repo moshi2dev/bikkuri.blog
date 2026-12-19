@@ -22,6 +22,12 @@ export const routes: AppRoute[] = [
     meta: { access: "authenticated" },
   },
   {
+    path: "/download",
+    name: "download",
+    component: () => import("../views/DownloadView.vue"),
+    meta: { access: "public" },
+  },
+  {
     path: "/write",
     name: "write-article",
     component: () => import("../views/WriteArticleView.vue"),
