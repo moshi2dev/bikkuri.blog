@@ -5,7 +5,8 @@ import { articleTextParts, articleUrl } from "./articleMarkup";
 
 function protectLink(link: HTMLAnchorElement, href: string) {
   link.href = href;
-  link.target = "_blank";
+  // WKWebView では sandbox 内のクリックを JS で拾えないため、遷移を Tauri 側で受け取る。
+  link.target = "__BIKKURI_NATIVE_LINKS__" in window ? "_self" : "_blank";
   link.rel = "noopener noreferrer";
 }
 
