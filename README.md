@@ -1,5 +1,9 @@
 # bikkuri.blog
 
+> [!NOTE]
+> コードフリーズ時点でのコミットハッシュ:
+> [50879e934e414d1c81f68d1bdb9972fb9aba3f13](https://github.com/moshi2dev/bikkuri.blog/commit/50879e934e414d1c81f68d1bdb9972fb9aba3f13)
+
 Nostr で記事を配信し、JPYC で投げ銭を受け取れるブログシステムです。
 デスクトップアプリは Tauri と Vue で構成しています。
 部内向けの [Web 版の開発と公開手順](apps/web/README.md) もあります。
@@ -73,7 +77,7 @@ flowchart LR
     web <-->|投稿・取得| relay
     relay ---|保存| db[("Badger")]
     web --> api["Web 版 API<br/>Cloudflare Workers"]
-    api -->|ログイン| keycloak["Keycloak"]
+    api -->|ログイン| keycloak["411 部内認証<br/>Keycloak"]
     api -->|記事生成| sakura["さくらの AI Engine"]
     api --->|音楽連携| auth["osu! 認証 Worker"]
     desktop -->|音楽連携| auth
