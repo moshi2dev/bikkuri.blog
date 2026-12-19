@@ -55,7 +55,7 @@ export function sanitizeArticleBlock(html: string): ArticleBlock | undefined {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS:
-      "article section header footer aside div span figure figcaption p br h1 h2 h3 h4 h5 h6 ol ul li dl dt dd strong em blockquote pre code hr table caption thead tbody tfoot tr th td time a img svg g path circle ellipse rect line polyline polygon text title desc".split(
+      "article section header footer aside div span figure figcaption p br h1 h2 h3 h4 h5 h6 ol ul li dl dt dd strong em mark blockquote pre code hr table caption thead tbody tfoot tr th td time a img svg g path circle ellipse rect line polyline polygon text title desc".split(
         " ",
       ),
     ALLOWED_ATTR:

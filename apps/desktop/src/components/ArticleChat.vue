@@ -6,6 +6,12 @@ import Textarea from "primevue/textarea";
 import { computed, onScopeDispose, ref } from "vue";
 import { ai, type Model } from "../lib/ai";
 import {
+  articleChatContext,
+  parseArticleChatReply,
+  type ArticleEdit,
+} from "../lib/articleChatEdit";
+import type { ArticleBlock } from "../lib/articleDocument";
+import {
   clearArticleConversation,
   readArticleConversation,
   saveArticleConversation,
@@ -21,7 +27,13 @@ import ComposerCard from "./ComposerCard.vue";
 import IconButton from "./IconButton.vue";
 import ModelPicker from "./ModelPicker.vue";
 
-const props = defineProps<{ articleId: string; context: string; models: Model[]; model: string }>();
+const props = defineProps<{
+  articleId: string;
+  blocks: ArticleBlock[];
+  applyEdits: (edits: ArticleEdit[]) => void;
+  models: Model[];
+  model: string;
+}>();
 const models = ref(props.models);
 const selectedModel = ref(props.model);
 const messageInput = ref("");
@@ -58,7 +70,8 @@ async function send() {
   running.value = true;
   error.value = "";
   const question = { role: "user", content } as const;
-  const context = `記事本文:\n${props.context.slice(0, 10_000)}`;
+  const blocks = props.blocks;
+  const context = articleChatContext(blocks);
   try {
     const reply = await ai.runPrompt(
       {
@@ -71,10 +84,15 @@ async function send() {
     );
     if (disposed) return;
     if (!reply.text.trim()) throw new Error(ERROR_CODES.RESPONSE_FAILED);
+    const { answer, edits } = parseArticleChatReply(reply.text, blocks.length);
+    if (edits.length) {
+      if (props.blocks !== blocks) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+      props.applyEdits(edits);
+    }
     const updated: Message[] = [
       ...messages.value,
       question,
-      { role: "assistant", content: reply.text },
+      { role: "assistant", content: answer || "記事を更新しました。" },
     ];
     saveArticleConversation(props.articleId, updated);
     messages.value = updated;
