@@ -1,17 +1,25 @@
 import { Hono } from "hono";
 import { calculatePKCECodeChallenge } from "openid-client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
+import auth from "../../auth/src/index";
 import { complete } from "./aiSakura";
 import type { WebEnv } from "./env";
 import { osu } from "./osu";
 
 vi.mock("./aiSakura", () => ({ complete: vi.fn() }));
 
+const credentials = { OSU_CLIENT_ID: "123", OSU_CLIENT_SECRET: "auth-only" };
+const binding = {
+  props: { client: "web" },
+  waitUntil: vi.fn(),
+  passThroughOnException: vi.fn(),
+};
 const env = {
   APP_ORIGIN: "https://blog.example.org",
   SESSION_SECRET: "test-secret".repeat(4),
-  OSU_CLIENT_ID: "123",
-  OSU_CLIENT_SECRET: "secret",
+  OSU_AUTH: {
+    fetch: vi.fn(async (req: Request) => auth.fetch(req, credentials, binding)),
+  },
 };
 const app = new Hono<WebEnv>()
   .use("*", async (c, next) => {
@@ -38,7 +46,9 @@ function request(path: string, cookie = "", body?: unknown, user?: string) {
 async function connect() {
   const upstream = vi
     .fn<(url: string, init: RequestInit) => Response>()
-    .mockReturnValueOnce(Response.json({ access_token: token, expires_in: 100 }))
+    .mockReturnValueOnce(
+      Response.json({ access_token: token, refresh_token: "refresh", expires_in: 100 }),
+    )
     .mockReturnValueOnce(Response.json({ ...profile, extra: "private" }));
   vi.stubGlobal("fetch", upstream);
   const start = await request("/api/osu/login", "", {});
@@ -65,16 +75,25 @@ afterEach(() => {
 
 test("osu! の認可開始と完了で同じ部員、state、PKCE を照合する", async () => {
   const { params, finish, upstream } = await connect();
+  expect(params.get("client_id")).toBe(credentials.OSU_CLIENT_ID);
   expect(params.get("redirect_uri")).toBe(env.APP_ORIGIN + callback);
   expect(params.get("scope")).toBe("identify public");
   expect((await finish("wrong")).headers.get("location")).toBe("/settings?osu=failed");
   await finish(undefined, "other");
+  expect(env.OSU_AUTH.fetch).toHaveBeenCalledOnce();
   expect(upstream).not.toHaveBeenCalled();
   const result = await finish();
   expect(result.headers.get("location")).toBe("/settings");
+  expect(env.OSU_AUTH.fetch).toHaveBeenCalledTimes(2);
+  for (const [req] of env.OSU_AUTH.fetch.mock.calls) {
+    expect(req.redirect).toBe("manual");
+    expect(req.headers.has("cookie")).toBe(false);
+  }
+  expect(upstream.mock.calls[0][0]).toBe("https://osu.ppy.sh/oauth/token");
   const init = upstream.mock.calls[0][1];
   expect(init.redirect).toBe("manual");
   const body = init.body as URLSearchParams;
+  expect(body.get("client_secret")).toBe(credentials.OSU_CLIENT_SECRET);
   expect(body.get("redirect_uri")).toBe(params.get("redirect_uri"));
   expect(await calculatePKCECodeChallenge(body.get("code_verifier")!)).toBe(
     params.get("code_challenge"),
@@ -90,6 +109,18 @@ test("osu! の認可開始と完了で同じ部員、state、PKCE を照合す�
   vi.useFakeTimers();
   vi.advanceTimersByTime(101_000);
   expect(await (await request(path, cookie)).json()).toEqual({ profile: null });
+});
+
+test.each([
+  { reason: "認証情報がない", secrets: {}, props: binding.props },
+  { reason: "Desktop に戻る", secrets: credentials, props: {} },
+])("認証 Worker が $reason 場合は Web の認可を開始しない", async ({ secrets, props }) => {
+  env.OSU_AUTH.fetch.mockImplementationOnce(async (req) =>
+    auth.fetch(req, secrets, { ...binding, props }),
+  );
+  const start = await request("/api/osu/login", "", {});
+  expect(start.status).toBe(503);
+  expect(start.headers.get("set-cookie")).toBeNull();
 });
 
 test("検索結果と照合した曲だけを AI の指定順で返す", async () => {

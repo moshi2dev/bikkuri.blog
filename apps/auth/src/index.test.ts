@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import app from "./index";
 
 const env = { OSU_CLIENT_ID: "123", OSU_CLIENT_SECRET: "test-secret" };
+const ctx = { props: {}, waitUntil: vi.fn(), passThroughOnException: vi.fn() };
 const redirect = "http://localhost:5180/auth/osu/callback";
 const verifier = "a".repeat(43);
 const tokens = { access_token: "access", refresh_token: "rotated", expires_in: 3600 };
@@ -15,15 +16,17 @@ function post(path: string, body: unknown) {
     path,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     env,
+    ctx,
   );
 }
 
 test("認可先と権限を固定し、state と PKCE を引き継ぐ", async () => {
   const state = "s".repeat(22);
   const response = await app.request(
-    `/osu/authorize?state=${state}&code_challenge=${verifier}&redirect_uri=other`,
-    {},
+    `/osu/authorize?state=${state}&code_challenge=${verifier}&client=web&redirect_uri=other`,
+    { headers: { Origin: "https://blog.example.org" } },
     env,
+    ctx,
   );
   const url = new URL(response.headers.get("location")!);
   expect(url.origin + url.pathname).toBe("https://osu.ppy.sh/oauth/authorize");
