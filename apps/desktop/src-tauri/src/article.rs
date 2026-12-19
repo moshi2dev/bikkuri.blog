@@ -44,19 +44,56 @@ fn sign_article(
         .tag(Tag::identifier(Uuid::new_v4().to_string()))
         .tag(Tag::title(title.trim()));
     if let Some(recipient) = tip_recipient {
-        let hex = recipient
-            .strip_prefix("0x")
-            .ok_or("INVALID_TIP_RECIPIENT")?;
-        if hex.len() != 40
-            || !hex.bytes().all(|b| b.is_ascii_hexdigit())
-            || hex.bytes().all(|b| b == b'0')
-        {
-            return Err("INVALID_TIP_RECIPIENT");
-        }
-        builder = builder.tag(Tag::custom(TagKind::custom(RECIPIENT_TAG), [recipient]));
+        builder = builder.tag(recipient_tag(recipient)?);
     }
     let keys = load_or_create_keys(entry)?;
     builder.sign_with_keys(&keys).map_err(|_| KEY_ERROR)
+}
+
+fn recipient_tag(recipient: &str) -> Result<Tag, &'static str> {
+    let hex = recipient
+        .strip_prefix("0x")
+        .ok_or("INVALID_TIP_RECIPIENT")?;
+    if hex.len() != 40
+        || !hex.bytes().all(|b| b.is_ascii_hexdigit())
+        || hex.bytes().all(|b| b == b'0')
+    {
+        return Err("INVALID_TIP_RECIPIENT");
+    }
+    Ok(Tag::custom(TagKind::custom(RECIPIENT_TAG), [recipient]))
+}
+
+/// 自分の記事を、送金先だけ差し替えて同じ d タグで署名し直す。
+fn sign_tip_recipient_change(
+    article: &Event,
+    tip_recipient: Option<&str>,
+    entry: &Entry,
+) -> Result<Event, &'static str> {
+    if article.kind != Kind::LongFormTextNote
+        || article.tags.identifier().is_none()
+        || article.verify().is_err()
+    {
+        return Err("INVALID_ARTICLE");
+    }
+    let recipient = tip_recipient.map(recipient_tag).transpose()?;
+    let keys = load_or_create_keys(entry)?;
+    if article.pubkey != keys.public_key() {
+        return Err("INVALID_ARTICLE");
+    }
+    let recipient_kind = TagKind::custom(RECIPIENT_TAG);
+    let tags = article
+        .tags
+        .iter()
+        .filter(|tag| tag.kind() != recipient_kind)
+        .cloned()
+        .chain(recipient);
+    // リレーが新しい版として置き換えるよう、前の版より後の時刻にする。
+    let created_at = Timestamp::now().max(article.created_at + 1);
+    EventBuilder::new(article.kind, &article.content)
+        .tags(tags)
+        .custom_created_at(created_at)
+        .sign_with_keys(&keys)
+        .map_err(|_| KEY_ERROR)
 }
 
 fn parse_relay_url(input: &str) -> Result<RelayUrl, &'static str> {
@@ -105,6 +142,22 @@ pub async fn publish_article(
         event.kind.as_u16(),
         event.pubkey
     ))
+}
+
+#[tauri::command]
+pub async fn change_tip_recipient(
+    relay_url: String,
+    article: Event,
+    tip_recipient: Option<String>,
+) -> Result<(), &'static str> {
+    let url = parse_relay_url(&relay_url)?;
+    let event = tauri::async_runtime::spawn_blocking(move || {
+        sign_tip_recipient_change(&article, tip_recipient.as_deref(), &nostr_entry()?)
+    })
+    .await
+    .map_err(|_| KEY_ERROR)??;
+    send_article(&event, &url).await?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -205,6 +258,56 @@ mod tests {
             KEY_ERROR
         );
         assert_eq!(entry.get_secret().unwrap(), [0; 32]);
+    }
+
+    #[test]
+    fn changes_only_the_tip_recipient_of_own_articles() {
+        let entry = mock_entry();
+        let article = sign_article("題名", "本文", Some(RECIPIENT), &entry).unwrap();
+        let other = "0x4444444444444444444444444444444444444444";
+        let changed = sign_tip_recipient_change(&article, Some(other), &entry).unwrap();
+        changed.verify().unwrap();
+        assert_eq!(changed.kind, article.kind);
+        assert_eq!(changed.pubkey, article.pubkey);
+        assert_eq!(changed.content, article.content);
+        assert!(changed.created_at > article.created_at);
+        assert_eq!(changed.tags.identifier(), article.tags.identifier());
+        assert_eq!(
+            changed.tags.find(TagKind::Title).unwrap().content(),
+            Some("題名")
+        );
+        let recipients: Vec<_> = changed
+            .tags
+            .filter(TagKind::custom(RECIPIENT_TAG))
+            .map(|tag| tag.content())
+            .collect();
+        assert_eq!(recipients, [Some(other)]);
+
+        let removed = sign_tip_recipient_change(&changed, None, &entry).unwrap();
+        assert!(removed.tags.find(TagKind::custom(RECIPIENT_TAG)).is_none());
+        assert_eq!(removed.tags.identifier(), article.tags.identifier());
+        assert_eq!(
+            sign_tip_recipient_change(&article, Some("0x1234"), &entry).unwrap_err(),
+            "INVALID_TIP_RECIPIENT"
+        );
+    }
+
+    #[test]
+    fn rejects_tip_recipient_changes_to_others_articles() {
+        let article = sign_article("題名", "本文", None, &mock_entry()).unwrap();
+        assert_eq!(
+            sign_tip_recipient_change(&article, Some(RECIPIENT), &mock_entry()).unwrap_err(),
+            "INVALID_ARTICLE"
+        );
+        let entry = mock_entry();
+        let keys = load_or_create_keys(&entry).unwrap();
+        let note = EventBuilder::text_note("本文")
+            .sign_with_keys(&keys)
+            .unwrap();
+        assert_eq!(
+            sign_tip_recipient_change(&note, Some(RECIPIENT), &entry).unwrap_err(),
+            "INVALID_ARTICLE"
+        );
     }
 
     #[test]
