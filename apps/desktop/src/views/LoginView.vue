@@ -1,29 +1,30 @@
 <script setup lang="ts">
 import logo from "../assets/providers/openai/logo.svg";
-import { ArrowRight, Download, KeyRound } from "@lucide/vue";
+import { ArrowRight, KeyRound } from "@lucide/vue";
 import Button from "primevue/button";
 import { isWeb } from "../lib/platform";
 import AppLink from "../components/AppLink.vue";
 import AuthCard from "../components/AuthCard.vue";
 import AuthLayout from "../components/AuthLayout.vue";
+import DesktopDownloads from "../components/DesktopDownloads.vue";
 import ProviderButton from "../components/ProviderButton.vue";
 import { canSignIn, signIn, signingIn } from "../lib/signIn";
+import { session } from "../lib/session";
 </script>
 
 <template>
   <AuthLayout>
-    <template v-if="isWeb" #actions>
-      <AppLink :to="{ name: 'download' }" severity="secondary">
-        <Download :size="16" aria-hidden="true" />インストール
-      </AppLink>
-    </template>
     <template #intro>
       <h1 class="auth-hero-title">ブログであなたを、<br />びっくりさせる</h1>
+      <DesktopDownloads v-if="isWeb" />
     </template>
     <AuthCard>
       <template v-if="isWeb">
         <p v-if="$route.query.error" role="alert">認証に失敗しました。もう一度お試しください。</p>
-        <Button size="large" fluid :loading="signingIn" @click="signIn">
+        <AppLink v-if="session.connected" :to="{ name: 'articles' }" size="large" fluid>
+          記事一覧へ<ArrowRight :size="18" aria-hidden="true" />
+        </AppLink>
+        <Button v-else size="large" fluid :loading="signingIn" @click="signIn">
           <KeyRound :size="20" />部内アカウントでログイン<ArrowRight :size="18" />
         </Button>
       </template>

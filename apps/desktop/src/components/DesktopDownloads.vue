@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Download } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
-import AppLayout from "../components/AppLayout.vue";
-import AppLink from "../components/AppLink.vue";
+import AppLink from "./AppLink.vue";
 import { latestRelease, loadDesktopDownloads } from "../lib/desktopRelease";
 
 const {
@@ -18,10 +17,7 @@ const {
 </script>
 
 <template>
-  <AppLayout title="bikkuri.blog をインストール">
-    <template #actions>
-      <AppLink :to="{ name: 'articles' }" text>Web 版を開く</AppLink>
-    </template>
+  <section class="desktop-downloads" aria-label="アプリのインストール">
     <section aria-label="最新版のダウンロード">
       <p v-if="isPending" role="status">インストーラーを取得中…</p>
       <p v-else-if="isError || !downloads?.length" role="status">
@@ -34,32 +30,42 @@ const {
           </AppLink>
         </li>
       </ul>
-      <AppLink :href="latestRelease" text>GitHub のリリースを見る</AppLink>
+      <AppLink v-if="isError || (!isPending && !downloads?.length)" :href="latestRelease" text>
+        GitHub のリリース
+      </AppLink>
     </section>
-    <details>
-      <summary>Homebrew・Scoop・pacman</summary>
-      <h3>macOS（Apple Silicon）</h3>
+    <div class="commands">
+      <h2>Homebrew</h2>
       <pre><code>brew install moshi2dev/tap/bikkuri-blog</code></pre>
-      <p>アプリは署名されていません。</p>
-      <h3>Windows</h3>
+      <h2>Scoop</h2>
       <pre><code>scoop bucket add bikkuri https://github.com/moshi2dev/scoop-bucket
 scoop install bikkuri/bikkuri-blog</code></pre>
-      <h3>Arch Linux</h3>
-      <p>未署名です。次を <code>/etc/pacman.conf</code> に追加します。</p>
+      <h2>pacman</h2>
+      <p>未署名。設定先: <code>/etc/pacman.conf</code></p>
       <pre><code>[bikkuri]
 SigLevel = Optional TrustAll
 Server = {{ latestRelease }}/download</code></pre>
       <pre><code>sudo pacman -Sy bikkuri-blog</code></pre>
-    </details>
-  </AppLayout>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-details {
-  margin-block-start: 1.25rem;
+.desktop-downloads {
+  margin-block-start: 1rem;
+  min-width: 0;
 }
-summary {
-  cursor: pointer;
+.commands {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+.commands h2 {
+  margin: 0.45rem 0 0;
+  font-size: 0.95rem;
+}
+.commands p {
+  margin: 0;
 }
 .downloads {
   display: flex;
@@ -69,7 +75,8 @@ summary {
   list-style: none;
 }
 pre {
-  padding: 0.75rem;
+  margin: 0;
+  padding: 0.45rem 0.65rem;
   border-radius: var(--p-border-radius-lg);
   background: var(--p-surface-100);
   white-space: pre-wrap;
