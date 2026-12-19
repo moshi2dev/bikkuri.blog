@@ -16,6 +16,7 @@ import { connectAnvil, testBang, mockJpyc } from "../lib/anvil";
 import {
   tipCalls,
   tipChain,
+  tipDeploymentBlock,
   bangPrices,
   formatTipTotal,
   hasTipTransfer,
@@ -97,7 +98,8 @@ function createBikkuriBang() {
       throw new Error("履歴取得用 RPC のネットワークを確認してください。");
     const deployment = local
       ? 0n
-      : BigInt(
+      : v.parse(
+          tipDeploymentBlock,
           amoy
             ? import.meta.env.VITE_AMOY_BIKKURI_BANG_DEPLOY_BLOCK
             : import.meta.env.VITE_BIKKURI_BANG_DEPLOY_BLOCK,

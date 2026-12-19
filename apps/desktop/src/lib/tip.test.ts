@@ -21,6 +21,7 @@ import {
   tipSettings,
   tipCalls,
   tipChain,
+  tipDeploymentBlock,
   walletConnectProjectId,
 } from "./tip";
 
@@ -43,6 +44,13 @@ test.each([true, false])("接続先を判定し、未知の値では送金しな
   expect(tipChain("", dev)?.id).toBe(137);
   expect(tipChain("anvil", dev)?.id).toBe(dev ? 31337 : 137);
   expect(tipChain("amoyy", dev)).toBeUndefined();
+});
+
+test("デプロイブロックの空欄や不正値を探索開始位置に使わない", () => {
+  expect(v.parse(tipDeploymentBlock, "55776848")).toBe(55_776_848n);
+  for (const invalid of [undefined, "", " ", "0", "-1", "1.5", "0xff"]) {
+    expect(v.safeParse(tipDeploymentBlock, invalid).success).toBe(false);
+  }
 });
 
 test("色を混ぜた連打中の合計金額を小数の丸め誤差なく表示する", () => {

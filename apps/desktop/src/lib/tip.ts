@@ -35,6 +35,12 @@ export const tipAddress = v.custom<Address>(
   (value) => typeof value === "string" && isAddress(value) && value !== zeroAddress,
 );
 
+export const tipDeploymentBlock = v.pipe(
+  v.string(),
+  v.regex(/^[1-9]\d*$/),
+  v.transform((value) => BigInt(value)),
+);
+
 const decimalAmount = v.pipe(v.string(), v.regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/));
 
 export const tipSettings = v.object({
