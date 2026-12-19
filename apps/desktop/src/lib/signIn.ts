@@ -1,11 +1,12 @@
 import { onMounted, onUnmounted, ref } from "vue";
-import { chatgpt } from "./chatgpt";
+import { auth } from "./auth";
+import { isWeb } from "./platform";
 import { ERROR_CODES, getErrorMessage } from "./errors";
 import { endSession, refreshSession, session, sessionError } from "./session";
 
 type StatusNotice = { severity: "info" | "success" | "warn"; summary: string };
 
-export const canSignIn = chatgpt.available;
+export const canSignIn = auth.available;
 export const signingOut = ref(false);
 export const statusNotice = ref<StatusNotice | undefined>(undefined);
 export const signingIn = ref(false);
@@ -13,13 +14,15 @@ export const signingIn = ref(false);
 export async function signIn() {
   if (signingIn.value) return;
   signingIn.value = true;
-  statusNotice.value = {
-    severity: "info",
-    summary: "ブラウザーに表示された手順を続けてください。",
-  };
+  statusNotice.value = isWeb
+    ? undefined
+    : {
+        severity: "info",
+        summary: "ブラウザーに表示された手順を続けてください。",
+      };
   sessionError.value = "";
   try {
-    await chatgpt.signIn();
+    await auth.signIn();
   } catch (error) {
     statusNotice.value = undefined;
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
@@ -35,12 +38,13 @@ export async function signOut() {
   sessionError.value = "";
   try {
     const result = await endSession();
-    statusNotice.value = result.remoteRevocationConfirmed
-      ? { severity: "success", summary: "サインアウトしました。" }
-      : {
-          severity: "warn",
-          summary: "この端末からサインアウトしました。OpenAI側の接続解除は確認できませんでした。",
-        };
+    statusNotice.value =
+      isWeb || result.remoteRevocationConfirmed
+        ? { severity: "success", summary: "サインアウトしました。" }
+        : {
+            severity: "warn",
+            summary: "この端末からサインアウトしました。OpenAI側の接続解除は確認できませんでした。",
+          };
   } catch (error) {
     sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);
   } finally {
@@ -82,9 +86,9 @@ export function useSignInCallback() {
   let disposed = false;
   let unsubscribe: (() => void) | undefined;
   onMounted(async () => {
-    if (!canSignIn) return;
+    if (!canSignIn || !auth.onCallback) return;
     try {
-      unsubscribe = await chatgpt.onCallback(handleSignInCallback);
+      unsubscribe = await auth.onCallback(handleSignInCallback);
       if (disposed) return unsubscribe();
     } catch (error) {
       sessionError.value = getErrorMessage(error, ERROR_CODES.REQUEST_FAILED);

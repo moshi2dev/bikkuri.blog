@@ -2,21 +2,10 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { mockChatGPT } from "../mock/chatgpt";
-import type { Citation } from "./citations";
-import type { Message } from "./conversation";
+import type { AiClient, Reply } from "./ai";
+import type { AuthClient } from "./auth";
 
-export type Session = { connected: boolean; email: string | null; canRunPrompts: boolean };
-export type Model = { slug: string; displayName: string };
-type Prompt = { model: string; webSearch: boolean; messages: Message[]; article: boolean };
-type Reply = { text: string; citations?: Citation[] };
-
-export interface ChatGPT {
-  available: boolean;
-  getSession(): Promise<Session>;
-  signIn(): Promise<void>;
-  signOut(): Promise<{ remoteRevocationConfirmed: boolean }>;
-  listModels(): Promise<Model[]>;
-  runPrompt(prompt: Prompt, onDelta: (delta: string) => void): Promise<Reply>;
+export interface ChatGPT extends AiClient, AuthClient {
   onCallback(handler: (status: string) => Promise<void>): Promise<() => void>;
 }
 

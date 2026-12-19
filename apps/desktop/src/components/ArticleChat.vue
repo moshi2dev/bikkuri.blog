@@ -4,7 +4,7 @@ import { webSearch } from "../lib/articleChatWebSearch";
 import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
-import { chatgpt, type Model } from "../lib/chatgpt";
+import { ai, type Model } from "../lib/ai";
 import { recentConversation, type Message } from "../lib/conversation";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
@@ -30,7 +30,7 @@ const disabled = computed(() => busy.value || !session.value.canRunPrompts);
 async function refreshModels() {
   loading.value = true;
   try {
-    models.value = await chatgpt.listModels();
+    models.value = await ai.listModels();
     if (!models.value.some(({ slug }) => slug === selectedModel.value))
       selectedModel.value = models.value[0]?.slug ?? "";
   } catch (cause) {
@@ -48,7 +48,7 @@ async function send() {
   const question = { role: "user", content } as const;
   const context = `記事本文:\n${props.context.slice(0, 10_000)}`;
   try {
-    const reply = await chatgpt.runPrompt(
+    const reply = await ai.runPrompt(
       {
         model: selectedModel.value,
         article: false,

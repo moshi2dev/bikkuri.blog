@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { articleModel, listArticleModels, selectArticleModel } from "../lib/articleModel";
-import type { Model } from "../lib/chatgpt";
+import type { Model } from "../lib/ai";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { session } from "../lib/session";
 import ModelPicker from "./ModelPicker.vue";

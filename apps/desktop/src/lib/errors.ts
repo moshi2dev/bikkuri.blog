@@ -1,4 +1,7 @@
+import { isWeb } from "./platform";
+
 export const ERROR_CODES = {
+  WEB_SEARCH_FAILED: "WEB_SEARCH_FAILED",
   ARTICLE_FAILED: "ARTICLE_FAILED",
   ARTICLE_KEY_FAILED: "ARTICLE_KEY_FAILED",
   ARTICLE_RELAY_FAILED: "ARTICLE_RELAY_FAILED",
@@ -25,9 +28,11 @@ export const ERROR_CODES = {
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
+  [ERROR_CODES.WEB_SEARCH_FAILED]: "Web 検索に失敗しました。時間をおいてから再試行してください。",
   [ERROR_CODES.ARTICLE_FAILED]: "記事を投稿できませんでした。",
-  [ERROR_CODES.ARTICLE_KEY_FAILED]:
-    "署名鍵を利用できません。OS の資格情報ストアを確認してください。",
+  [ERROR_CODES.ARTICLE_KEY_FAILED]: isWeb
+    ? "署名鍵を利用できません。ブラウザのサイトデータの設定を確認してください。"
+    : "署名鍵を利用できません。OS の資格情報ストアを確認してください。",
   [ERROR_CODES.ARTICLE_RELAY_FAILED]:
     "投稿を確認できませんでした。リレー URL と接続状態を確認してください。",
   [ERROR_CODES.INVALID_ARTICLE]: "タイトルと本文を入力してください。",
@@ -37,16 +42,23 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.RESPONSE_TIMEOUT]: "モデルの応答が時間内に届きませんでした。",
   [ERROR_CODES.RESPONSE_OFFLINE]:
     "モデルに接続できませんでした。インターネット接続を確認してください。",
-  [ERROR_CODES.RESPONSE_SESSION_EXPIRED]:
-    "ChatGPTの接続が切れました。設定画面から再接続してください。",
+  [ERROR_CODES.RESPONSE_SESSION_EXPIRED]: isWeb
+    ? "セッションが切れました。もう一度ログインしてください。"
+    : "ChatGPTの接続が切れました。設定画面から再接続してください。",
   [ERROR_CODES.RESPONSE_MODEL_UNAVAILABLE]:
     "選んだモデルは現在利用できません。別のモデルを選んでください。",
   [ERROR_CODES.RESPONSE_RATE_LIMITED]:
     "モデルの利用上限に達しました。時間をおいてから再試行してください。",
   [ERROR_CODES.RESPONSE_SERVICE_UNAVAILABLE]: "モデルのサービスで一時的な問題が発生しました。",
-  [ERROR_CODES.REQUEST_FAILED]: "ChatGPT のリクエストに失敗しました。",
-  [ERROR_CODES.MODEL_LIST_FAILED]: "ChatGPT のモデルを取得できませんでした。",
-  [ERROR_CODES.RESPONSE_FAILED]: "ChatGPT が応答を完了できませんでした。",
+  [ERROR_CODES.REQUEST_FAILED]: isWeb
+    ? "リクエストに失敗しました。"
+    : "ChatGPT のリクエストに失敗しました。",
+  [ERROR_CODES.MODEL_LIST_FAILED]: isWeb
+    ? "モデルを取得できませんでした。"
+    : "ChatGPT のモデルを取得できませんでした。",
+  [ERROR_CODES.RESPONSE_FAILED]: isWeb
+    ? "モデルが応答を完了できませんでした。"
+    : "ChatGPT が応答を完了できませんでした。",
   [ERROR_CODES.PROMPT_ACCESS_REQUIRED]: "ChatGPT のプラン利用を許可して再接続してください。",
   [ERROR_CODES.CREDENTIAL_REFRESH_FAILED]:
     "資格情報を更新できませんでした。アカウントを接続し直してください。",

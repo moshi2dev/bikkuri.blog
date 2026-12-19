@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import { articleStream, type GeneratedArticle } from "./articleDocument";
 import { sanitizeArticleBlock } from "./articlePreview";
-import { chatgpt, type Model } from "./chatgpt";
+import { ai, type Model } from "./ai";
 import { ERROR_CODES, getErrorMessage } from "./errors";
 
 type Generation = GeneratedArticle & {
@@ -63,7 +63,7 @@ export async function generateArticle(
   try {
     generation.models = models;
     generation.model = model;
-    const reply = await chatgpt.runPrompt(
+    const reply = await ai.runPrompt(
       {
         model,
         article: true,
