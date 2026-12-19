@@ -4,13 +4,14 @@ import { webSearch } from "../lib/articleChatWebSearch";
 import WebSearchButton from "./WebSearchButton.vue";
 import Textarea from "primevue/textarea";
 import { computed, onScopeDispose, ref } from "vue";
-import { ai, type Model } from "../lib/ai";
+import { ai, type Model, type Reply } from "../lib/ai";
 import {
   articleChatContext,
+  articleRegenerationContext,
   parseArticleChatReply,
-  type ArticleEdit,
+  type ArticleChanges,
 } from "../lib/articleChatEdit";
-import type { ArticleBlock } from "../lib/articleDocument";
+import type { GeneratedArticle } from "../lib/articleDocument";
 import {
   clearArticleConversation,
   readArticleConversation,
@@ -29,8 +30,9 @@ import ModelPicker from "./ModelPicker.vue";
 
 const props = defineProps<{
   articleId: string;
-  blocks: ArticleBlock[];
-  applyEdits: (edits: ArticleEdit[]) => void;
+  article: GeneratedArticle;
+  applyChanges: (changes: ArticleChanges) => void;
+  regenerate: (reply: Reply) => void;
   models: Model[];
   model: string;
 }>();
@@ -70,29 +72,53 @@ async function send() {
   running.value = true;
   error.value = "";
   const question = { role: "user", content } as const;
-  const blocks = props.blocks;
-  const context = articleChatContext(blocks);
+  const article = props.article;
+  const blocks = article.blocks;
+  const css = article.css;
   try {
     const reply = await ai.runPrompt(
       {
         model: selectedModel.value,
         article: false,
         webSearch: webSearch.value,
-        messages: recentConversation(messages.value, question, { role: "user", content: context }),
+        messages: recentConversation(messages.value, question, {
+          role: "user",
+          content: articleChatContext(article),
+        }),
       },
       () => {},
     );
     if (disposed) return;
     if (!reply.text.trim()) throw new Error(ERROR_CODES.RESPONSE_FAILED);
-    const { answer, edits } = parseArticleChatReply(reply.text, blocks.length);
-    if (edits.length) {
-      if (props.blocks !== blocks) throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
-      props.applyEdits(edits);
+    const { answer, changes, regenerate } = parseArticleChatReply(reply.text, blocks.length);
+    const replacement = regenerate
+      ? await ai.runPrompt(
+          {
+            model: selectedModel.value,
+            article: true,
+            webSearch: webSearch.value,
+            messages: recentConversation(messages.value, question, {
+              role: "user",
+              content: articleRegenerationContext(article),
+            }),
+          },
+          () => {},
+        )
+      : undefined;
+    if (disposed) return;
+    if (replacement || changes.edits.length || changes.css) {
+      if (props.article !== article || article.blocks !== blocks || article.css !== css)
+        throw new Error(ERROR_CODES.INVALID_ARTICLE_RESULT);
+      if (replacement) props.regenerate(replacement);
+      else props.applyChanges(changes);
     }
     const updated: Message[] = [
       ...messages.value,
       question,
-      { role: "assistant", content: answer || "記事を更新しました。" },
+      {
+        role: "assistant",
+        content: replacement ? "記事を再生成しました。" : answer || "記事を更新しました。",
+      },
     ];
     saveArticleConversation(props.articleId, updated);
     messages.value = updated;
@@ -129,8 +155,8 @@ function sendShortcut(event: KeyboardEvent) {
         fluid
         auto-resize
         rows="2"
-        aria-label="記事への質問"
-        placeholder="記事について質問する"
+        aria-label="記事への質問や編集の指示"
+        placeholder="記事について質問・編集する"
         maxlength="12000"
         required
         :disabled="disabled"
