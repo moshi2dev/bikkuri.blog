@@ -1,6 +1,6 @@
 import { finalizeEvent, generateSecretKey, verifyEvent, type Event } from "nostr-tools/pure";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { changeTipRecipient, nostrPubkey, publishArticle } from "./author";
+import { changeTipRecipient, deleteArticle, nostrPubkey, publishArticle } from "./author";
 import { connectRelay } from "./nostr";
 
 const publish = vi.hoisted(() => vi.fn<(event: Event) => Promise<string>>());
@@ -125,5 +125,45 @@ test("他人の記事、改ざんされた記事、不正な送金先では送�
   await expect(changeTipRecipient({ ...change, tipRecipient: "0x0" })).rejects.toThrow(
     "INVALID_TIP_RECIPIENT",
   );
+  expect(publish).not.toHaveBeenCalled();
+});
+
+test("記事の削除では、記事のアドレスを指定した削除リクエストを記事以降の時刻で送る", async () => {
+  mockDatabase();
+  const address = await publishArticle(post);
+  const [[article]] = publish.mock.calls;
+  await deleteArticle({ relayUrl: post.relayUrl, article });
+  const [, [deletion]] = publish.mock.calls;
+  expect(verifyEvent(structuredClone(deletion))).toBe(true);
+  expect(deletion).toMatchObject({ kind: 5, pubkey: article.pubkey, content: "" });
+  expect(deletion.tags).toEqual([["a", address]]);
+  expect(deletion.created_at).toBeGreaterThanOrEqual(article.created_at);
+
+  publish.mockClear();
+  // 時刻を変えると署名が合わなくなるため、送金先の変更で未来の版を作る。
+  await changeTipRecipient({ relayUrl: post.relayUrl, article });
+  const [[changed]] = publish.mock.calls;
+  vi.useFakeTimers({ now: (changed.created_at - 30) * 1000 });
+  try {
+    await deleteArticle({ relayUrl: post.relayUrl, article: changed });
+  } finally {
+    vi.useRealTimers();
+  }
+  const [, [later]] = publish.mock.calls;
+  expect(later.created_at).toBe(changed.created_at);
+});
+
+test("他人の記事や改ざんされた記事は削除しない", async () => {
+  mockDatabase();
+  const others = finalizeEvent(
+    { kind: 30023, created_at: 1, tags: [["d", "a"]], content: "本文" },
+    generateSecretKey(),
+  );
+  await expect(deleteArticle({ relayUrl: post.relayUrl, article: others })).rejects.toThrow(
+    "INVALID_ARTICLE",
+  );
+  await expect(
+    deleteArticle({ relayUrl: post.relayUrl, article: { ...others, tags: [] } }),
+  ).rejects.toThrow("INVALID_ARTICLE");
   expect(publish).not.toHaveBeenCalled();
 });

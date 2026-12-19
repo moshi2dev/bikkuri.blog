@@ -122,6 +122,37 @@ async fn send_article(event: &Event, url: &RelayUrl) -> Result<String, &'static 
     result.map(|id| id.to_hex()).map_err(|_| RELAY_ERROR)
 }
 
+/// 自分の記事を、記事のアドレスを指定した削除リクエストで取り消す。
+fn sign_article_deletion(article: &Event, entry: &Entry) -> Result<Event, &'static str> {
+    let identifier = article.tags.identifier().ok_or("INVALID_ARTICLE")?;
+    if article.kind != Kind::LongFormTextNote || article.verify().is_err() {
+        return Err("INVALID_ARTICLE");
+    }
+    let keys = load_or_create_keys(entry)?;
+    if article.pubkey != keys.public_key() {
+        return Err("INVALID_ARTICLE");
+    }
+    let coordinate = Coordinate::new(article.kind, article.pubkey).identifier(identifier);
+    // リレーは削除リクエストの作成時刻以前の版だけを削除するため、記事より前の時刻にしない。
+    let created_at = Timestamp::now().max(article.created_at);
+    EventBuilder::delete(EventDeletionRequest::new().coordinate(coordinate))
+        .custom_created_at(created_at)
+        .sign_with_keys(&keys)
+        .map_err(|_| KEY_ERROR)
+}
+
+#[tauri::command]
+pub async fn delete_article(relay_url: String, article: Event) -> Result<(), &'static str> {
+    let url = parse_relay_url(&relay_url)?;
+    let event = tauri::async_runtime::spawn_blocking(move || {
+        sign_article_deletion(&article, &nostr_entry()?)
+    })
+    .await
+    .map_err(|_| KEY_ERROR)??;
+    send_article(&event, &url).await?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn publish_article(
     title: String,
@@ -306,6 +337,56 @@ mod tests {
             .unwrap();
         assert_eq!(
             sign_tip_recipient_change(&note, Some(RECIPIENT), &entry).unwrap_err(),
+            "INVALID_ARTICLE"
+        );
+    }
+
+    #[test]
+    fn deletes_own_articles_by_address() {
+        let entry = mock_entry();
+        let article = sign_article("題名", "本文", None, &entry).unwrap();
+        let deletion = sign_article_deletion(&article, &entry).unwrap();
+        deletion.verify().unwrap();
+        assert_eq!(deletion.kind, Kind::EventDeletion);
+        assert_eq!(deletion.pubkey, article.pubkey);
+        assert!(deletion.created_at >= article.created_at);
+        let address = format!(
+            "30023:{}:{}",
+            article.pubkey,
+            article.tags.identifier().unwrap()
+        );
+        let tags: Vec<_> = deletion.tags.iter().map(|tag| tag.as_slice()).collect();
+        assert_eq!(tags, [["a".to_string(), address]]);
+    }
+
+    #[test]
+    fn deletes_future_articles_after_their_creation() {
+        let entry = mock_entry();
+        let article = sign_article("題名", "本文", Some(RECIPIENT), &entry).unwrap();
+        // 送金先の変更で、作成時刻が現在より後になった記事も削除できる。
+        let mut changed = article.clone();
+        for _ in 0..3 {
+            changed = sign_tip_recipient_change(&changed, None, &entry).unwrap();
+        }
+        assert!(changed.created_at > Timestamp::now());
+        let deletion = sign_article_deletion(&changed, &entry).unwrap();
+        assert!(deletion.created_at >= changed.created_at);
+    }
+
+    #[test]
+    fn rejects_deleting_others_articles() {
+        let article = sign_article("題名", "本文", None, &mock_entry()).unwrap();
+        assert_eq!(
+            sign_article_deletion(&article, &mock_entry()).unwrap_err(),
+            "INVALID_ARTICLE"
+        );
+        let entry = mock_entry();
+        let keys = load_or_create_keys(&entry).unwrap();
+        let note = EventBuilder::text_note("本文")
+            .sign_with_keys(&keys)
+            .unwrap();
+        assert_eq!(
+            sign_article_deletion(&note, &entry).unwrap_err(),
             "INVALID_ARTICLE"
         );
     }
