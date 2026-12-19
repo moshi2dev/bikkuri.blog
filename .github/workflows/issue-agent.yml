@@ -1,0 +1,90 @@
+name: Issue Agent
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}-${{ github.event.label.name || 'opencode' }}
+  cancel-in-progress: false
+
+env:
+  ISSUE_NUMBER: ${{ github.event.issue.number }}
+
+jobs:
+  check:
+    # 作成時に opencode が付いている場合は labeled イベントだけで処理する。
+    if: >-
+      github.event.issue.state == 'open' && github.event.sender.type == 'User' &&
+      ((github.event.action == 'opened' && github.event.issue.user.login == github.actor &&
+        !contains(github.event.issue.labels.*.name, 'opencode')) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'opencode'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/issue-agent/check-issue.sh
+
+  solve:
+    needs: check
+    if: needs.check.outputs.eligible == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npm install --global opencode-ai@1.19.6
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version: "24"
+      - name: Implement and test with Sakura AI Engine
+        env:
+          SAKURA_TOKEN: ${{ secrets.SAKURA_TOKEN }}
+        run: bash .github/issue-agent/solve.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: solution
+          path: ${{ runner.temp }}/solution/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  publish:
+    needs: solve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: solution
+          path: ${{ runner.temp }}/solution
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/issue-agent/check-issue.sh
+      - name: Create pull request
+        if: steps.check.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: bash .github/issue-agent/publish.sh
