@@ -11,6 +11,7 @@ const {
   mutate: connect,
   isPending: connecting,
   isError: failed,
+  submittedAt,
   reset,
 } = useMutation(connectRelayMutation);
 const pendingPosts = useIsMutating({ mutationKey: publishArticleMutation.mutationKey });
@@ -46,12 +47,12 @@ function updateRelay() {
     <div>
       <Button
         type="submit"
-        label="接続先を更新"
+        :label="connecting ? '接続中…' : '接続先を更新'"
         :loading="connecting"
         :disabled="busy || !input.trim()"
       />
     </div>
-    <p v-if="failed" role="alert">
+    <p v-if="failed" :key="submittedAt" class="connection-error" role="alert">
       変更先に接続できませんでした。現在の接続先は変更されていません。
     </p>
   </form>
@@ -61,6 +62,18 @@ function updateRelay() {
 form {
   display: grid;
   gap: 0.5rem;
+}
+.connection-error {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--p-border-radius-md);
+  color: var(--p-red-800);
+  animation: highlight-error 500ms ease-out;
+}
+@keyframes highlight-error {
+  from {
+    background: var(--p-red-200);
+  }
 }
 .current-relay {
   display: grid;
