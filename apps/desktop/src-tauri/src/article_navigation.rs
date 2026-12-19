@@ -36,6 +36,15 @@ fn navigate(url: &Url, dev: Option<&Url>, open: impl FnOnce(&Url)) -> bool {
     if dev.is_some_and(|base| base.origin() == url.origin()) {
         return true;
     }
+    // WalletConnect SDK が送金依頼の前に非表示 iframe で読み込む。
+    if url.scheme() == "https"
+        && matches!(
+            url.host_str(),
+            Some("verify.walletconnect.org" | "verify.walletconnect.com")
+        )
+    {
+        return true;
+    }
     open(url);
     false
 }
@@ -63,6 +72,8 @@ mod tests {
             ("tauri://localhost/", true),
             ("http://127.0.0.1:5174/article", true),
             ("https://user:secret@example.org/", false),
+            ("https://verify.walletconnect.org/v3/attestation?id=1", true),
+            ("https://verify.walletconnect.com/v3/attestation?id=1", true),
         ] {
             let url = Url::parse(href).unwrap();
             assert_eq!(navigate(&url, Some(&dev), |_| panic!()), allowed);
