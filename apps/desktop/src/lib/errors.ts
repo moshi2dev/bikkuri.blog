@@ -3,6 +3,7 @@ import { isWeb } from "./platform";
 export const ERROR_CODES = {
   WEB_SEARCH_FAILED: "WEB_SEARCH_FAILED",
   ARTICLE_FAILED: "ARTICLE_FAILED",
+  TIP_RECIPIENT_CHANGE_FAILED: "TIP_RECIPIENT_CHANGE_FAILED",
   ARTICLE_KEY_FAILED: "ARTICLE_KEY_FAILED",
   ARTICLE_RELAY_FAILED: "ARTICLE_RELAY_FAILED",
   INVALID_ARTICLE: "INVALID_ARTICLE",
@@ -30,6 +31,7 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.WEB_SEARCH_FAILED]: "Web 検索に失敗しました。時間をおいてから再試行してください。",
   [ERROR_CODES.ARTICLE_FAILED]: "記事を投稿できませんでした。",
+  [ERROR_CODES.TIP_RECIPIENT_CHANGE_FAILED]: "送金先を変更できませんでした。",
   [ERROR_CODES.ARTICLE_KEY_FAILED]: isWeb
     ? "署名鍵を利用できません。ブラウザのサイトデータの設定を確認してください。"
     : "署名鍵を利用できません。OS の資格情報ストアを確認してください。",
