@@ -7,6 +7,7 @@ import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
 import IconButton from "../components/IconButton.vue";
+import OpenInApp from "../components/OpenInApp.vue";
 import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 import { useCopyArticleLink } from "../lib/useCopyArticleLink";
@@ -26,6 +27,7 @@ const {
   <AppLayout>
     <template #system>
       <ArticleHeader :article="article ?? undefined">
+        <OpenInApp class="compact" :address="address" :relay="sourceRelay" />
         <IconButton
           v-if="article"
           :icon="Share2"

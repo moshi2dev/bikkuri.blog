@@ -1,6 +1,6 @@
 import { mutationOptions, queryOptions } from "@tanstack/vue-query";
-import { invoke } from "@tauri-apps/api/core";
 import { getArticle, listArticles } from "./articles";
+import { publishArticle } from "./author";
 import { connectRelay } from "./nostr";
 
 const relayOptions = {
@@ -38,6 +38,5 @@ export const connectRelayMutation = mutationOptions({
 export const publishArticleMutation = mutationOptions({
   ...relayOptions,
   mutationKey: ["articles", "publish"],
-  mutationFn: (post: { relayUrl: string; title: string; content: string; tipRecipient?: string }) =>
-    invoke<string>("publish_article", post),
+  mutationFn: publishArticle,
 });

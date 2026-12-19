@@ -1,6 +1,5 @@
 import { computed, inject, onUnmounted, provide, ref, watch, type InjectionKey } from "vue";
 import { useToast } from "primevue/usetoast";
-import { invoke } from "@tauri-apps/api/core";
 import { useTipBatch } from "./useTipBatch";
 import {
   createPublicClient,
@@ -29,7 +28,9 @@ import {
   walletRejectionCode,
 } from "../lib/tip";
 import type { Article } from "../lib/articles";
+import { nostrPubkey } from "../lib/author";
 import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
+import { ERROR_CODES, getErrorMessage } from "../lib/errors";
 import { tipBreakdown, readTipHistory, waitForTipBlock } from "../lib/tipHistory";
 import { session } from "../lib/session";
 import * as v from "valibot";
@@ -329,10 +330,8 @@ function createBikkuriBang() {
       const value = unitAmount * BigInt(times);
       const totalJpyc = `${formatUnits(value, decimals)} JPYC`;
       const total = `${times} 回分（${totalJpyc}）`;
-      const senderPubkey = await invoke<string>("get_nostr_pubkey").catch(() => {
-        throw new Error(
-          "送金者の nostr 公開鍵を取得できませんでした。OS の資格情報ストアを確認してください。",
-        );
+      const senderPubkey = await nostrPubkey().catch((error) => {
+        throw new Error(getErrorMessage(error, ERROR_CODES.ARTICLE_KEY_FAILED));
       });
       const batch = {
         articleKey,
