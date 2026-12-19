@@ -153,7 +153,11 @@ function sendShortcut(event: KeyboardEvent) {
 <style scoped>
 .chat-composer {
   border-radius: 0;
+  background: var(--p-surface-0);
   box-shadow: none;
+}
+.history + .chat-composer {
+  border-top: 1px solid var(--p-surface-200);
 }
 @media (prefers-reduced-motion: no-preference) {
   .chat-sending :deep(svg) {
@@ -178,7 +182,9 @@ function sendShortcut(event: KeyboardEvent) {
   gap: 0.75rem;
   margin: 0;
   padding: 1rem;
+  padding-block-end: 1.5rem;
   list-style: none;
+  background: var(--p-surface-50);
 }
 .history li {
   --bubble-background: var(--p-surface-100);
