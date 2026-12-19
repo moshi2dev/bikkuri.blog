@@ -72,4 +72,7 @@ defineProps<{ article?: Article }>();
   grid-column: 3;
   justify-self: end;
 }
+.article-header:has(.compact) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
 </style>

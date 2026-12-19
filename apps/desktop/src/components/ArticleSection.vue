@@ -6,6 +6,7 @@ import { onMounted } from "vue";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
+import OpenInApp from "./OpenInApp.vue";
 import { articleListQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 
@@ -45,7 +46,10 @@ onMounted(refetch);
             <ChevronRight :size="18" aria-hidden="true" />
           </span>
         </AppLink>
-        <ArticleMeta class="article-meta" :article="article" />
+        <div class="article-meta">
+          <ArticleMeta :article="article" />
+          <OpenInApp :address="article.address" :relay="relayUrl" />
+        </div>
       </li>
     </ol>
   </section>
@@ -85,6 +89,10 @@ ol {
   border-radius: var(--p-card-border-radius);
 }
 .article-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
   margin-inline: var(--p-button-padding-x);
 }
 .article-caption {

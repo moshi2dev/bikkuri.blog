@@ -1,7 +1,15 @@
 import { isArticleAddress } from "./articles";
 import { parseRelayUrl } from "./nostr";
+import { isWeb } from "./platform";
 
 export function createArticleLink(address: string, relay: string) {
+  if (!isWeb) return createDesktopLink(address, relay);
+  const url = new URL("/articles/" + encodeURIComponent(address), location.origin);
+  url.searchParams.set("relay", relay);
+  return url.href;
+}
+
+export function createDesktopLink(address: string, relay: string) {
   const url = new URL("bikkuri://open/article");
   url.search = new URLSearchParams({ address, relay }).toString();
   return url.href;

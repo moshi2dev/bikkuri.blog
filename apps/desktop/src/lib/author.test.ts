@@ -1,0 +1,94 @@
+import { verifyEvent, type Event } from "nostr-tools/pure";
+import { afterEach, expect, test, vi } from "vite-plus/test";
+import { nostrPubkey, publishArticle } from "./author";
+import { connectRelay } from "./nostr";
+
+const publish = vi.hoisted(() => vi.fn<(event: Event) => Promise<string>>());
+vi.mock("./platform", () => ({ isWeb: true }));
+vi.mock("./nostr", () => ({ connectRelay: vi.fn(async () => ({ publish })) }));
+
+const post = { relayUrl: "wss://relay.example.com/", title: " 題名 ", content: "    code\n" };
+const tipRecipient = "0x3333333333333333333333333333333333333333";
+
+function mockDatabase({ secret, abort = false }: { secret?: Uint8Array; abort?: boolean } = {}) {
+  const store = {
+    add(value: Uint8Array) {
+      secret = value;
+    },
+    get() {
+      const request = { result: secret, onsuccess: vi.fn() };
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    },
+  };
+  const db = {
+    createObjectStore: () => store,
+    transaction: () => ({ objectStore: () => store }),
+    close: vi.fn(),
+  };
+  vi.stubGlobal("indexedDB", {
+    open() {
+      const request = {
+        result: db,
+        onupgradeneeded: vi.fn(),
+        onsuccess: vi.fn(),
+        onerror: vi.fn(),
+      };
+      queueMicrotask(() => {
+        if (!secret) request.onupgradeneeded();
+        if (abort) request.onerror();
+        else request.onsuccess();
+      });
+      return request;
+    },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+test("Web の投稿では送金時と同じ鍵で署名し、記事ごとに異なるアドレスを返す", async () => {
+  mockDatabase();
+  const [pubkey, address] = await Promise.all([nostrPubkey(), publishArticle(post)]);
+  const another = await publishArticle({ ...post, tipRecipient });
+  expect(connectRelay).toHaveBeenCalledWith(post.relayUrl);
+  const [[first], [second]] = publish.mock.calls;
+  for (const [event, result] of [
+    [first, address],
+    [second, another],
+  ] as const) {
+    // finalizeEvent が付けた検証済みフラグを除いてから署名を検証する。
+    expect(verifyEvent(structuredClone(event))).toBe(true);
+    expect(event).toMatchObject({ kind: 30023, pubkey, content: post.content });
+    expect(result).toBe(`30023:${pubkey}:${event.tags[0][1]}`);
+  }
+  expect(address).not.toBe(another);
+  const tags = [
+    ["d", expect.any(String)],
+    ["title", "題名"],
+  ];
+  expect(first.tags).toEqual(tags);
+  expect(second.tags).toEqual([...tags, ["jpyc-recipient", tipRecipient]]);
+});
+
+test("初回の保存が失敗した場合も保存済みの鍵が不正な場合も投稿しない", async () => {
+  mockDatabase({ abort: true });
+  await expect(publishArticle(post)).rejects.toThrow("ARTICLE_KEY_FAILED");
+  mockDatabase({ secret: new Uint8Array(32) });
+  await expect(nostrPubkey()).rejects.toThrow("ARTICLE_KEY_FAILED");
+  await expect(publishArticle(post)).rejects.toThrow("ARTICLE_KEY_FAILED");
+  expect(connectRelay).not.toHaveBeenCalled();
+});
+
+test("空の記事と不正な送金先は署名せず、リレーの拒否も投稿失敗として扱う", async () => {
+  await expect(publishArticle({ ...post, title: " " })).rejects.toThrow("INVALID_ARTICLE");
+  await expect(publishArticle({ ...post, content: " " })).rejects.toThrow("INVALID_ARTICLE");
+  await expect(publishArticle({ ...post, tipRecipient: "0x0" })).rejects.toThrow(
+    "INVALID_TIP_RECIPIENT",
+  );
+  mockDatabase();
+  publish.mockRejectedValueOnce(new Error("rejected"));
+  await expect(publishArticle(post)).rejects.toThrow("ARTICLE_RELAY_FAILED");
+});
