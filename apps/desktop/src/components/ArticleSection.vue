@@ -1,28 +1,21 @@
 <script setup lang="ts">
 import { ChevronRight, Settings2 } from "@lucide/vue";
-import { useQuery } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
-import { onMounted, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import AppLink from "./AppLink.vue";
 import ArticleCover from "./ArticleCover.vue";
 import ArticleMeta from "./ArticleMeta.vue";
 import ArticleModelSettings from "./ArticleModelSettings.vue";
 import IconButton from "./IconButton.vue";
 import OpenInApp from "./OpenInApp.vue";
-import { articleListQuery } from "../lib/articleQueries";
 import { articleModel } from "../lib/articleModel";
 import { relayUrl } from "../lib/relaySettings";
 import { session } from "../lib/session";
 import { useArticleOgp } from "../lib/useArticleOgp";
+import { useLiveArticles } from "../lib/useLiveArticles";
 
-const {
-  data: articles,
-  isFetching,
-  isPending,
-  isError,
-  refetch,
-} = useQuery(() => articleListQuery(relayUrl.value));
+const { articles, status, refresh } = useLiveArticles(() => relayUrl.value);
 const { cardFor, pending } = useArticleOgp(() => articles.value);
 const modelDialog = ref(false);
 watch(
@@ -32,8 +25,6 @@ watch(
   },
   { immediate: true },
 );
-
-onMounted(refetch);
 </script>
 
 <template>
@@ -51,8 +42,8 @@ onMounted(refetch);
           type="button"
           severity="secondary"
           label="一覧を更新"
-          :disabled="isFetching"
-          @click="refetch()"
+          :disabled="status === 'connecting'"
+          @click="refresh"
         />
       </div>
     </div>
@@ -62,12 +53,12 @@ onMounted(refetch);
         <Button type="button" label="閉じる" @click="modelDialog = false" />
       </template>
     </Dialog>
-    <p v-if="isFetching" role="status">記事を取得中…</p>
-    <p v-else-if="isPending" role="status">「一覧を更新」で記事を取得できます。</p>
-    <p v-else-if="isError" role="alert">記事を取得できませんでした。</p>
-    <p v-else-if="!articles?.length" role="status">記事はまだありません。</p>
-    <ol v-if="articles?.length">
-      <li v-for="article in articles" :key="article.id">
+    <p v-if="status === 'reconnecting'" role="status">リレーに再接続します…</p>
+    <p v-else-if="!articles.length" role="status">
+      {{ status === "connecting" ? "記事を取得中…" : "記事はまだありません。" }}
+    </p>
+    <ol v-if="articles.length">
+      <li v-for="article in articles" :key="article.address">
         <AppLink
           :to="{ name: 'article', params: { address: article.address } }"
           :aria-label="article.title"
