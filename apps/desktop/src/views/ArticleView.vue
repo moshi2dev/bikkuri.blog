@@ -6,8 +6,10 @@ import { computed, ref, useTemplateRef } from "vue";
 import AppLayout from "../components/AppLayout.vue";
 import ArticleCanvas from "../components/ArticleCanvas.vue";
 import ArticleHeader from "../components/ArticleHeader.vue";
+import DeleteArticleDialog from "../components/DeleteArticleDialog.vue";
 import IconButton from "../components/IconButton.vue";
 import OpenInApp from "../components/OpenInApp.vue";
+import TipRecipientDialog from "../components/TipRecipientDialog.vue";
 import { articleQuery } from "../lib/articleQueries";
 import { relayUrl } from "../lib/relaySettings";
 import { session } from "../lib/session";
@@ -46,6 +48,8 @@ function regenerate() {
           label="共有リンクをコピー"
           @click="copy(article.address, sourceRelay)"
         />
+        <TipRecipientDialog v-if="article" :article="article" :relay-url="sourceRelay" />
+        <DeleteArticleDialog v-if="article" :article="article" :relay-url="sourceRelay" />
         <IconButton
           v-if="article"
           :icon="RefreshCw"

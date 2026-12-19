@@ -45,6 +45,8 @@ pub fn run() {
         .manage(playback::PlaybackState::default())
         .invoke_handler(tauri::generate_handler![
             article::publish_article,
+            article::change_tip_recipient,
+            article::delete_article,
             article::get_nostr_pubkey,
             chatgpt::get_session,
             chatgpt::begin_sign_in,

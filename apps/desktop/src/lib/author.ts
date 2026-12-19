@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { LongFormArticle } from "nostr-tools/kinds";
-import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools/pure";
+import { EventDeletion, LongFormArticle } from "nostr-tools/kinds";
+import {
+  finalizeEvent,
+  generateSecretKey,
+  getPublicKey,
+  verifyEvent,
+  type Event,
+} from "nostr-tools/pure";
 import * as v from "valibot";
 import { ERROR_CODES } from "./errors";
 import { connectRelay } from "./nostr";
@@ -68,4 +74,66 @@ export async function publishArticle(post: {
     throw new Error(ERROR_CODES.ARTICLE_RELAY_FAILED);
   }
   return `${event.kind}:${event.pubkey}:${identifier}`;
+}
+
+// リアクティブな値や検証済みフラグを持ち込まないよう、フィールドを写してから署名を検証する。
+function verifiedArticle({ id, pubkey, created_at, kind, tags, content, sig }: Event) {
+  const article = { id, pubkey, created_at, kind, tags: tags.map((tag) => [...tag]), content, sig };
+  const d = article.tags.find(([name]) => name === "d")?.[1];
+  if (article.kind !== LongFormArticle || d === undefined || !verifyEvent(article)) {
+    throw new Error(ERROR_CODES.INVALID_ARTICLE);
+  }
+  return { ...article, d };
+}
+
+// 記事と同じ鍵のときだけ署名し、リレーに送る。
+async function sendAsAuthor(
+  relayUrl: string,
+  article: Event,
+  template: Omit<Parameters<typeof finalizeEvent>[0], "created_at"> & { created_at: number },
+) {
+  const event = await withSigningKey((secret) =>
+    getPublicKey(secret) === article.pubkey ? finalizeEvent(template, secret) : undefined,
+  );
+  if (!event) throw new Error(ERROR_CODES.INVALID_ARTICLE);
+  try {
+    const relay = await connectRelay(relayUrl);
+    await relay.publish(event);
+  } catch {
+    throw new Error(ERROR_CODES.ARTICLE_RELAY_FAILED);
+  }
+}
+
+export async function changeTipRecipient(change: {
+  relayUrl: string;
+  article: Event;
+  tipRecipient?: string;
+}) {
+  if (!isWeb) return invoke<void>("change_tip_recipient", change);
+  const { relayUrl, tipRecipient } = change;
+  if (tipRecipient !== undefined && !v.is(tipAddress, tipRecipient)) {
+    throw new Error(ERROR_CODES.INVALID_TIP_RECIPIENT);
+  }
+  const article = verifiedArticle(change.article);
+  const tags = article.tags.filter(([name]) => name !== "jpyc-recipient");
+  if (tipRecipient !== undefined) tags.push(["jpyc-recipient", tipRecipient]);
+  await sendAsAuthor(relayUrl, article, {
+    kind: LongFormArticle,
+    // リレーが新しい版として置き換えるよう、前の版より後の時刻にする。
+    created_at: Math.max(Math.floor(Date.now() / 1000), article.created_at + 1),
+    tags,
+    content: article.content,
+  });
+}
+
+export async function deleteArticle(request: { relayUrl: string; article: Event }) {
+  if (!isWeb) return invoke<void>("delete_article", request);
+  const article = verifiedArticle(request.article);
+  await sendAsAuthor(request.relayUrl, article, {
+    kind: EventDeletion,
+    // リレーは削除リクエストの作成時刻以前の版だけを削除するため、記事より前の時刻にしない。
+    created_at: Math.max(Math.floor(Date.now() / 1000), article.created_at),
+    tags: [["a", `${article.kind}:${article.pubkey}:${article.d}`]],
+    content: "",
+  });
 }

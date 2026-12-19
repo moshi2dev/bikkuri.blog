@@ -1,6 +1,6 @@
 import { mutationOptions, queryOptions } from "@tanstack/vue-query";
 import { getArticle } from "./articles";
-import { publishArticle } from "./author";
+import { changeTipRecipient, deleteArticle, publishArticle } from "./author";
 import { connectRelay } from "./nostr";
 
 const relayOptions = {
@@ -27,4 +27,16 @@ export const publishArticleMutation = mutationOptions({
   ...relayOptions,
   mutationKey: ["articles", "publish"],
   mutationFn: publishArticle,
+});
+
+export const changeTipRecipientMutation = mutationOptions({
+  ...relayOptions,
+  mutationKey: ["articles", "tip-recipient"],
+  mutationFn: changeTipRecipient,
+});
+
+export const deleteArticleMutation = mutationOptions({
+  ...relayOptions,
+  mutationKey: ["articles", "delete"],
+  mutationFn: deleteArticle,
 });

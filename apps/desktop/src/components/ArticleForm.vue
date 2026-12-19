@@ -3,15 +3,15 @@ import { ArrowUp } from "@lucide/vue";
 import { useMutation } from "@tanstack/vue-query";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
-import Popover from "primevue/popover";
 import Textarea from "primevue/textarea";
 import * as v from "valibot";
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import ComposerCard from "./ComposerCard.vue";
+import TipRecipientField from "./TipRecipientField.vue";
 import { publishArticleMutation } from "../lib/articleQueries";
 import { ERROR_CODES, getErrorMessage } from "../lib/errors";
-import { loadRecipients, rememberRecipient } from "../lib/recipientHistory";
+import { rememberRecipient } from "../lib/recipientHistory";
 import { relayUrl } from "../lib/relaySettings";
 import { tipAddress } from "../lib/tip";
 import { composerField } from "../styles/primevue";
@@ -19,8 +19,6 @@ import { composerField } from "../styles/primevue";
 const title = ref("");
 const content = ref("");
 const recipient = ref("");
-const recipients = loadRecipients();
-const history = useTemplateRef<InstanceType<typeof Popover>>("history");
 const tipRecipient = computed(() => recipient.value.trim() || undefined);
 const recipientError = computed(() =>
   tipRecipient.value && !v.is(tipAddress, tipRecipient.value)
@@ -84,53 +82,12 @@ function publish() {
       required
       :disabled="pending"
     />
-    <div class="recipient-field">
-      <div class="recipient-label">
-        <label for="tip-recipient">びっくりバンの送金先（任意）</label>
-        <Button
-          v-if="recipients.length"
-          type="button"
-          label="履歴から選ぶ"
-          :disabled="pending"
-          text
-          size="small"
-          @click="history?.toggle($event)"
-        />
-      </div>
-      <Popover ref="history" aria-label="送金先の履歴">
-        <div class="recipient-history">
-          <Button
-            v-for="address in recipients"
-            :key="address"
-            type="button"
-            :disabled="pending"
-            text
-            size="small"
-            @click="
-              recipient = address;
-              history?.hide();
-            "
-          >
-            <code>{{ address }}</code>
-          </Button>
-        </div>
-      </Popover>
-      <InputText
-        id="tip-recipient"
-        v-model="recipient"
-        placeholder="0x…"
-        autocomplete="off"
-        spellcheck="false"
-        aria-describedby="recipient-hint"
-        :invalid="!!recipientError"
-        :disabled="pending"
-        fluid
-      />
-      <small v-if="recipientError" id="recipient-hint" role="alert">{{ recipientError }}</small>
-      <small v-else id="recipient-hint">
-        入力したアドレスは記事と一緒に公開されます。空欄にすると投げ銭を受け取れません。
-      </small>
-    </div>
+    <TipRecipientField
+      v-model="recipient"
+      class="recipient-field"
+      :error="recipientError"
+      :disabled="pending"
+    />
     <template #actions>
       <Button type="submit" label="記事を投稿" :loading="pending" :disabled="!canPublish">
         <template #icon><ArrowUp :size="18" /></template>
@@ -151,28 +108,6 @@ function publish() {
   max-height: 22rem;
 }
 .recipient-field {
-  display: grid;
-  gap: 0.35rem;
   margin: 0.75rem;
-  font-size: 0.9rem;
-}
-.recipient-field small {
-  color: var(--p-text-muted-color);
-}
-.recipient-field [role="alert"] {
-  color: var(--p-red-700);
-}
-.recipient-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-.recipient-history {
-  display: grid;
-  max-width: calc(100vw - 4rem);
-  max-height: 40vh;
-  overflow: auto;
-  overflow-wrap: anywhere;
 }
 </style>
