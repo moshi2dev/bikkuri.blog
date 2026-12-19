@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { toHex } from "viem";
-import { readTipHistory } from "./tipHistory";
+import { readTipHistory, waitForTipBlock } from "./tipHistory";
 
 test("100 ブロックずつ履歴を取得し、取引ハッシュとログ番号で重複を除く", async () => {
   const events = [11n, 41_000n, 90_000n, 90_020n].map((block, i) => ({
@@ -65,4 +65,43 @@ test("デプロイから 100 ブロック以内はデプロイブロックの分
   await readTipHistory(10n, 109n, 1n, countAt, getBatches);
   expect(getBatches).toHaveBeenCalledWith(10n, 109n);
   expect(countAt).not.toHaveBeenCalled();
+});
+
+test("10 回待っても未確定なら反映待ちを通知し、11 回目の再照会で確定したブロックを返す", async () => {
+  vi.useFakeTimers();
+  try {
+    const readHead = vi.fn(async () => 99n);
+    const delayed = vi.fn();
+    const result = waitForTipBlock(readHead, 100n, new AbortController().signal, delayed);
+    await vi.advanceTimersByTimeAsync(19999);
+    expect(delayed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(delayed).toHaveBeenCalledTimes(1);
+    expect(readHead).toHaveBeenCalledTimes(11);
+    readHead.mockResolvedValue(101n);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(readHead).toHaveBeenCalledTimes(11);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toBe(101n);
+    expect(readHead).toHaveBeenCalledTimes(12);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("パネルを閉じたら未確定の送金の再照会を止める", async () => {
+  vi.useFakeTimers();
+  try {
+    const controller = new AbortController();
+    const readHead = vi.fn(async () => 99n);
+    const result = waitForTipBlock(readHead, 100n, controller.signal, vi.fn());
+    await vi.advanceTimersByTimeAsync(20000);
+    controller.abort();
+    await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(readHead).toHaveBeenCalledTimes(11);
+  } finally {
+    vi.useRealTimers();
+  }
 });

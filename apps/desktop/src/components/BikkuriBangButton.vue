@@ -38,6 +38,7 @@ const canAdd = computed(
 const confirmed = ref<Awaited<ReturnType<typeof readArticleTipBreakdown>>>();
 const showTipCounts = computed(() => (confirmed.value?.total ?? 0n) > 10n);
 const tipCountFailed = ref(false);
+const awaitingFinality = ref(false);
 
 function addSelectedTip() {
   if (canAdd.value) add(props.article, selectedAmount.value);
@@ -51,18 +52,22 @@ watch(
       if (previousKey) leaveArticle();
     }
     tipCountFailed.value = false;
+    awaitingFinality.value = false;
     if (!chain || !key || !recipient) return;
-    let current = true;
-    onCleanup(() => {
-      current = false;
-    });
+    const controller = new AbortController();
+    const { signal } = controller;
+    onCleanup(() => controller.abort());
     try {
-      const result = await readArticleTipBreakdown(key, recipient);
-      if (current) confirmed.value = result;
+      const result = await readArticleTipBreakdown(key, recipient, signal, () => {
+        awaitingFinality.value = true;
+      });
+      if (!signal.aborted) confirmed.value = result;
     } catch {
-      if (!current) return;
+      if (signal.aborted) return;
       confirmed.value = undefined;
       tipCountFailed.value = true;
+    } finally {
+      if (!signal.aborted) awaitingFinality.value = false;
     }
   },
   { immediate: true },
@@ -127,6 +132,7 @@ onUnmounted(leaveArticle);
       </span>
     </div>
     <p v-else-if="tipCountFailed" role="status">びっくりバンの個数を取得できませんでした。</p>
+    <p v-if="awaitingFinality" role="status">送金を確認しました。個数への反映を待っています。</p>
     <p v-if="count && queuedTotal" role="status">
       送金待ち {{ count }} 回分（{{ queuedTotal }} JPYC）
     </p>

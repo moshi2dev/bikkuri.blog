@@ -1,6 +1,35 @@
 import { isAddressEqual, parseUnits, type Address, type Hash, type TransactionReceipt } from "viem";
 import { bangPrices, tipTransfers } from "./tip";
 
+export async function waitForTipBlock(
+  readHead: () => Promise<bigint>,
+  target: bigint,
+  signal: AbortSignal,
+  onDelayed: () => void,
+) {
+  for (let retry = 0; ; retry++) {
+    signal.throwIfAborted();
+    const head = await readHead();
+    signal.throwIfAborted();
+    if (head >= target) return head;
+    if (retry === 10) onDelayed();
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => {
+          signal.removeEventListener("abort", cancel);
+          resolve();
+        },
+        retry < 10 ? 2000 : 10000,
+      );
+      function cancel() {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+  }
+}
+
 type RecordedBatch = {
   transactionHash: Hash;
   blockHash: Hash;

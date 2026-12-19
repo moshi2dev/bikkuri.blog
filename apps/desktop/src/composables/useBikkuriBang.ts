@@ -29,7 +29,7 @@ import {
 } from "../lib/tip";
 import type { Article } from "../lib/articles";
 import { bikkuriBangAbi } from "../lib/bikkuriBangAbi";
-import { tipBreakdown, readTipHistory } from "../lib/tipHistory";
+import { tipBreakdown, readTipHistory, waitForTipBlock } from "../lib/tipHistory";
 import { session } from "../lib/session";
 import * as v from "valibot";
 import type { Address, Hex, WalletClient, Transport, Chain } from "viem";
@@ -85,7 +85,12 @@ function createBikkuriBang() {
     });
   }
 
-  async function readArticleTipBreakdown(articleKey: Hex, recipient: Address) {
+  async function readArticleTipBreakdown(
+    articleKey: Hex,
+    recipient: Address,
+    signal: AbortSignal,
+    onDelayed: () => void,
+  ) {
     if (!historyClient || !chain) throw new Error("投げ銭のネットワークを確認してください。");
     const address = v.parse(tipAddress, bang);
     if (historyClient !== client && (await historyClient.getChainId()) !== chain.id)
@@ -100,12 +105,12 @@ function createBikkuriBang() {
     const tokenAddress = v.parse(tipAddress, token);
     const blockTag = local ? "latest" : "finalized";
     const lastTipBlock = lastTip?.articleKey === articleKey ? lastTip.blockNumber : 0n;
-    let { number: head } = await historyClient.getBlock({ blockTag });
-    // レシートが届いた直後は、送金ブロックの確定が追いついていないことがある。
-    for (let retry = 0; head < lastTipBlock && retry < 10; retry++) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      head = (await historyClient.getBlock({ blockTag })).number;
-    }
+    const head = await waitForTipBlock(
+      async () => (await historyClient.getBlock({ blockTag })).number,
+      lastTipBlock,
+      signal,
+      onDelayed,
+    );
     const total = await readArticleTipCount(articleKey, head);
     if (total === 0n) return { total, colors: [] };
 
@@ -114,8 +119,12 @@ function createBikkuriBang() {
         deployment,
         head,
         total,
-        (blockNumber) => readArticleTipCount(articleKey, blockNumber),
+        (blockNumber) => {
+          signal.throwIfAborted();
+          return readArticleTipCount(articleKey, blockNumber);
+        },
         async (fromBlock, toBlock) => {
+          signal.throwIfAborted();
           const logs = await historyClient.getContractEvents({
             address,
             abi: bikkuriBangAbi,
@@ -142,13 +151,20 @@ function createBikkuriBang() {
       functionName: "decimals",
       blockNumber: head,
     });
-    return tipBreakdown(transactions, (hash) => historyClient.getTransactionReceipt({ hash }), {
-      articleKey,
-      recipient,
-      token: tokenAddress,
-      bang: address,
-      decimals,
-    });
+    return tipBreakdown(
+      transactions,
+      (hash) => {
+        signal.throwIfAborted();
+        return historyClient.getTransactionReceipt({ hash });
+      },
+      {
+        articleKey,
+        recipient,
+        token: tokenAddress,
+        bang: address,
+        decimals,
+      },
+    );
   }
 
   function add({ tipKey, tipRecipient }: Article, amount: (typeof bangPrices)[number]["amount"]) {
